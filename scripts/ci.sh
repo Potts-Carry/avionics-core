@@ -42,8 +42,9 @@ fi
 # One at a time: the Vulkan loader of Linux crashes now and then when one process makes several
 # devices at once.
 gate env RUST_TEST_THREADS=1 cargo test --locked -p sim-glass-view -p frame-picture --all-targets
-# Examples are no target. Those of the base show what must not compile.
-gate cargo test --locked -p avionics-base --doc
+# Examples are no target. Those of the base show what must not compile, that of the recordings the
+# bytes of a digest.
+gate cargo test --locked -p avionics-base -p avionics-record --doc
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --release --workspace
 if [ -z "$map_drawing" ]; then

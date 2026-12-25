@@ -3,6 +3,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "adapters/avionics-record",
     "adapters/sim-glass-link",
     "adapters/sim-glass-maps",
     "adapters/sim-glass-screen",
