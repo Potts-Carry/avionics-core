@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The lines of legs that end at a fix.
 
 use std::vec;

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 # Who may build on whom. Each crate has a line below, with the crates of this repository it may
 # use and what it may use of the simulator, a window or a GPU, directly or through another crate;
 # published libraries are free. A crate without a line is a failure, and so is a tree that cannot

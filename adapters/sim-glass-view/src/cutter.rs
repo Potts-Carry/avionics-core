@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Cuts the scenes of a sheet into triangles, no more of them than the renderer takes.
 
 use sim_glass::{Faces, Keep, SceneSlot};

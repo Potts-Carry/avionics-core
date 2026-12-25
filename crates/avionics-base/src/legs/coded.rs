@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The kinds of leg a navigation database has, each called by the two letters it is
 //! published with.
 

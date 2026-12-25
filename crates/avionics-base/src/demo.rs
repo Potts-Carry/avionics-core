@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! One airport with a runway and an instrument approach, for the tests of the navigation data.
 
 use alloc::borrow::ToOwned;

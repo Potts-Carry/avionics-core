@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Writes the faces a glass panel letters in.
 //!
 //! `cargo run -p sim-glass --example build_faces` writes `sim-flight.idtf` from the strokes

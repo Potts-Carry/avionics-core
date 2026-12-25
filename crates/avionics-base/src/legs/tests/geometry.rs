@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Pieces, the plane turns are worked out on, and the turn between two lines.
 
 use crate::earth::{LatLon, wrap_180, wrap_360};

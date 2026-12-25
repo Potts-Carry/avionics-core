@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What the avionics ask of a navigation database.
 //!
 //! The database belongs to the host: the avionics hold only the points of the flight

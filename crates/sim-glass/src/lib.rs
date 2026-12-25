@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The foundation a touch glass panel is built on, independent of any host.
 //!
 //! A display unit draws itself as a [`UnitFrame`]: encoded Indicate scenes placed on the

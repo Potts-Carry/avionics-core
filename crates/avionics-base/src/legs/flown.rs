@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Follows an aircraft along a leg of a plan.
 
 use serde::{Deserialize, Serialize};

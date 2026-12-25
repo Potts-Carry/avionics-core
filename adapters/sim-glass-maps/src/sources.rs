@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Where the maps' ground comes from, and how often they are drawn.
 
 use std::time::Duration;

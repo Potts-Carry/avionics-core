@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What ends a leg on the way, other than a fix, an altitude or the crew.
 
 use crate::earth::{LatLon, wrap_180, wrap_360};

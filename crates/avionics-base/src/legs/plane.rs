@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The ground near a place taken as flat, where turns are worked out.
 //!
 //! Within 50 nautical miles of the origin a line that is straight on the plane leaves the

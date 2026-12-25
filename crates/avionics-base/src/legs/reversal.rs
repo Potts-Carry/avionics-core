@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Out from a fix, round to the side and back in: a procedure turn.
 
 use alloc::vec::Vec;

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 # One revision of each repository in the whole build: a second one makes every type of it exist
 # twice. Each is pinned by its full revision, never by a branch, in whichever manifest it stands.
 # Usage: scripts/check-pins.sh [folder]

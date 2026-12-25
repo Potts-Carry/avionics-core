@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! From what a view asks to the engine's cameras.
 
 use glam::{DMat3, DQuat, DVec3, EulerRot};

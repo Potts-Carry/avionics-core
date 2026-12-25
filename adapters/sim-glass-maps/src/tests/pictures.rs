@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Pictures of real ground for a person to look at, and the time they take.
 //!
 //! They need the public tile servers or a cache of their tiles, or archives of published

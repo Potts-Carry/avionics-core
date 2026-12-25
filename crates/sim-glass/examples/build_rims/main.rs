@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Writes the rims of the faces: every letter grown all round by a share of its height. And
 //! the letters to stand on them, which are the face's own in fewer pieces.
 //!

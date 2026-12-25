@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! One display unit's texture and the passes that fill it.
 
 use sim_glass::{Faces, Rect, SHEETS, UnitFrame};

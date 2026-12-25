@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The heights the display letters with, and how a word too long for its place is fitted.
 //!
 //! The pages and the flight instruments each have a few heights, measured in the guide's

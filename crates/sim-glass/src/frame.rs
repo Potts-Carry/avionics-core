@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What a display unit shows in one frame: scenes, and the maps beneath them.
 
 use serde::{Deserialize, Serialize};

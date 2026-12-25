@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Holds beside those of another navigator. It watches the same flight and says for itself how
 //! the hold is entered, when the turn inbound begins and when the hold is over.
 

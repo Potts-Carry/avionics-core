@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Which databases are aboard, what they hold and how long each is good.
 
 use alloc::string::String;

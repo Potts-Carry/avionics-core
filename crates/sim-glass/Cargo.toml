@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 [package]
 name = "sim-glass"
 description = "Host-independent foundation for touch glass panels: an Indicate scene canvas, faces, touch regions, widgets, bezel inputs and map view requests"

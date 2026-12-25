@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Legs that end at a distance or a bearing from a station, and legs of a given length.
 
 use std::vec;

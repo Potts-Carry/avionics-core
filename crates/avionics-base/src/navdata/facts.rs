@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What a database says of an airport beyond its name and its place, and which airports a
 //! pilot wants to be offered.
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 use sim_geo::{Geodetic, LocalFrame, geodetic_to_ecef};
 use sim_glass::{ConformalView, Rect, Theme};
 use sim_maplibre::RenderBody;

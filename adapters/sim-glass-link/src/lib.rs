@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A glass panel on another device than the avionics it shows.
 //!
 //! The host, which steps the avionics, is a [`Host`]; the device beside it is a

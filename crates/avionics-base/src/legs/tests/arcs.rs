@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Legs round a centre: about a station, and from fix to fix.
 
 use std::vec;

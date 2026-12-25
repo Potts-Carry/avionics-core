@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The code in which stations send their identifiers.
 
 /// The dots and dashes of a letter or a figure; nothing for anything else.

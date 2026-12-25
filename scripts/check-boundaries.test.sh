@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 # The boundary check passes a clean tree, and fails on a forbidden crate of ours or from outside,
 # on a tree it cannot read and on a crate without a line. A stand-in for cargo prints what each
 # case needs.

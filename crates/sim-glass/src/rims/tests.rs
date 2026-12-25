@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Whether the rims fit the letters they lie beneath.
 
 use indicate_instrument_glyphs::typeface::{Triangle, tessellate_run};

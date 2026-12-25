@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A tile server in memory whose ground is told by a few numbers.
 
 use std::sync::Arc;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Looking for hosts nearby.
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};

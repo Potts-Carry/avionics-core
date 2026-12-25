@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What the two ends of a link must agree on.
 
 use serde::{Deserialize, Serialize};

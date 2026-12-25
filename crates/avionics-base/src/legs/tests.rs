@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Tests of the legs, their lines and an aircraft that flies them.
 
 mod arcs;

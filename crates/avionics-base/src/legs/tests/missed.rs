@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Legs that lead past the line of the next one, which is then flown to.
 
 use crate::earth::{LatLon, wrap_180};

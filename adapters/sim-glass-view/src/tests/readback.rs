@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A display unit's picture on the CPU.
 //!
 //! What the program shows is for the screen alone, so [`UnitView`](sim_glass_view) offers no

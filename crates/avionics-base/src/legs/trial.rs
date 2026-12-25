@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! An aircraft to try legs with: a point that banks, rolls no faster than an aircraft, and is
 //! carried by the wind. And a navigator that flies one leg after the other.
 

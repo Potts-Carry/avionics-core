@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Which maps count as shown and which are kept, whatever clock the host has.
 
 use std::time::Duration;

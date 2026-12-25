@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! One map's surface in the map engine.
 
 use std::{f64::consts::SQRT_2, time::Duration};

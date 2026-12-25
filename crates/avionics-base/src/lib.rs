@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What every part of the avionics builds on: places and courses over the ground, the calendar,
 //! the sun, Morse code, the navigation data and the legs of a flight plan.
 //!

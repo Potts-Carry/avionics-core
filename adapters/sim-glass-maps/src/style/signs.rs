@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The signs and dots a map from above draws by name: the shields of the highways and the
 //! marks of the towns. They are drawn here, so that no server has to be asked for them.
 
