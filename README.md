@@ -30,9 +30,12 @@ the navigation data and the legs.
 
 ## Working on it
 
-`scripts/ci.sh` runs every check; it needs `cargo-nextest`. `scripts/check-boundaries.sh` says which crate may
-build on which; a new one gets its line there. No crate here names a deck, and `scripts/check-names.sh`
-refuses it.
+`scripts/ci.sh` runs every check; it needs `cargo-nextest`. On GitHub it runs with `--without-map-drawing`: the
+tests of `sim-glass-maps` that draw take over an hour on a processor in place of a graphics card, so run them on
+your own computer.
+
+`scripts/check-boundaries.sh` says which crate may build on which; a new one gets its line there. No crate here
+names a deck, and `scripts/check-names.sh` refuses it.
 
 `scripts/check-source.sh` refuses pictures, documents, names of other makers and files without their licence
 line. It also requires that the workspace forbids unsafe code and that every crate keeps its lints: code that
