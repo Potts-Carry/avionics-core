@@ -7,6 +7,9 @@
 //! asks for a map. It is also never handed one, unlike a view, which gets the host's maps
 //! with each frame.
 
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
+
 use sim_glass::{Faces, Sheet, UnitFrame};
 
 use crate::view::{UnitView, unit_texture};
@@ -35,6 +38,31 @@ fn a_map_of(frame: &UnitFrame) -> Option<&str> {
     maps.next().map(|map| map.id.as_str())
 }
 
+/// Whether `scope` has caught nothing. Outside a browser it is known at once.
+fn quiet(scope: wgpu::ErrorScopeGuard) -> Result<(), GlassViewError> {
+    match pin!(scope.pop()).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(None) => Ok(()),
+        Poll::Ready(Some(error)) => Err(GlassViewError::Device(error)),
+        Poll::Pending => Err(GlassViewError::Unfinished),
+    }
+}
+
+/// Does `work`, and fails with the first error that `device` reports meanwhile. It says more
+/// than what `work` makes of it, which may even be a picture.
+fn watched<T>(
+    device: &wgpu::Device,
+    work: impl FnOnce() -> Result<T, GlassViewError>,
+) -> Result<T, GlassViewError> {
+    let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
+    let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
+    let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let done = work();
+    // The last one begun has to end first.
+    let [validation, internal, memory] = [validation, internal, memory].map(quiet);
+    // A lack of memory makes the uses of what could not be had invalid as well.
+    memory.and(internal).and(validation).and(done)
+}
+
 impl UnitCamera {
     /// A camera whose pictures are `size` pixels large, lettered in `faces`.
     pub async fn new(
@@ -58,6 +86,15 @@ impl UnitCamera {
 
     /// The picture of `frame`, once the GPU has drawn it. A frame that asks for a map is
     /// refused before anything is drawn, whether or not the map would be seen.
+    ///
+    /// Errors of the device become this one's, and do not reach the host's own handler. A
+    /// picture is given only if the GPU came to the end of its drawing.
+    ///
+    /// # Panics
+    ///
+    /// wgpu 30 panics in its own code if the wait for the GPU fails for another reason than
+    /// time, as it may when a device is lost in the middle of it. A host that has to go on
+    /// catches that.
     pub fn picture(
         &mut self,
         device: &wgpu::Device,
@@ -67,6 +104,15 @@ impl UnitCamera {
         if let Some(id) = a_map_of(frame) {
             return Err(GlassViewError::MapInPicture { id: id.to_owned() });
         }
+        watched(device, || self.take(device, queue, frame))
+    }
+
+    fn take(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frame: &UnitFrame,
+    ) -> Result<UnitPicture, GlassViewError> {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("glass unit picture"),
         });
@@ -75,3 +121,6 @@ impl UnitCamera {
         UnitPicture::read(device, queue, encoder, &self.film)
     }
 }
+
+#[cfg(test)]
+mod tests;
