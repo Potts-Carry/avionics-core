@@ -23,4 +23,16 @@ pub enum GlassViewError {
         /// Height, pixels.
         height: u32,
     },
+    /// The frame has a map, which may be for the screen alone, so no copy is made of it.
+    #[error("no picture is made of a frame with a map in it, here {id:?}")]
+    MapInPicture {
+        /// The name of the first map.
+        id: String,
+    },
+    /// The picture did not come back from the GPU.
+    #[error("a display unit's picture could not be read back: {detail}")]
+    ReadBack {
+        /// What the GPU said.
+        detail: String,
+    },
 }

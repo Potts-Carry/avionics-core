@@ -8,6 +8,7 @@ use sim_render::HeadlessGpu;
 
 use super::*;
 
+mod camera;
 mod readback;
 
 fn slot(size: [u32; 2], paint: impl FnOnce(&mut Canvas<'_>)) -> SceneSlot {
