@@ -232,8 +232,13 @@ impl Trend {
         if end == 0.0 {
             return;
         }
-        let sweep = [end.min(0.0).to_radians(), end.abs().to_radians()];
-        canvas.arc(self.centre, self.radius, sweep, self.width, self.colour);
+        let half = self.width / 2.0;
+        let arc = band(
+            self.centre,
+            [0.0, end],
+            [self.radius - half, self.radius + half],
+        );
+        canvas.polygon(&arc, self.colour);
         if rate.abs() > self.fastest {
             let at =
                 |out: f32, angle: f32| polar(self.centre, self.radius + out, angle.to_radians());
