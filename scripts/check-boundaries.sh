@@ -10,7 +10,7 @@ set -euo pipefail
 export LC_ALL=C
 cd "${1:-$(dirname "$0")/..}"
 
-ours='^(avionics|glass|sim-glass|(rows|source-rules)$)'
+ours='^(avionics|glass|sim-glass|(frame-picture|rows|source-rules)$)'
 outside='^(sim|flightdeck|navigate|aviate|pilotage|maplibre|wgpu|winit|tokio|jsbsim|world|flightbag|indicate)'
 failures=0
 seen=' '
@@ -41,6 +41,7 @@ check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
+check frame-picture 'sim-glass|sim-glass-view' '.*'
 check rows none none
 check source-rules rows none
 

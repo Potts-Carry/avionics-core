@@ -19,6 +19,7 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
+| `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |
 | `tools/rows` | Joins the requirement tables of a deck with the tests that ran |
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
@@ -35,6 +36,9 @@ refuses it.
 line. It also requires that the workspace forbids unsafe code and that every crate keeps its lints: code that
 needs `unsafe` belongs in an adapter outside this repository. It cannot see sentences copied from a manual.
 `scripts/rows.sh` checks the requirements of a deck that lies beside this repository.
+`frame-picture` draws a deck's frames from outside the deck, so that the deck does not build what draws:
+`cargo run --locked -p frame-picture -- --size 1920x1200 --out page.png page.frame`, where the frame is
+`postcard::to_stdvec(&UnitFrame)` of the same revision.
 
 The simulator, the map engine and their siblings are pinned in `Cargo.toml` at the revisions the simulator
 itself pins, so a deck uses those too.
