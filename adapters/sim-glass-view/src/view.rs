@@ -46,9 +46,15 @@ pub struct UnitView {
     screen_view: wgpu::TextureView,
 }
 
-fn screen_texture(device: &wgpu::Device, [width, height]: [u32; 2]) -> wgpu::Texture {
+/// A texture that a unit's picture is drawn into.
+pub(crate) fn unit_texture(
+    device: &wgpu::Device,
+    label: &str,
+    [width, height]: [u32; 2],
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
     device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("glass unit screen"),
+        label: Some(label),
         size: wgpu::Extent3d {
             width,
             height,
@@ -58,10 +64,15 @@ fn screen_texture(device: &wgpu::Device, [width, height]: [u32; 2]) -> wgpu::Tex
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
         format: VECTOR_COLOUR_FORMAT,
-        // Not to be copied: a map in it may be for the screen alone.
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        usage,
         view_formats: &[],
     })
+}
+
+fn screen_texture(device: &wgpu::Device, size: [u32; 2]) -> wgpu::Texture {
+    // Not to be copied: a map in it may be for the screen alone.
+    let usage = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+    unit_texture(device, "glass unit screen", size, usage)
 }
 
 /// The part of the screen `rect` covers, as fractions of its size.
@@ -150,6 +161,20 @@ impl UnitView {
         frame: &UnitFrame,
         maps: &[MapPicture<'_>],
     ) -> Result<(), GlassViewError> {
+        let screen = self.screen_view.clone();
+        self.draw(device, queue, encoder, frame, maps, &screen)
+    }
+
+    /// Records the drawing of `frame` into `target`, which is as large as the screen.
+    pub(crate) fn draw(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &UnitFrame,
+        maps: &[MapPicture<'_>],
+        target: &wgpu::TextureView,
+    ) -> Result<(), GlassViewError> {
         let [width, height] = frame.size;
         if width == 0 || height == 0 {
             return Err(GlassViewError::EmptyFrame { width, height });
@@ -194,7 +219,7 @@ impl UnitView {
             queue,
             encoder,
             CompositorTarget {
-                view: &self.screen_view,
+                view: target,
                 clear: Some(wgpu::Color::BLACK),
                 size_px: self.size(),
             },
