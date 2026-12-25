@@ -42,56 +42,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "anstream"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "824a212faf96e9acacdbd09febd34438f8f711fb84e09a8916013cd7815ca28d"
-dependencies = [
- "anstyle",
- "anstyle-parse",
- "anstyle-query",
- "anstyle-wincon",
- "colorchoice",
- "is_terminal_polyfill",
- "utf8parse",
-]
-
-[[package]]
-name = "anstyle"
-version = "1.0.14"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "940b3a0ca603d1eade50a4846a2afffd5ef57a9feac2c0e2ec2e14f9ead76000"
-
-[[package]]
-name = "anstyle-parse"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52ce7f38b242319f7cabaa6813055467063ecdc9d355bbb4ce0c68908cd8130e"
-dependencies = [
- "utf8parse",
-]
-
-[[package]]
-name = "anstyle-query"
-version = "1.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40c48f72fd53cd289104fc64099abca73db4166ad86ea0b4341abe65af83dadc"
-dependencies = [
- "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "anstyle-wincon"
-version = "3.0.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "291e6a250ff86cd4a820112fb8898808a366d8f9f58ce16d1f538353ad55747d"
-dependencies = [
- "anstyle",
- "once_cell_polyfill",
- "windows-sys 0.61.2",
-]
-
-[[package]]
 name = "anyhow"
 version = "1.0.104"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -372,7 +322,7 @@ dependencies = [
 [[package]]
 name = "ccsds-ndm"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "quick-xml",
  "serde_json",
@@ -457,12 +407,6 @@ name = "color_quant"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
-
-[[package]]
-name = "colorchoice"
-version = "1.0.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
 name = "compression-codecs"
@@ -774,29 +718,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
 
 [[package]]
-name = "env_filter"
-version = "2.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "900d271a03799a1ee8d1ca9b19893b48ca674a9284fefcfb85f05e74ed314217"
-dependencies = [
- "log",
- "regex",
-]
-
-[[package]]
-name = "env_logger"
-version = "0.11.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de671bd27a75a797dc9ae289ba1e77276e75e2026408aab65185384e2d5cd3f6"
-dependencies = [
- "anstream",
- "anstyle",
- "env_filter",
- "jiff",
- "log",
-]
-
-[[package]]
 name = "equivalent"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -892,6 +813,11 @@ dependencies = [
 ]
 
 [[package]]
+name = "flightbag-aircraft"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Flightbag?rev=d9b437c099a6efa747bb49ab52b145a4c646f23c#d9b437c099a6efa747bb49ab52b145a4c646f23c"
+
+[[package]]
 name = "flightbag-airports"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Flightbag?rev=d9b437c099a6efa747bb49ab52b145a4c646f23c#d9b437c099a6efa747bb49ab52b145a4c646f23c"
@@ -911,7 +837,7 @@ dependencies = [
 [[package]]
 name = "flightdeck-map"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "flate2",
  "flightbag",
@@ -921,6 +847,7 @@ dependencies = [
  "geoconvert",
  "glam 0.33.12",
  "i_overlay",
+ "icao-fpl",
  "indicate-instrument-hud",
  "indicate-instrument-state",
  "libm",
@@ -936,7 +863,7 @@ dependencies = [
 [[package]]
 name = "flightdeck-ownship"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "flightbag",
  "flightbag-core",
@@ -1692,6 +1619,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "icao-fpl"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
+dependencies = [
+ "flightbag-aircraft",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "icu_collator"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1921,25 +1859,6 @@ checksum = "525e9ff3e1a4be2fbea1fdf0e98686a6d98b4d8f937e1bf7402245af1909e8c3"
 dependencies = [
  "byteorder-lite",
  "quick-error",
-]
-
-[[package]]
-name = "include_dir"
-version = "0.7.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "923d117408f1e49d914f1a379a309cffe4f18c05cf4e3d12e613a15fc81bd0dd"
-dependencies = [
- "include_dir_macros",
-]
-
-[[package]]
-name = "include_dir_macros"
-version = "0.7.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7cab85a7ed0bd5f0e76d93846e0147172bed2e2d3f859bcc33a8d9699cad1a75"
-dependencies = [
- "proc-macro2",
- "quote",
 ]
 
 [[package]]
@@ -2193,12 +2112,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "791930b43c0d5973160d90a8f3894509f2b273430f5c5c73b668636d0287c5c0"
 
 [[package]]
-name = "is_terminal_polyfill"
-version = "1.70.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
-
-[[package]]
 name = "itertools"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2304,18 +2217,6 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "jsbsim"
-version = "0.2.1"
-source = "git+https://github.com/luofang34/jsbsim-rs?rev=600461a00f94e0f051a99f4ec2fd7f57427e652e#600461a00f94e0f051a99f4ec2fd7f57427e652e"
-dependencies = [
- "libm",
- "roxmltree",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "tracing",
 ]
 
 [[package]]
@@ -2509,7 +2410,7 @@ dependencies = [
 [[package]]
 name = "maplibre"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=e9efebc55c4bcc6d723c9a209df07c1883c12a2f#e9efebc55c4bcc6d723c9a209df07c1883c12a2f"
+source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=adac8faefce2751fe179716c4d6d01822b761ff1#adac8faefce2751fe179716c4d6d01822b761ff1"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -2519,7 +2420,6 @@ dependencies = [
  "csscolorparser",
  "downcast-rs",
  "earcut",
- "env_logger",
  "fixed_decimal",
  "flate2",
  "futures",
@@ -2531,7 +2431,6 @@ dependencies = [
  "icu_decimal",
  "icu_locale_core",
  "image",
- "include_dir",
  "instant",
  "js-sys",
  "log",
@@ -2557,7 +2456,6 @@ dependencies = [
  "tokio-util",
  "tracing",
  "unicode-bidi",
- "unicode-normalization",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -2567,7 +2465,7 @@ dependencies = [
 [[package]]
 name = "maplibre-build-tools"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=e9efebc55c4bcc6d723c9a209df07c1883c12a2f#e9efebc55c4bcc6d723c9a209df07c1883c12a2f"
+source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=adac8faefce2751fe179716c4d6d01822b761ff1#adac8faefce2751fe179716c4d6d01822b761ff1"
 dependencies = [
  "flate2",
  "log",
@@ -2580,7 +2478,7 @@ dependencies = [
 [[package]]
 name = "maplibre-coords"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=e9efebc55c4bcc6d723c9a209df07c1883c12a2f#e9efebc55c4bcc6d723c9a209df07c1883c12a2f"
+source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=adac8faefce2751fe179716c4d6d01822b761ff1#adac8faefce2751fe179716c4d6d01822b761ff1"
 dependencies = [
  "bytemuck",
  "bytemuck_derive",
@@ -2592,7 +2490,7 @@ dependencies = [
 [[package]]
 name = "maplibre-tcs"
 version = "0.1.0"
-source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=e9efebc55c4bcc6d723c9a209df07c1883c12a2f#e9efebc55c4bcc6d723c9a209df07c1883c12a2f"
+source = "git+https://github.com/luofang34/maplibre-rs-experimental?rev=adac8faefce2751fe179716c4d6d01822b761ff1#adac8faefce2751fe179716c4d6d01822b761ff1"
 dependencies = [
  "downcast-rs",
  "maplibre-coords",
@@ -3108,12 +3006,6 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
-
-[[package]]
-name = "once_cell_polyfill"
-version = "1.70.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "openusd"
@@ -4180,7 +4072,7 @@ checksum = "d7f45b8998ced5134fb1d75732c77842a3e888f19c1ff98481822e8fbfbf930b"
 [[package]]
 name = "sim-apollo"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "mbd-aero",
@@ -4188,14 +4080,13 @@ dependencies = [
  "sim-atmosphere",
  "sim-core",
  "sim-geo",
- "sim-pack",
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "sim-atmosphere"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "libm",
@@ -4211,7 +4102,7 @@ dependencies = [
 [[package]]
 name = "sim-bodies"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "sim-atmosphere",
@@ -4225,10 +4116,9 @@ dependencies = [
 [[package]]
 name = "sim-core"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
- "jsbsim",
  "mbd-aero",
  "mbd-core",
  "mbd-multibody",
@@ -4245,7 +4135,7 @@ dependencies = [
 [[package]]
 name = "sim-devices"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "ccsds-ndm",
  "glam 0.33.12",
@@ -4262,7 +4152,7 @@ dependencies = [
 [[package]]
 name = "sim-geo"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "world-core",
@@ -4341,7 +4231,7 @@ dependencies = [
 [[package]]
 name = "sim-indicate"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "indicate-alerts",
@@ -4373,7 +4263,7 @@ dependencies = [
 [[package]]
 name = "sim-maplibre"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -4425,7 +4315,7 @@ dependencies = [
 [[package]]
 name = "sim-navdata"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "futures-util",
  "image",
@@ -4441,7 +4331,7 @@ dependencies = [
 [[package]]
 name = "sim-orbital"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "ccsds-ndm",
  "flate2",
@@ -4463,7 +4353,7 @@ dependencies = [
 [[package]]
 name = "sim-p38g"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "earcut",
  "glam 0.33.12",
@@ -4474,11 +4364,10 @@ dependencies = [
 [[package]]
 name = "sim-pack"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "flate2",
  "glam 0.33.12",
- "jsbsim",
  "mbd-core",
  "mbd-design",
  "mbd-multibody",
@@ -4498,7 +4387,7 @@ dependencies = [
 [[package]]
 name = "sim-raketa"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "flate2",
  "glam 0.33.12",
@@ -4523,7 +4412,7 @@ dependencies = [
 [[package]]
 name = "sim-render"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",
@@ -4537,7 +4426,7 @@ dependencies = [
 [[package]]
 name = "sim-scenery"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "flightbag",
  "flightbag-airports",
@@ -4555,7 +4444,7 @@ dependencies = [
 [[package]]
 name = "sim-spacetime"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "libm",
@@ -4572,7 +4461,7 @@ dependencies = [
 [[package]]
 name = "sim-universe"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "glam 0.33.12",
  "mbd-core",
@@ -4591,7 +4480,7 @@ dependencies = [
 [[package]]
 name = "sim-wp3d"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "earcut",
  "glam 0.33.12",
@@ -4670,7 +4559,7 @@ dependencies = [
 [[package]]
 name = "spice-kernels"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=a38ce99222acab006361bc58e291fd4b23c2a9bf#a38ce99222acab006361bc58e291fd4b23c2a9bf"
+source = "git+https://github.com/SokolySystems/Simulate?rev=835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6#835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -5205,15 +5094,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
-name = "unicode-normalization"
-version = "0.1.26"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
-dependencies = [
- "tinyvec",
-]
-
-[[package]]
 name = "unicode-width"
 version = "0.1.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5261,12 +5141,6 @@ checksum = "af3bd9d3e571c26fcce9d033b87ea5ab061b8d2ffe9b7a5675d810d68f03edf0"
 dependencies = [
  "utf_types",
 ]
-
-[[package]]
-name = "utf8parse"
-version = "0.2.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 
 [[package]]
 name = "utf_types"
