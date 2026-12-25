@@ -58,6 +58,6 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
-      # NOT RUN here: the tests of sim-glass-maps that draw. On this adapter they take over an hour.
-      - name: Every check of the repository but the drawing of maps
-        run: scripts/ci.sh --without-map-drawing
+      # NOT RUN here: most tests of sim-glass-maps that draw. On this adapter they take over an hour.
+      - name: Every check of the repository but the slow maps
+        run: scripts/ci.sh --without-slow-maps

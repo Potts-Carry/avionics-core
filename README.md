@@ -31,9 +31,9 @@ random seeds come from the host, so that the same inputs always give the same fl
 
 ## Working on it
 
-`scripts/ci.sh` runs every check; it needs `cargo-nextest`. On GitHub it runs with `--without-map-drawing`: the
-tests of `sim-glass-maps` that draw take over an hour on a processor in place of a graphics card, so run them on
-your own computer.
+`scripts/ci.sh` runs every check; it needs `cargo-nextest`. On GitHub it runs with `--without-slow-maps`: most
+tests of `sim-glass-maps` that draw are left out there, since they take over an hour on a processor in place of a
+graphics card. Run them all on your own computer.
 
 `scripts/check-boundaries.sh` says which crate may build on which; a new one gets its line there. No crate here
 names a deck, and `scripts/check-names.sh` refuses it.
