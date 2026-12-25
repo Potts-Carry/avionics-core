@@ -57,7 +57,11 @@ impl Canvas<'_> {
 
     /// Fills the upper part of a disc, as far down as `reach` of its height, with the same
     /// light from above: the shine on a round key.
+    #[track_caller]
     pub fn shine(&mut self, centre: Point, radius: f32, reach: f32, [top, ground]: [Rgba8; 2]) {
+        if !self.finite("shine", [centre.x, centre.y, radius, reach]) {
+            return;
+        }
         // Half the width of the disc `down` from its top.
         let half = |down: f32| (down * (2.0 * radius - down)).max(0.0).sqrt();
         let deep = 2.0 * radius * reach;
@@ -112,7 +116,11 @@ impl Canvas<'_> {
     }
 
     /// Draws a chain of lines.
+    #[track_caller]
     pub fn path(&mut self, points: &[Point], width: f32, colour: Rgba8) {
+        if !self.finite("path", flat(points).chain([width])) {
+            return;
+        }
         self.set_stroke(colour, width);
         if points.iter().copied().all(reach::reaches) {
             return self.chain(points);
@@ -143,6 +151,9 @@ impl Canvas<'_> {
     /// Fills a polygon and draws its edge.
     #[track_caller]
     pub fn edged_polygon(&mut self, points: &[Point], fill: Rgba8, width: f32, edge: Rgba8) {
+        if !self.finite("polygon", [width]) {
+            return;
+        }
         self.set_fill(fill);
         self.set_stroke(edge, width);
         self.write_polygon(PaintMode::FillStroke, points);
@@ -151,12 +162,19 @@ impl Canvas<'_> {
     /// Draws a polygon's edge.
     #[track_caller]
     pub fn outline(&mut self, points: &[Point], width: f32, colour: Rgba8) {
+        if !self.finite("outline", [width]) {
+            return;
+        }
         self.set_stroke(colour, width);
         self.write_polygon(PaintMode::Stroke, points);
     }
 
     /// Fills a disc.
+    #[track_caller]
     pub fn disc(&mut self, centre: Point, radius: f32, colour: Rgba8) {
+        if !self.finite("disc", [centre.x, centre.y, radius]) {
+            return;
+        }
         if let Some(corners) = reach::far_circle(centre, radius) {
             return self.polygon(&corners, colour);
         }
@@ -165,7 +183,11 @@ impl Canvas<'_> {
     }
 
     /// Draws a circle.
+    #[track_caller]
     pub fn ring(&mut self, centre: Point, radius: f32, width: f32, colour: Rgba8) {
+        if !self.finite("ring", [centre.x, centre.y, radius, width]) {
+            return;
+        }
         if let Some(corners) = reach::far_circle(centre, radius) {
             return self.path(&corners, width, colour);
         }
@@ -174,6 +196,7 @@ impl Canvas<'_> {
     }
 
     /// Draws an arc from `start` through `sweep`, both radians clockwise from straight up.
+    #[track_caller]
     pub fn arc(
         &mut self,
         centre: Point,
@@ -182,6 +205,9 @@ impl Canvas<'_> {
         width: f32,
         colour: Rgba8,
     ) {
+        if !self.finite("arc", [centre.x, centre.y, radius, start, sweep, width]) {
+            return;
+        }
         self.set_stroke(colour, width);
         // The scene measures its angles clockwise from +x.
         let from_x = start - std::f32::consts::FRAC_PI_2;
@@ -197,6 +223,9 @@ impl Canvas<'_> {
         fill: Option<Rgba8>,
         edge: Option<(f32, Rgba8)>,
     ) {
+        if !self.finite("rounded", sides(r).into_iter().chain([radius])) {
+            return;
+        }
         let corners = rounded_corners(r, radius);
         match (fill, edge) {
             (Some(fill), Some((width, edge))) => self.edged_polygon(&corners, fill, width, edge),
@@ -206,7 +235,11 @@ impl Canvas<'_> {
         }
     }
 
+    #[track_caller]
     fn write_polygon(&mut self, paint: PaintMode, points: &[Point]) {
+        if !self.finite("polygon", flat(points)) {
+            return;
+        }
         let raw = if points.iter().copied().all(reach::reaches) {
             raw(&reach::fewer(points))
         } else {
@@ -218,8 +251,13 @@ impl Canvas<'_> {
     }
 }
 
-const fn sides(r: Rect) -> [f32; 4] {
+/// Where a rectangle is and how large.
+pub(super) const fn sides(r: Rect) -> [f32; 4] {
     [r.x, r.y, r.w, r.h]
+}
+
+fn flat(points: &[Point]) -> impl Iterator<Item = f32> {
+    points.iter().flat_map(|p| [p.x, p.y])
 }
 
 fn raw(points: &[Point]) -> Vec<[f32; 2]> {

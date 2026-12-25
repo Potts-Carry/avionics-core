@@ -301,12 +301,20 @@ impl<'b> Canvas<'b> {
     }
 
     /// Draws `inside` clipped to `window`, on whatever layers it draws.
+    #[track_caller]
     pub fn clipped(&mut self, window: Rect, inside: impl FnOnce(&mut Self)) {
+        if !self.finite("clipped", shapes::sides(window)) {
+            return;
+        }
         self.within(Frame::Clip(window), inside);
     }
 
     /// Draws `inside` with its origin at `at` and turned `clockwise_rad`.
+    #[track_caller]
     pub fn placed(&mut self, at: Point, clockwise_rad: f32, inside: impl FnOnce(&mut Self)) {
+        if !self.finite("placed", [at.x, at.y, clockwise_rad]) {
+            return;
+        }
         self.within(Frame::Place(at, clockwise_rad), inside);
     }
 }

@@ -76,3 +76,47 @@ fn a_line_at_no_place_refuses_the_scene() {
         |c, n| c.edged_line(pt(0.0, n), pt(9.0, 9.0), 1.0, Theme::RED),
     ]);
 }
+
+#[test]
+fn a_chain_or_a_polygon_with_a_corner_at_no_place_refuses_the_scene() {
+    refused(&[
+        |c, n| c.path(&[pt(0.0, 0.0), pt(n, 5.0), pt(9.0, 0.0)], 1.0, Theme::RED),
+        |c, n| c.path(&[pt(0.0, 0.0), pt(9.0, 0.0)], n, Theme::RED),
+        |c, n| c.polygon(&[pt(0.0, 0.0), pt(9.0, n), pt(9.0, 0.0)], Theme::RED),
+        |c, n| c.outline(&[pt(0.0, 0.0), pt(9.0, n), pt(9.0, 0.0)], 1.0, Theme::RED),
+        |c, n| c.outline(&[pt(0.0, 0.0), pt(9.0, 9.0), pt(9.0, 0.0)], n, Theme::RED),
+        |c, n| {
+            let corners = [pt(0.0, 0.0), pt(9.0, 9.0), pt(9.0, 0.0)];
+            c.edged_polygon(&corners, Theme::RED, n, Theme::BLACK);
+        },
+        |c, n| c.rounded(Rect::new(0.0, 0.0, n, 9.0), 2.0, Some(Theme::RED), None),
+        |c, n| c.rounded(Rect::new(0.0, 0.0, 9.0, 9.0), n, Some(Theme::RED), None),
+    ]);
+}
+
+#[test]
+fn a_circle_or_an_arc_at_no_place_refuses_the_scene() {
+    refused(&[
+        |c, n| c.disc(pt(n, 0.0), 9.0, Theme::RED),
+        |c, n| c.disc(pt(0.0, 0.0), n, Theme::RED),
+        |c, n| c.ring(pt(0.0, n), 9.0, 1.0, Theme::RED),
+        |c, n| c.ring(pt(0.0, 0.0), 9.0, n, Theme::RED),
+        |c, n| c.arc(pt(n, 0.0), 9.0, [0.0, 1.0], 1.0, Theme::RED),
+        |c, n| c.arc(pt(0.0, 0.0), 9.0, [n, 1.0], 1.0, Theme::RED),
+        |c, n| c.arc(pt(0.0, 0.0), 9.0, [0.0, n], 1.0, Theme::RED),
+        |c, n| c.shine(pt(0.0, 0.0), n, 0.5, [Theme::WHITE, Theme::BLACK]),
+        |c, n| c.shine(pt(0.0, 0.0), 9.0, n, [Theme::WHITE, Theme::BLACK]),
+    ]);
+}
+
+#[test]
+fn a_window_or_an_origin_at_no_place_refuses_the_scene() {
+    fn inside(c: &mut Canvas<'_>) {
+        c.fill(Rect::new(0.0, 0.0, 1.0, 1.0), Theme::RED);
+    }
+    refused(&[
+        |c, n| c.clipped(Rect::new(n, 0.0, 9.0, 9.0), inside),
+        |c, n| c.placed(pt(0.0, n), 0.0, inside),
+        |c, n| c.placed(pt(0.0, 0.0), n, inside),
+    ]);
+}
