@@ -153,11 +153,9 @@ impl ProcedureHead {
 }
 
 impl Airport {
-    pub(crate) fn approach_localizer(
-        &self,
-        title: &str,
-        runway: &str,
-    ) -> Option<&AirportFrequency> {
+    /// The localizer that the approach called `title` to the end `runway` is flown on.
+    #[must_use]
+    pub fn approach_localizer(&self, title: &str, runway: &str) -> Option<&AirportFrequency> {
         // A back course uses the localizer for the opposite end.
         let end = if title.starts_with("LOC BC") {
             self.other_end(runway)?
