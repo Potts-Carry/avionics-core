@@ -1,0 +1,64 @@
+# Names of other makers, their products and their units. None may stand in code, data or on a screen.
+# A word of five letters or more is found inside other words as well.
+ac-u-kwik
+bendix
+cessna
+chartview
+cnxt
+connext
+fg1000
+flightgear
+flight stream
+flightstream
+flitecharts
+foreflight
+fs 510
+fs-510
+fs510
+g 1000
+g-1000
+g1000
+garmin
+gi 275
+gi-275
+gi275
+guardian
+honeywell
+iridium
+jeppesen
+kr 87
+kr87
+nxi
+realsimgear
+safe taxi
+safetaxi
+sirius
+skyhawk
+stormscope
+strmscp
+surfacewatch
+telligence
+textron
+wireaware
+wx 500
+wx-500
+wx500
+gcu
+gdc
+gdl
+gdu
+gea
+gfc
+gia
+gma
+gmc
+gmu
+grs
+gsa
+gsm
+gsr
+gsu
+gtc
+gts
+gtx
+xm

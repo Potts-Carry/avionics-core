@@ -18,6 +18,8 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
+| `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
+| `tools/rows` | Joins the requirement tables of a deck with the tests that ran |
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
 random seeds come from the host, so that the same inputs always give the same flight.
@@ -25,10 +27,17 @@ random seeds come from the host, so that the same inputs always give the same fl
 
 ## Working on it
 
-`scripts/ci.sh` runs every check. `scripts/check-boundaries.sh` says which crate may build on which; a new
-one gets its line there. No crate here names a deck, and `scripts/check-names.sh` refuses it. The
-simulator, the map engine and their siblings are pinned in `Cargo.toml` at the revisions the simulator itself
-pins, so a deck uses those too.
+`scripts/ci.sh` runs every check; it needs `cargo-nextest`. `scripts/check-boundaries.sh` says which crate may
+build on which; a new one gets its line there. No crate here names a deck, and `scripts/check-names.sh`
+refuses it.
+
+`scripts/check-source.sh` refuses pictures, documents, names of other makers and files without their licence
+line. It also requires that the workspace forbids unsafe code and that every crate keeps its lints: code that
+needs `unsafe` belongs in an adapter outside this repository. It cannot see sentences copied from a manual.
+`scripts/rows.sh` checks the requirements of a deck that lies beside this repository.
+
+The simulator, the map engine and their siblings are pinned in `Cargo.toml` at the revisions the simulator
+itself pins, so a deck uses those too.
 
 To work on the core and a deck together, name the checkout in the deck's `.cargo/config.toml`, in a copy
 that git ignores:
