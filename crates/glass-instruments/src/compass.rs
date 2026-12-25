@@ -36,8 +36,10 @@ impl Tick {
 pub struct Letters {
     /// The radius on which their middles stand.
     pub radius: f32,
-    /// How they look.
+    /// How the figures look.
     pub style: Text,
+    /// How the letters of the four cardinal points look.
+    pub cardinal: Text,
     /// The colour of their edge.
     pub edge: Rgba8,
 }
@@ -93,6 +95,7 @@ impl<S: Copy + Ord> Card<S> {
         let Letters {
             radius,
             style,
+            cardinal,
             edge,
         } = self.letters;
         for marks in scales.of(self.scale, Mark::Label) {
@@ -100,6 +103,7 @@ impl<S: Copy + Ord> Card<S> {
                 let Some(letters) = letters_of(value) else {
                     continue;
                 };
+                let style = if value % 90.0 == 0.0 { cardinal } else { style };
                 let angle = (value - heading).to_radians();
                 canvas.placed(polar(self.centre, radius, angle), angle, |canvas| {
                     canvas.edged_text(pt(0.0, 0.0), style, edge, &letters);
@@ -232,8 +236,13 @@ impl Trend {
         if end == 0.0 {
             return;
         }
-        let sweep = [end.min(0.0).to_radians(), end.abs().to_radians()];
-        canvas.arc(self.centre, self.radius, sweep, self.width, self.colour);
+        let half = self.width / 2.0;
+        let arc = band(
+            self.centre,
+            [0.0, end],
+            [self.radius - half, self.radius + half],
+        );
+        canvas.polygon(&arc, self.colour);
         if rate.abs() > self.fastest {
             let at =
                 |out: f32, angle: f32| polar(self.centre, self.radius + out, angle.to_radians());

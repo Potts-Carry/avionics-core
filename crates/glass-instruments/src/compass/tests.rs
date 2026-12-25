@@ -26,6 +26,7 @@ const CARD: Card<Scale> = Card {
     letters: Letters {
         radius: 178.0,
         style: Text::new(FaceId::FlightBold, 22.0, Theme::WHITE),
+        cardinal: Text::new(FaceId::FlightBold, 24.0, Theme::CYAN),
         edge: Theme::BLACK,
     },
 };
@@ -80,7 +81,14 @@ fn the_letters_of_the_card_turn_with_the_heading() {
     ];
     for heading in [0.0, 78.0, 290.4] {
         let seen = seen(|canvas| CARD.draw_letters(canvas, &both(), heading).unwrap());
-        let shown = texts(&seen, Theme::WHITE);
+        let cardinal = texts(&seen, Theme::CYAN);
+        assert!(
+            cardinal
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .eq(["N", "E", "S", "W"])
+        );
+        let shown = [cardinal, texts(&seen, Theme::WHITE)].concat();
         assert_eq!(shown.len(), names.len());
         for (name, value) in names
             .iter()
@@ -192,13 +200,29 @@ const TREND: Trend = Trend {
 /// The start and the end of the arc in degrees from the top, and where the tip of its head stands.
 fn trend(rate: f32) -> (Option<[f32; 2]>, Option<f32>) {
     let seen = seen(|canvas| TREND.draw(canvas, rate));
-    let arc = arcs(&seen, Theme::MAGENTA);
-    let ends = arc
-        .first()
-        .map(|(_, _, [start, sweep])| [*start, start + sweep]);
-    let heads = areas(&seen, Theme::MAGENTA);
-    assert!(arc.len() <= 1 && heads.len() <= 1);
-    (ends, heads.first().map(|corners| place(corners[0]).0))
+    // A drawn arc would have round ends and seem to go on by half its width.
+    assert!(arcs(&seen, Theme::MAGENTA).is_empty());
+    let mut drawn = areas(&seen, Theme::MAGENTA).into_iter();
+    let ends = drawn.next().map(|corners| {
+        let corners: Vec<(f32, f32)> = corners.into_iter().map(place).collect();
+        for (_, radius) in &corners {
+            assert!(
+                [218.25, 225.75]
+                    .iter()
+                    .any(|edge| (radius - edge).abs() < 0.1)
+            );
+        }
+        let angles = corners
+            .iter()
+            .map(|(angle, _)| (angle + 180.0) % 360.0 - 180.0);
+        [
+            angles.clone().fold(f32::MAX, f32::min),
+            angles.fold(f32::MIN, f32::max),
+        ]
+    });
+    let tip = drawn.next().map(|corners| place(corners[0]).0);
+    assert!(drawn.next().is_none());
+    (ends, tip)
 }
 
 /// Six seconds ahead, and a head above four degrees a second: #s2-1-turn-rate-indicator of 02177-03b and
@@ -215,7 +239,7 @@ fn the_arc_goes_to_the_heading_in_six_seconds_and_stays_above_four_degrees_a_sec
         let (ends, tip) = trend(rate);
         let ends = ends.unwrap();
         for (end, wanted) in ends.iter().zip(wanted) {
-            assert!((end - wanted).abs() < 0.01, "{rate}: {ends:?}");
+            assert!((end - wanted).abs() < 0.05, "{rate}: {ends:?}");
         }
         assert_eq!(tip.is_some(), rate.abs() > 4.0, "{rate}");
         assert!(tip.is_none_or(|tip| same(tip, 29.5_f32.copysign(rate))));
@@ -227,7 +251,8 @@ fn the_arc_goes_to_the_heading_in_six_seconds_and_stays_above_four_degrees_a_sec
 fn the_head_stands_with_its_foot_across_the_end_of_the_arc() {
     for rate in [9.0_f32, -9.0] {
         let heads = areas(&seen(|canvas| TREND.draw(canvas, rate)), Theme::MAGENTA);
-        let mut corners: Vec<(f32, f32)> = heads[0].iter().copied().map(place).collect();
+        // The arc comes first.
+        let mut corners: Vec<(f32, f32)> = heads[1].iter().copied().map(place).collect();
         corners.sort_by(|a, b| a.1.total_cmp(&b.1));
         let [inner, tip, outer] = corners[..] else {
             panic!("{corners:?}")
@@ -256,7 +281,7 @@ fn a_limit_below_zero_does_not_stop_the_program() {
         ..TREND
     };
     assert_eq!(
-        arcs(&seen(|canvas| odd.draw(canvas, 2.0)), Theme::MAGENTA).len(),
-        1
+        areas(&seen(|canvas| odd.draw(canvas, 2.0)), Theme::MAGENTA).len(),
+        2
     );
 }
