@@ -2,9 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! Airspaces.
 
-use alloc::string::String;
-use alloc::vec::Vec;
-
 use serde::{Deserialize, Serialize};
 
 use crate::earth::LatLon;
@@ -77,11 +74,23 @@ impl AirspaceClass {
     }
 }
 
+/// Which airspace it is, for questions about it later. It is good for one edition: another one
+/// answers [`NavDbError::OtherEdition`](super::NavDbError::OtherEdition).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AirspaceId {
+    /// The number the database gave its edition when it was opened, never given twice in a run.
+    pub edition: u32,
+    /// Its number in that edition.
+    pub number: u32,
+}
+
 /// An airspace near the aircraft.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Airspace {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Airspace<'a> {
+    /// Which one it is.
+    pub id: AirspaceId,
     /// Its name.
-    pub name: String,
+    pub name: &'a str,
     /// Its class.
     pub class: AirspaceClass,
     /// Floor above mean sea level, feet.
@@ -89,7 +98,7 @@ pub struct Airspace {
     /// Ceiling above mean sea level, feet.
     pub ceiling_ft: f64,
     /// Its outline.
-    pub outline: Vec<LatLon>,
+    pub outline: &'a [LatLon],
     /// Who controls it, where the database says.
-    pub agency: Option<String>,
+    pub agency: Option<&'a str>,
 }

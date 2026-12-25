@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! What a chart tells of an airport, a navaid and an airway beyond their names and places.
 
-use alloc::string::String;
 use serde::{Deserialize, Serialize};
 
 use super::{Airport, NavPoint, PointKind, RunwaySurface, Site, Usage};
@@ -43,8 +42,8 @@ pub struct AirportMark {
     pub serviced: bool,
     /// Who may use it.
     pub usage: Usage,
-    /// It has an instrument approach.
-    pub instrument: bool,
+    /// Whether it has an instrument approach. None where its procedures cannot be asked for.
+    pub instrument: Option<bool>,
 }
 
 /// How much an airport matters on a map.
@@ -61,7 +60,7 @@ pub enum AirportSize {
 impl AirportMark {
     /// What the database's page on `airport` tells a chart.
     #[must_use]
-    pub fn of(airport: &Airport, instrument: bool) -> Self {
+    pub fn of(airport: &Airport<'_>, instrument: Option<bool>) -> Self {
         let surfaces = airport.runways.iter().map(|r| Surface::of(r.surface));
         let surface = surfaces.reduce(|best, next| match (best, next) {
             (Surface::Hard, _) | (_, Surface::Hard) => Surface::Hard,
@@ -142,10 +141,10 @@ pub enum AirwayLevel {
 }
 
 /// A leg of an airway.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AirwayLeg {
+#[derive(Debug, Clone, PartialEq)]
+pub struct AirwayLeg<'a> {
     /// The airway, `V16`.
-    pub route: String,
+    pub route: &'a str,
     /// The part of the sky it is in.
     pub level: AirwayLevel,
     /// Its two ends.

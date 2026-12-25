@@ -2,17 +2,19 @@
 // Copyright (C) 2026 Fang Luo
 //! The time the clocks of an airport show.
 
-use alloc::format;
-use alloc::string::String;
 use libm::ceil;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{DAY_S, Date};
+use crate::memory::Name;
 
 /// Seconds in a minute.
 const MINUTE_S: f64 = 60.0;
 /// The minute of the day, by their own time, clocks are put forward and back at.
 const CHANGE_MIN: f64 = 120.0;
+
+/// An offset as it is written. The longest that sixteen bits of minutes give is `UTC-546:08`.
+pub type WrittenOffset = Name<10>;
 
 /// A time zone of the United States.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,15 +40,17 @@ impl TimeZone {
 
     /// That offset as it is written, `UTC-5` or `UTC-3:30`.
     #[must_use]
-    pub fn written(self, utc_s: f64) -> String {
+    pub fn written(self, utc_s: f64) -> WrittenOffset {
         let offset = self.offset_min(utc_s);
         let sign = if offset < 0 { '-' } else { '+' };
         let (hours, minutes) = (offset.unsigned_abs() / 60, offset.unsigned_abs() % 60);
-        if minutes == 0 {
-            format!("UTC{sign}{hours}")
+        let written = if minutes == 0 {
+            WrittenOffset::written(format_args!("UTC{sign}{hours}"))
         } else {
-            format!("UTC{sign}{hours}:{minutes:02}")
-        }
+            WrittenOffset::written(format_args!("UTC{sign}{hours}:{minutes:02}"))
+        };
+        // There is room for every number of minutes there is.
+        written.unwrap_or_default()
     }
 
     fn is_summer(self, utc_s: f64) -> bool {
@@ -127,5 +131,7 @@ mod tests {
         assert_eq!(EASTERN.written(at(7, 4, 0, 0)), "UTC-4");
         assert_eq!(zone(600).written(0.0), "UTC+10");
         assert_eq!(zone(-210).written(0.0), "UTC-3:30");
+        assert_eq!(zone(i16::MIN).written(0.0), "UTC-546:08");
+        assert_eq!(zone(i16::MAX).written(0.0), "UTC+546:07");
     }
 }
