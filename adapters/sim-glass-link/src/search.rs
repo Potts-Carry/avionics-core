@@ -11,12 +11,14 @@ use tracing::warn;
 
 use crate::greeting::Greeting;
 use crate::protocol::Protocol;
-use crate::station::greet;
+use crate::station::{call, greet};
 
 /// How many addresses are tried at a time.
 const AT_A_TIME: usize = 32;
-/// How long an address has to answer, which on one network takes milliseconds.
+/// How long an address has to take the connection, which on one network takes milliseconds.
 const PATIENCE: Duration = Duration::from_millis(400);
+/// How long one that took it has to say what it is; a busy simulator may need a while.
+const ANSWER: Duration = Duration::from_secs(6);
 /// Reserved for documentation: nothing is there, and nothing is sent to it.
 const NOWHERE: SocketAddr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(192, 0, 2, 1)), 9);
 
@@ -74,7 +76,10 @@ fn ask(candidates: &Mutex<Vec<Ipv4Addr>>, port: u16, tell: &Sender<Found>) {
     };
     while let Some(ip) = next() {
         let address = SocketAddr::new(ip.into(), port);
-        let Ok((_, welcome)) = greet(address, PATIENCE, &Greeting::looks()) else {
+        let Ok(mut stream) = call(address, PATIENCE) else {
+            continue;
+        };
+        let Ok(welcome) = greet(&mut stream, ANSWER, &Greeting::looks()) else {
             continue;
         };
         let Ok(name) = welcome.host_name() else {

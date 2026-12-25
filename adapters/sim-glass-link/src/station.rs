@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -27,6 +27,8 @@ use inbox::Inbox;
 const STILL_HERE: Duration = Duration::from_secs(1);
 /// A host sends a state many times a second; one this quiet is gone.
 const QUIET: Duration = Duration::from_secs(6);
+/// The least time to wait for an answer: waiting for none at all is no timeout.
+const MOMENT: Duration = Duration::from_millis(1);
 
 /// What waits to be sent to the host.
 pub(crate) type Outgoing = (Kind, Vec<u8>);
@@ -43,19 +45,24 @@ pub struct Station<S, A> {
     actions: PhantomData<fn(A)>,
 }
 
-/// Greets the host at `address` and returns what it answers.
+/// Connects to `address`, which has `patience` to take the connection.
+pub(crate) fn call(address: SocketAddr, patience: Duration) -> Result<TcpStream, LinkError> {
+    TcpStream::connect_timeout(&address, patience)
+        .map_err(|source| LinkError::Connect { address, source })
+}
+
+/// Greets the host on `stream`, which has `patience` to answer, and returns what it answers.
 pub(crate) fn greet(
-    address: SocketAddr,
+    stream: &mut TcpStream,
     patience: Duration,
     hello: &Greeting,
-) -> Result<(TcpStream, Greeting), LinkError> {
-    let mut stream = TcpStream::connect_timeout(&address, patience)
-        .map_err(|source| LinkError::Connect { address, source })?;
+) -> Result<Greeting, LinkError> {
     stream.set_nodelay(true)?;
-    stream.set_read_timeout(Some(QUIET))?;
+    stream.set_read_timeout(Some(patience.max(MOMENT)))?;
     stream.set_write_timeout(Some(QUIET))?;
-    let welcome = answer(&mut stream, hello)?;
-    Ok((stream, welcome))
+    let welcome = answer(stream, hello)?;
+    stream.set_read_timeout(Some(QUIET))?;
+    Ok(welcome)
 }
 
 /// Says `hello` on `stream` and returns what the host answers. A host that is only slow makes
@@ -86,7 +93,7 @@ fn unanswered(why: io::Error) -> LinkError {
 }
 
 impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
-    /// Connects to the host at `address`, which has `patience` to answer.
+    /// Connects to the host at `address`, which has `patience` to take the connection and answer.
     ///
     /// # Errors
     ///
@@ -98,7 +105,10 @@ impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
         patience: Duration,
     ) -> Result<Self, LinkError> {
         let hello = Greeting::shows(protocol)?;
-        let (stream, welcome) = greet(address, patience, &hello)?;
+        let began = Instant::now();
+        let mut stream = call(address, patience)?;
+        let left = patience.saturating_sub(began.elapsed());
+        let welcome = greet(&mut stream, left, &hello)?;
         protocol.check(&welcome.panel)?;
         let host = welcome.host_name()?;
         let (send, outgoing) = channel::<Outgoing>();

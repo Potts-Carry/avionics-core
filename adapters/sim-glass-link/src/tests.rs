@@ -5,7 +5,7 @@
 use std::io::{Read as _, Write as _};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -220,6 +220,18 @@ fn a_host_that_is_only_busy_is_not_said_to_be_of_an_older_version() {
     stream.set_read_timeout(Some(soon)).unwrap();
     let met = answer(&mut stream, &Greeting::looks()).unwrap_err();
     assert!(matches!(met, LinkError::Broken(_)), "{met:?}");
+}
+
+/// The computer takes the connection for a program that never looks at it.
+#[test]
+fn a_host_that_takes_the_connection_and_says_nothing_has_no_more_than_the_patience() {
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = silent.local_addr().unwrap();
+    let began = Instant::now();
+    let met = ClockStation::connect_blocking(address, CLOCK, Duration::from_millis(100));
+    let waited = began.elapsed();
+    assert!(matches!(met, Err(LinkError::Broken(_))), "{met:?}");
+    assert!(waited < Duration::from_secs(5), "{waited:?}");
 }
 
 /// The versions are compared first: the tail of another version may be of another form.
