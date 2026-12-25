@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 /// What is wrong with a unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum FaultKind {
     /// Its hardware has failed.
     Hardware,
@@ -49,4 +49,31 @@ pub enum FaultKind {
     Silent,
     /// It answers with another course than the one it was given.
     CourseMismatch,
+}
+
+impl FaultKind {
+    /// Every kind.
+    pub const ALL: [Self; 21] = [
+        Self::Hardware,
+        Self::ConfigurationError,
+        Self::ConfigurationMissing,
+        Self::BackupInterface,
+        Self::Temperature,
+        Self::PowerSupply,
+        Self::NetworkConflict,
+        Self::NetworkAddress,
+        Self::NotCalibrated,
+        Self::MagnetometerNotCalibrated,
+        Self::MagneticAnomaly,
+        Self::FieldModelInvalid,
+        Self::FieldModelOutOfDate,
+        Self::AudioDatabaseMissing,
+        Self::AudioDatabaseIncompatible,
+        Self::DatabaseError,
+        Self::AntennaOpen,
+        Self::AntennaShorted,
+        Self::ReceiverService,
+        Self::Silent,
+        Self::CourseMismatch,
+    ];
 }

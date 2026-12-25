@@ -1,93 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The user timer, the flight timer and the tank timer.
+//! The timer of the crew, and what is counted over a flight.
 
+mod crew;
+mod flight;
 #[cfg(test)]
 mod tests;
 
-use serde::{Deserialize, Serialize};
-
-/// Speed over the ground, or airspeed without it, that a flight begins at off the ground and
-/// ends below on it, knots.
-const FLYING_KT: f64 = 30.0;
-/// Seconds on the ground at low speed that end a flight.
-const LANDED_S: f64 = 20.0;
-
-/// The stopwatch.
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub struct Stopwatch {
-    /// Time counted, seconds.
-    pub elapsed_s: f64,
-    /// It is running.
-    pub running: bool,
-}
-
-/// Something the pilot does with a timer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub enum TimerCommand {
-    /// Starts the stopwatch.
-    Start,
-    /// Stops it.
-    Stop,
-    /// Zeroes and stops it.
-    Reset,
-    /// Zeroes the flight timer.
-    ResetFlight,
-}
-
-/// The timers.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct Timers {
-    /// The stopwatch.
-    pub user: Stopwatch,
-    /// Time in flight, seconds.
-    pub flight_s: f64,
-    /// The aircraft is flying.
-    pub flying: bool,
-    /// Greatest ground speed, knots.
-    pub top_speed_kt: f64,
-    slow_s: f64,
-}
-
-/// What the timers follow.
-#[derive(Debug, Clone, Copy)]
-pub struct Motion {
-    /// Speed over the ground, or airspeed without it, knots.
-    pub speed_kt: f64,
-    /// The aircraft stands or rolls on its wheels.
-    pub on_ground: bool,
-}
-
-impl Timers {
-    /// Goes on by `dt_s` seconds.
-    pub fn step(&mut self, motion: Motion, dt_s: f64) {
-        if self.user.running {
-            self.user.elapsed_s += dt_s;
-        }
-        self.top_speed_kt = self.top_speed_kt.max(motion.speed_kt);
-        let moving = motion.speed_kt >= FLYING_KT;
-        if !self.flying && moving && !motion.on_ground {
-            self.flying = true;
-            self.slow_s = 0.0;
-        }
-        if self.flying {
-            self.flight_s += dt_s;
-            self.slow_s = if motion.on_ground && !moving {
-                self.slow_s + dt_s
-            } else {
-                0.0
-            };
-            self.flying = self.slow_s < LANDED_S;
-        }
-    }
-
-    /// Does what the pilot asks for.
-    pub fn command(&mut self, command: TimerCommand) {
-        match command {
-            TimerCommand::Start => self.user.running = true,
-            TimerCommand::Stop => self.user.running = false,
-            TimerCommand::Reset => self.user = Stopwatch::default(),
-            TimerCommand::ResetFlight => self.flight_s = 0.0,
-        }
-    }
-}
+pub use crew::{Counts, CrewTimer, Shown, TimerCommand};
+pub use flight::{Airborne, FlightTime};

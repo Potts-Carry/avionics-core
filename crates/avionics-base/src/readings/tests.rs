@@ -3,6 +3,7 @@
 use core::time::Duration;
 
 use super::*;
+use crate::cause::FaultKind;
 use crate::time::{STEP, Time};
 
 const AT: Time = Time::from_micros(10_000_000);
@@ -179,6 +180,159 @@ fn every_reading_of_every_body_grows_old() {
             told.outside_temperature.state(),
         ]
     });
+}
+
+#[test]
+fn every_reading_of_the_place_grows_old() {
+    let position = Position {
+        latitude: whole(),
+        longitude: whole(),
+        height_above_sea: whole(),
+        vertical_speed: whole(),
+        accuracy: whole(),
+        is_corrected: Reading::told(true),
+        is_vouched_for: Reading::told(true),
+    };
+    grows_old(position, |told| {
+        [
+            told.latitude.state(),
+            told.longitude.state(),
+            told.height_above_sea.state(),
+            told.vertical_speed.state(),
+            told.accuracy.state(),
+            told.is_corrected.state(),
+            told.is_vouched_for.state(),
+        ]
+    });
+    grows_old(Variation { east: whole() }, |told| [told.east.state()]);
+}
+
+#[test]
+fn every_reading_of_the_equipment_grows_old() {
+    let airframe = Airframe {
+        on_ground: Reading::told(false),
+        gear_down: Reading::told(true),
+        flaps: whole(),
+    };
+    grows_old(airframe, |told| {
+        let gear = told.gear_down.state();
+        [told.on_ground.state(), gear, told.flaps.state()]
+    });
+    let servo = Servo {
+        is_ready: Reading::told(true),
+        effort: whole(),
+    };
+    grows_old(servo, |told| [told.is_ready.state(), told.effort.state()]);
+    let yoke = Yoke {
+        disconnect: Reading::told(false),
+        steering: Reading::told(false),
+        trim: Reading::told(TrimSwitch::default()),
+    };
+    grows_old(yoke, |told| {
+        let steering = told.steering.state();
+        [told.disconnect.state(), steering, told.trim.state()]
+    });
+    let display = Display {
+        picture: Reading::told(Picture::Shown),
+        supply: whole(),
+    };
+    grows_old(display, |told| [told.picture.state(), told.supply.state()]);
+    let radio = Radio {
+        active: whole(),
+        standby: whole(),
+    };
+    grows_old(radio, |told| [told.active.state(), told.standby.state()]);
+    let bus = Bus {
+        volts: whole(),
+        load: whole(),
+    };
+    grows_old(bus, |told| [told.volts.state(), told.load.state()]);
+    let fault = Reading::told(FaultKind::Temperature);
+    grows_old(Report { fault }, |told| [told.fault.state()]);
+}
+
+#[test]
+fn a_trim_switch_asks_for_something_only_with_both_halves_and_one_way() {
+    let asks = |arm, up, down| TrimSwitch { arm, up, down }.asks();
+    assert_eq!(asks(true, true, false), Some(TrimWay::NoseUp));
+    assert_eq!(asks(true, false, true), Some(TrimWay::NoseDown));
+    assert_eq!(asks(false, false, false), None, "let go");
+    assert_eq!(asks(true, false, false), None, "armed alone");
+    assert_eq!(asks(false, true, false), None, "up without arming");
+    assert_eq!(asks(false, false, true), None, "down without arming");
+    assert_eq!(asks(true, true, true), None, "both ways");
+    assert_eq!(asks(false, true, true), None, "both ways without arming");
+}
+
+#[test]
+fn what_is_not_known_is_not_no() {
+    assert_eq!(Reading::told(false).known(), Some(false));
+    let unknown = [Reading::no_data(), Reading::failed(Failure::Told)];
+    assert_eq!(unknown.map(Reading::<bool>::known), [None, None]);
+}
+
+#[test]
+fn a_place_needs_both_of_its_numbers() {
+    let position = Position {
+        latitude: whole(),
+        longitude: whole(),
+        ..Position::default()
+    };
+    let place = position.place().expect("a place");
+    assert_eq!((place.lat_deg, place.lon_deg), (1.0, 1.0));
+    let without = [
+        Position {
+            latitude: Reading::no_data(),
+            ..position
+        },
+        Position {
+            longitude: Reading::no_data(),
+            ..position
+        },
+    ];
+    assert!(without.iter().all(|position| position.place().is_none()));
+}
+
+#[test]
+fn a_servo_is_found_by_its_axis() {
+    let servo = |axis, number| {
+        let kind = UnitKind::Servo(axis);
+        Message::measured(AT, kind, number, Servo::default())
+    };
+    let servos = [
+        servo(Axis::Roll, 1),
+        servo(Axis::Pitch, 1),
+        servo(Axis::Pitch, 2),
+    ];
+    let readings = Readings {
+        servos: &servos,
+        ..Readings::NONE
+    };
+    assert_eq!(readings.servo(Axis::Pitch), Some(servos[1]));
+    assert_eq!(readings.servo(Axis::Yaw), None);
+}
+
+/// Of three displays the first reports that it is dark and the second is silent: only of the
+/// first is it known that another has to take over its part.
+#[test]
+fn a_silent_display_is_told_from_a_dark_one() {
+    let now = after(Duration::from_secs(2));
+    let displays = [
+        (1, now, Picture::Dark),
+        (2, AT, Picture::Shown),
+        (3, now, Picture::Shown),
+    ]
+    .map(|(number, at, picture)| {
+        let display = Display {
+            picture: Reading::told(picture),
+            supply: whole(),
+        };
+        Message::measured(at, UnitKind::Display, number, display)
+    });
+    let known = displays.map(|display| display.read_at(now).picture.known());
+    assert_eq!(known, [Some(Picture::Dark), None, Some(Picture::Shown)]);
+    let numbers = displays.map(|display| display.from().unit().number);
+    assert_eq!(numbers, [1, 2, 3]);
 }
 
 #[test]

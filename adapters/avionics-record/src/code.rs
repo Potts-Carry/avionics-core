@@ -4,7 +4,7 @@
 
 use std::io::{ErrorKind, Read, Write};
 
-use avionics_base::readings::{Failure, State, Unit, UnitKind};
+use avionics_base::readings::{Axis, Failure, State, Unit, UnitKind};
 use avionics_base::step::{Event, EventNumber, Happening, Of};
 use avionics_base::time::Time;
 
@@ -61,14 +61,44 @@ const fn unit_code(kind: UnitKind) -> u8 {
         UnitKind::AirData => 1,
         UnitKind::SatelliteReceiver => 2,
         UnitKind::Standby => 3,
+        UnitKind::Display => 4,
+        UnitKind::Magnetometer => 5,
+        UnitKind::EngineInterface => 6,
+        UnitKind::Servo(Axis::Roll) => 7,
+        UnitKind::Servo(Axis::Pitch) => 8,
+        UnitKind::Servo(Axis::Yaw) => 9,
+        UnitKind::Servo(Axis::PitchTrim) => 10,
+        UnitKind::Com => 11,
+        UnitKind::Nav => 12,
+        UnitKind::Transponder => 13,
+        UnitKind::AudioPanel => 14,
+        UnitKind::Navigator => 15,
+        UnitKind::Bus => 16,
+        UnitKind::Airframe => 17,
+        UnitKind::Yoke => 18,
     }
 }
 
-const UNITS: [UnitKind; 4] = [
+const UNITS: [UnitKind; 19] = [
     UnitKind::Attitude,
     UnitKind::AirData,
     UnitKind::SatelliteReceiver,
     UnitKind::Standby,
+    UnitKind::Display,
+    UnitKind::Magnetometer,
+    UnitKind::EngineInterface,
+    UnitKind::Servo(Axis::Roll),
+    UnitKind::Servo(Axis::Pitch),
+    UnitKind::Servo(Axis::Yaw),
+    UnitKind::Servo(Axis::PitchTrim),
+    UnitKind::Com,
+    UnitKind::Nav,
+    UnitKind::Transponder,
+    UnitKind::AudioPanel,
+    UnitKind::Navigator,
+    UnitKind::Bus,
+    UnitKind::Airframe,
+    UnitKind::Yoke,
 ];
 
 const fn happening_code(what: Happening) -> u8 {
@@ -330,4 +360,18 @@ pub(crate) fn read_row(from: &mut impl Read) -> Result<Option<Row>, RecordError>
     };
     parts.end()?;
     Ok(Some(row))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A recording holds these numbers: one that is given stays, and new ones follow.
+    #[test]
+    fn a_unit_is_read_as_the_one_that_was_written() {
+        for (code, kind) in (0..).zip(UNITS) {
+            assert_eq!(unit_code(kind), code, "{kind:?}");
+        }
+        assert!(known(&UNITS, unit_code(UnitKind::Yoke) + 1).is_err());
+    }
 }

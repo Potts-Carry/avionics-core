@@ -71,9 +71,14 @@ impl<Q: Quantity> Range<Q> {
     }
 }
 
-/// One value of a message. It is made in [`Reading::measured`], [`Reading::test`] and
+/// A value that has no range: every one that its type can hold can be true.
+pub trait Fact: Copy {}
+
+impl Fact for bool {}
+
+/// One value of a message. A number is made in [`Reading::measured`], [`Reading::test`] and
 /// [`Reading::map`] alone, each of which knows what the unit can measure, so a valid one is
-/// always a number within that range.
+/// always a number within that range. A [`Fact`] is made in [`Reading::told`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Reading<Q>(Inside<Q>);
 
@@ -112,6 +117,23 @@ impl<Q> Reading<Q> {
             Inside::NoData => State::NoData,
             Inside::Failed(why) => State::Failed(why),
             Inside::Test(_) => State::Test,
+        }
+    }
+}
+
+impl<F: Fact> Reading<F> {
+    /// What a unit says that has no range.
+    #[must_use]
+    pub const fn told(fact: F) -> Self {
+        Self(Inside::Valid(fact))
+    }
+
+    /// The fact, if it can be trusted. None is "not known" and never "no".
+    #[must_use]
+    pub const fn known(self) -> Option<F> {
+        match self.0 {
+            Inside::Valid(fact) => Some(fact),
+            Inside::NoData | Inside::Failed(_) | Inside::Test(_) => None,
         }
     }
 }

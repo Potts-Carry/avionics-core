@@ -16,6 +16,43 @@ pub enum UnitKind {
     SatelliteReceiver,
     /// The standby instrument, which measures by itself.
     Standby,
+    /// A display, whatever it shows.
+    Display,
+    /// What the heading rests on.
+    Magnetometer,
+    /// What hears the sensors of the engine and the airframe.
+    EngineInterface,
+    /// What moves the controls about one axis.
+    Servo(Axis),
+    /// A radio to talk with.
+    Com,
+    /// A radio to navigate by.
+    Nav,
+    /// What answers the radar.
+    Transponder,
+    /// What the crew hears and speaks through.
+    AudioPanel,
+    /// A navigator beside the displays.
+    Navigator,
+    /// A bus of the electric system.
+    Bus,
+    /// The switches on the wheels and the flaps.
+    Airframe,
+    /// The yoke of a pilot, the left one first.
+    Yoke,
+}
+
+/// What a servo moves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Axis {
+    /// The ailerons.
+    Roll,
+    /// The elevator.
+    Pitch,
+    /// The rudder.
+    Yaw,
+    /// The trim of the elevator.
+    PitchTrim,
 }
 
 /// A unit of the aircraft.
@@ -32,6 +69,8 @@ pub struct Unit {
 pub enum Part {
     /// The choice among units that measure the same.
     Sources,
+    /// The model of the magnetic field of the Earth.
+    FieldModel,
 }
 
 /// Who says it. A rate is taken only between two messages of the same source: two units that
@@ -47,6 +86,16 @@ pub enum Source {
         /// The unit that what it says rests on.
         unit: Unit,
     },
+}
+
+impl Source {
+    /// The unit that says it, or on which what is said rests.
+    #[must_use]
+    pub const fn unit(self) -> Unit {
+        match self {
+            Self::Unit(unit) | Self::Part { unit, .. } => unit,
+        }
+    }
 }
 
 /// What is said at once. [`Message::read_at`] is the only way to it, so nobody takes a value
