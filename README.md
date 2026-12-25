@@ -15,6 +15,7 @@ live in Sim3X and come over one by one.
 |---|---|
 | `crates/avionics-base` | Places and courses, calendar, sun, Morse code, time, the readings of the units, lists and names of a fixed greatest size; navigation data and the legs of a flight plan |
 | `crates/avionics-scales` | Marks on the scales of the flight instruments, the tables they come from, and the figures that roll in a counter |
+| `crates/glass-instruments` | Parts of the flight instruments that decks share: ticks, rolling figures, tapes, the compass card and the turn, the cross over a lost value |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
