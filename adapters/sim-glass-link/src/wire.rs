@@ -8,10 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::error::LinkError;
-use crate::protocol::Spoken;
 
-/// The first words of a station.
-const MAGIC: [u8; 8] = *b"GLASSLK1";
 /// The longest state, and the longest body a station takes.
 pub(crate) const TO_STATION: usize = 8 << 20;
 /// The longest body a host takes from the other devices of the network.
@@ -23,9 +20,9 @@ pub(crate) const PIECE: usize = 128 << 10;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub(crate) enum Kind {
-    /// A station's [`Hello`].
+    /// A station's [greeting](crate::greeting).
     Hello = 1,
-    /// The host's [`Welcome`].
+    /// The host's.
     Welcome = 2,
     /// What makes the state of the avionics out of the one sent before.
     State = 3,
@@ -57,36 +54,6 @@ impl Kind {
         .into_iter()
         .find(|kind| *kind as u8 == byte)
     }
-}
-
-/// How a station greets a host.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Hello {
-    magic: [u8; 8],
-    /// What it was built to show; without it, it only looks who is there, and leaves.
-    pub shows: Option<Spoken>,
-}
-
-impl Hello {
-    pub(crate) const fn new(shows: Option<Spoken>) -> Self {
-        Self {
-            magic: MAGIC,
-            shows,
-        }
-    }
-
-    pub(crate) fn is_ours(&self) -> bool {
-        self.magic == MAGIC
-    }
-}
-
-/// How a host answers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Welcome {
-    /// What the host calls itself.
-    pub name: String,
-    /// The panel it has.
-    pub has: Spoken,
 }
 
 /// A piece of a file that a station asks for.
@@ -137,17 +104,17 @@ pub(crate) fn read(from: &mut impl Read, longest: usize) -> Result<(Kind, Vec<u8
     Ok((kind, body))
 }
 
-/// Reads the message that must come now, and what it says.
-pub(crate) fn read_value<T: DeserializeOwned>(
+/// Reads the body of the message that must come now.
+pub(crate) fn read_body(
     from: &mut impl Read,
     kind: Kind,
     longest: usize,
-) -> Result<T, LinkError> {
+) -> Result<Vec<u8>, LinkError> {
     let (came, body) = read(from, longest)?;
     if came != kind {
         return Err(LinkError::Foreign("a message came out of turn"));
     }
-    value(&body)
+    Ok(body)
 }
 
 /// What the body of a message says.

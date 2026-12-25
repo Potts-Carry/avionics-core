@@ -2,15 +2,17 @@
 // Copyright (C) 2026 Fang Luo
 //! Hosts and stations over real connections on this machine.
 
-use std::io::Write as _;
-use std::net::{Ipv4Addr, TcpStream};
+use std::io::{Read as _, Write as _};
+use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::greeting::Greeting;
 use crate::search::neighbours;
-use crate::wire::{self, Hello, Kind, TO_HOST, TO_STATION, Wanted};
+use crate::station::answer;
+use crate::wire::{self, Kind, TO_HOST, TO_STATION, Wanted};
 use crate::{FileHead, Heard, Host, LinkError, Protocol, Station, search};
 
 /// Far longer than anything here takes.
@@ -43,6 +45,12 @@ fn station(host: &Host<Turn>) -> ClockStation {
         Some(Heard::Joined(_))
     ));
     station
+}
+
+/// Greets as a station that shows the panel of `protocol`.
+fn say_hello(stream: &mut TcpStream, protocol: Protocol) {
+    let hello = Greeting::shows(protocol).unwrap().bytes();
+    wire::write(stream, Kind::Hello, &[&hello]).unwrap();
 }
 
 fn at(seconds: u32) -> Clock {
@@ -124,11 +132,99 @@ fn ends_of_different_versions_or_panels_do_not_talk() {
 
     // The host turns away one that would go on all the same.
     let mut liar = TcpStream::connect(host.address()).unwrap();
-    let hello = Hello::new(Some(Protocol::new("clock", 2).spoken()));
-    wire::write_value(&mut liar, Kind::Hello, &hello).unwrap();
+    say_hello(&mut liar, Protocol::new("clock", 2));
     assert!(wire::read(&mut liar, TO_HOST).is_ok(), "the welcome");
     assert!(wire::read(&mut liar, TO_HOST).is_err(), "it is cut off");
     assert_eq!(host.stations(), 0);
+}
+
+/// The bytes are those of the versions before: a station that shows the panel in form 9, and
+/// one that only looks. Each reads the name of the host, of the panel, and the number 0.
+#[test]
+fn a_station_of_an_older_version_is_told_that_the_versions_differ() {
+    let host = host();
+    let hellos: [&[u8]; 2] = [
+        b"\x10\0\0\0\x01GLASSLK1\x01\x05clock\x09",
+        b"\x09\0\0\0\x01GLASSLK1\0",
+    ];
+    for hello in hellos {
+        let mut older = TcpStream::connect(host.address()).unwrap();
+        older.write_all(hello).unwrap();
+        let mut answer = Vec::new();
+        older.read_to_end(&mut answer).unwrap();
+        assert_eq!(answer, b"\x0f\0\0\0\x02\x07a clock\x05clock\0");
+    }
+    assert_eq!(host.stations(), 0);
+}
+
+/// What a station makes of a host that reads its greeting, sends `answer` and hangs up.
+fn met(answer: &'static [u8]) -> LinkError {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let other = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        wire::read(&mut stream, TO_HOST).unwrap();
+        stream.write_all(answer).unwrap();
+    });
+    let met = ClockStation::connect_blocking(address, CLOCK, PATIENCE);
+    other.join().unwrap();
+    met.unwrap_err()
+}
+
+#[test]
+fn a_host_that_greets_in_the_form_before_is_older() {
+    let met = met(b"\x0f\0\0\0\x02\x07a clock\x05clock\x03");
+    assert!(matches!(met, LinkError::Older), "{met:?}");
+}
+
+/// Hosts of the versions before do, since they cannot read the greeting.
+#[test]
+fn a_host_that_hangs_up_without_an_answer_is_said_to_have_done_so() {
+    let met = met(b"");
+    assert!(matches!(met, LinkError::HungUp), "{met:?}");
+}
+
+#[test]
+fn an_answer_that_breaks_off_is_a_broken_connection() {
+    let met = met(b"\x0f\0");
+    assert!(matches!(met, LinkError::Broken(_)), "{met:?}");
+}
+
+#[test]
+fn a_host_that_takes_no_more_stations_hangs_up() {
+    let host = host();
+    let stations = [(); 4].map(|()| station(&host));
+    let met = ClockStation::connect_blocking(host.address(), CLOCK, PATIENCE);
+    assert!(matches!(met, Err(LinkError::HungUp)), "{met:?}");
+    assert_eq!(host.stations(), stations.len());
+}
+
+/// The connection is made, and nobody has time for it yet.
+#[test]
+fn a_host_that_is_only_busy_is_not_said_to_be_of_an_older_version() {
+    let busy = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut stream = TcpStream::connect(busy.local_addr().unwrap()).unwrap();
+    let soon = Duration::from_millis(50);
+    stream.set_read_timeout(Some(soon)).unwrap();
+    let met = answer(&mut stream, &Greeting::looks()).unwrap_err();
+    assert!(matches!(met, LinkError::Broken(_)), "{met:?}");
+}
+
+/// The versions are compared first: the tail of another version may be of another form.
+#[test]
+fn a_damaged_tail_does_not_hide_that_the_versions_differ() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let other = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        wire::read(&mut stream, TO_HOST).unwrap();
+        let welcome = b"GLASSLK2\x02\x04\0\0\0\x05clock\x01\0\0\0?";
+        wire::write(&mut stream, Kind::Welcome, &[welcome]).unwrap();
+    });
+    let met = ClockStation::connect_blocking(address, CLOCK, PATIENCE);
+    let differ = matches!(met, Err(LinkError::OtherVersion { own: 3, other: 4 }));
+    assert!(differ, "{met:?}");
+    other.join().unwrap();
 }
 
 fn written(folder: &Path, name: &str, bytes: &[u8]) -> PathBuf {
@@ -214,7 +310,7 @@ fn a_station_is_sent_no_more_of_a_file_than_it_asked_for() {
         &vec![7; 3 * wire::PIECE],
     )]);
     let mut stream = TcpStream::connect(host.address()).unwrap();
-    wire::write_value(&mut stream, Kind::Hello, &Hello::new(Some(CLOCK.spoken()))).unwrap();
+    say_hello(&mut stream, CLOCK);
     let mut next = || wire::read(&mut stream, TO_STATION).unwrap();
     assert_eq!(next().0, Kind::Welcome);
     let (kind, list) = next();
@@ -241,7 +337,7 @@ fn a_stranger_and_a_message_too_long_are_shown_out() {
     assert!(wire::read(&mut stranger, TO_HOST).is_err(), "it is cut off");
 
     let mut liar = TcpStream::connect(host.address()).unwrap();
-    wire::write_value(&mut liar, Kind::Hello, &Hello::new(Some(CLOCK.spoken()))).unwrap();
+    say_hello(&mut liar, CLOCK);
     assert!(matches!(
         host.next_blocking(PATIENCE),
         Some(Heard::Joined(_))

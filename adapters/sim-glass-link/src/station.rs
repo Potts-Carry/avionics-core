@@ -4,6 +4,7 @@
 
 mod inbox;
 
+use std::io::{self, ErrorKind, Read as _};
 use std::marker::PhantomData;
 use std::net::{Shutdown, SocketAddr, TcpStream};
 use std::path::PathBuf;
@@ -17,8 +18,9 @@ use serde::de::DeserializeOwned;
 
 use crate::error::LinkError;
 use crate::files::{Fetched, Shelf};
+use crate::greeting::{self, Greeting, Purpose};
 use crate::protocol::Protocol;
-use crate::wire::{self, Hello, Kind, TO_HOST, Welcome};
+use crate::wire::{self, Kind};
 use inbox::Inbox;
 
 /// Without anything else to say, a station says this often that it is there.
@@ -45,16 +47,42 @@ pub struct Station<S, A> {
 pub(crate) fn greet(
     address: SocketAddr,
     patience: Duration,
-    hello: &Hello,
-) -> Result<(TcpStream, Welcome), LinkError> {
+    hello: &Greeting,
+) -> Result<(TcpStream, Greeting), LinkError> {
     let mut stream = TcpStream::connect_timeout(&address, patience)
         .map_err(|source| LinkError::Connect { address, source })?;
     stream.set_nodelay(true)?;
     stream.set_read_timeout(Some(QUIET))?;
     stream.set_write_timeout(Some(QUIET))?;
-    wire::write_value(&mut stream, Kind::Hello, hello)?;
-    let welcome = wire::read_value(&mut stream, Kind::Welcome, TO_HOST)?;
+    let welcome = answer(&mut stream, hello)?;
     Ok((stream, welcome))
+}
+
+/// Says `hello` on `stream` and returns what the host answers. A host that is only slow makes
+/// this fail as a broken connection does, and not as one of an older version.
+pub(crate) fn answer(stream: &mut TcpStream, hello: &Greeting) -> Result<Greeting, LinkError> {
+    let mut first = [0_u8; 1];
+    wire::write(stream, Kind::Hello, &[&hello.bytes()])
+        .and_then(|()| stream.read_exact(&mut first))
+        .map_err(unanswered)?;
+    let mut all = first.as_slice().chain(stream);
+    let body = wire::read_body(&mut all, Kind::Welcome, greeting::LONGEST)?;
+    let welcome = Greeting::read(&body)?;
+    if welcome.purpose != Purpose::Has {
+        return Err(LinkError::Foreign("a station greets a station"));
+    }
+    Ok(welcome)
+}
+
+/// Why not one byte of an answer came.
+fn unanswered(why: io::Error) -> LinkError {
+    match why.kind() {
+        ErrorKind::UnexpectedEof
+        | ErrorKind::ConnectionReset
+        | ErrorKind::ConnectionAborted
+        | ErrorKind::BrokenPipe => LinkError::HungUp,
+        _ => LinkError::Broken(why),
+    }
 }
 
 impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
@@ -62,15 +90,17 @@ impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
     ///
     /// # Errors
     ///
-    /// When nobody answers, or it is no host of the panel of `protocol`.
+    /// When nobody answers, or it is no host of the panel of `protocol` or of an older
+    /// version, or takes no more stations, or the name of the panel does not fit in a greeting.
     pub fn connect_blocking(
         address: SocketAddr,
         protocol: Protocol,
         patience: Duration,
     ) -> Result<Self, LinkError> {
-        let hello = Hello::new(Some(protocol.spoken()));
+        let hello = Greeting::shows(protocol)?;
         let (stream, welcome) = greet(address, patience, &hello)?;
-        protocol.check(&welcome.has)?;
+        protocol.check(&welcome.panel)?;
+        let host = welcome.host_name()?;
         let (send, outgoing) = channel::<Outgoing>();
         let inbox = Arc::new(Inbox::new(send.clone()));
         let (reading, filling) = (stream.try_clone()?, Arc::clone(&inbox));
@@ -97,7 +127,7 @@ impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
                 writing.shutdown(Shutdown::Both).ok();
             });
         let station = Self {
-            host: welcome.name,
+            host,
             address,
             stream,
             inbox,

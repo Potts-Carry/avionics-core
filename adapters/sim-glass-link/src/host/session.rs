@@ -15,7 +15,8 @@ use super::{Shared, locked};
 use crate::change;
 use crate::error::LinkError;
 use crate::files::{FileHead, Offered, Reading};
-use crate::wire::{self, Hello, Kind, TO_HOST, TO_STATION, Wanted, Welcome};
+use crate::greeting::{self, Greeting, Purpose};
+use crate::wire::{self, Kind, TO_HOST, TO_STATION, Wanted};
 
 /// A station says something at least every second; one this quiet is gone.
 const QUIET: Duration = Duration::from_secs(6);
@@ -56,19 +57,21 @@ impl Session {
         stream.set_nodelay(true)?;
         stream.set_read_timeout(Some(QUIET))?;
         stream.set_write_timeout(Some(STUCK))?;
-        let hello: Hello = wire::read_value(&mut stream, Kind::Hello, TO_HOST)?;
-        if !hello.is_ours() {
-            return Err(LinkError::Foreign("it is no glass panel"));
+        let hello = wire::read_body(&mut stream, Kind::Hello, greeting::LONGEST)?;
+        if greeting::is_older(&hello) {
+            let answer = greeting::for_older(&shared.name, shared.protocol)?;
+            wire::write(&mut stream, Kind::Welcome, &[&answer])?;
+            return Err(LinkError::Older);
         }
-        let welcome = Welcome {
-            name: shared.name.clone(),
-            has: shared.protocol.spoken(),
-        };
-        wire::write_value(&mut stream, Kind::Welcome, &welcome)?;
-        let Some(shows) = hello.shows else {
-            return Ok(None);
-        };
-        shared.protocol.check(&shows)?;
+        let hello = Greeting::read(&hello)?;
+        // One that is turned away is told first what there is.
+        wire::write(&mut stream, Kind::Welcome, &[&shared.welcome])?;
+        match hello.purpose {
+            Purpose::Looks => return Ok(None),
+            Purpose::Shows => shared.protocol.check(&hello.panel)?,
+            Purpose::Has => return Err(LinkError::Foreign("a host greets a host")),
+        }
+        hello.fields()?;
         Ok(Some(Self {
             number: shared.next.fetch_add(1, Ordering::Relaxed),
             stream,
