@@ -152,6 +152,11 @@ source_rules() {
     refused "crates/avionics-base/src/new.rs:2: function big has 81 lines, at most 80"
     printf '// %s\nfn tick(n: &mut u32) {\n    *n += 1;\n}\n' "$spdx" > "$base/src/new.rs"
     refused "crates/avionics-base/src/new.rs:3: \`+= 1\`"
+    # Pure logic also shows the limit of each loop and decides about overflow.
+    printf '// %s\nfn f() {\n    loop {}\n}\n' "$spdx" > "$tree/crates/avionics-scales/src/new.rs"
+    refused "crates/avionics-scales/src/new.rs:3: \`loop\` has no limit"
+    sed -i.tmp '/^arithmetic_side_effects = /d' "$tree/crates/avionics-scales/Cargo.toml"
+    refused "pure logic needs \`arithmetic_side_effects = \"deny\"\`"
     touch "$base/src/höhe.rs"
     refused "crates/avionics-base/src/höhe.rs:1: does not start with"
 

@@ -8,6 +8,7 @@
 #![cfg_attr(target_os = "none", no_std)]
 
 use avionics_base as _;
+use avionics_scales as _;
 
 #[cfg(target_os = "none")]
 mod stop;
