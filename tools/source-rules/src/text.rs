@@ -22,14 +22,31 @@ fn comment(file: &Path) -> Option<&'static str> {
 /// What may be here besides source code.
 const KINDS: [&str; 4] = ["lock", "md", "tsv", "txt"];
 const NAMES: [&str; 2] = ["LICENSE", ".gitignore"];
+/// Faces of letters, the only files here that are not text, and the mark each begins with. The
+/// licence of a face stands beside it as `txt`.
+const FACE: (&str, &[u8]) = ("idtf", b"IDTF");
 
 /// The text of a file, if it is one that belongs here. The originals are other people's property
 /// and a push cannot be taken back, so a new kind of file needs a line above, not an exception.
+/// A face has no text to read.
 pub fn plain(file: &Path, bytes: Vec<u8>) -> Result<String, Finding> {
     let among = |list: &[&str], part: Option<&OsStr>| {
         part.and_then(OsStr::to_str)
             .is_some_and(|part| list.contains(&part))
     };
+    // Readers of the format look for its mark this far into a file.
+    let document = |bytes: &[u8]| {
+        let mut start = bytes.windows(5).take(1024);
+        start.any(|five| five == b"%PDF-")
+    };
+    let (face, mark) = FACE;
+    if among(&[face], file.extension()) {
+        return if bytes.starts_with(mark) && !document(&bytes) {
+            Ok(String::new())
+        } else {
+            Err(Finding::at(file, 0, "is not a face of letters"))
+        };
+    }
     let known = comment(file).is_some()
         || among(&KINDS, file.extension())
         || among(&NAMES, file.file_name());
@@ -37,14 +54,9 @@ pub fn plain(file: &Path, bytes: Vec<u8>) -> Result<String, Finding> {
         return Err(Finding::at(file, 0, "no kind of file that belongs here"));
     }
     let shown = |c: char| !c.is_control() || matches!(c, '\n' | '\r' | '\t');
-    // Readers of the format look for its mark this far into a file.
-    let document = |text: &str| {
-        let mut start = text.as_bytes().windows(5).take(1024);
-        start.any(|five| five == b"%PDF-")
-    };
     String::from_utf8(bytes)
         .ok()
-        .filter(|text| !document(text) && text.chars().all(shown))
+        .filter(|text| !document(text.as_bytes()) && text.chars().all(shown))
         .ok_or_else(|| Finding::at(file, 0, "is not text"))
 }
 

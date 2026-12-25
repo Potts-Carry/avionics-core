@@ -117,6 +117,29 @@ mod trees {
     }
 
     #[test]
+    fn a_face_of_letters_passes_with_its_mark_and_its_licence() {
+        let tree = Tree::new("face");
+        tree.write("faces/b612-bold.idtf", b"IDTF\x02\0\0\0\xd0\x07\xff");
+        tree.write("faces/B612-OFL.txt", "SIL OPEN FONT LICENSE Version 1.1\n");
+        assert_eq!(tree.findings(), []);
+    }
+
+    #[test]
+    fn what_only_calls_itself_a_face_is_refused() {
+        for (name, file, bytes) in [
+            ("face-pdf", "faces/a.idtf", &b"%PDF-1.7\n"[..]),
+            ("face-inside", "faces/a.idtf", b"IDTF\x02\0%PDF-1.7\n"),
+            ("face-picture", "faces/a.idtf", b"\x89PNG\r\n\x1a\n"),
+            ("face-text", "faces/a.idtf", b"a page of text\n"),
+            ("face-empty", "faces/a.idtf", b""),
+            ("face-other", "faces/a.ttf", b"\0\x01\0\0"),
+            ("face-name", "faces/acme.idtf", b"IDTF\x02\0"),
+        ] {
+            Tree::new(name).breaks(file, bytes);
+        }
+    }
+
+    #[test]
     fn a_tool_may_loop_and_a_test_may_count() {
         let tree = Tree::new("free");
         for file in ["tool/src/b.rs", "logic/build.rs", "logic/examples/b.rs"] {
