@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Who may build on whom. Each crate has a line below, with the crates of this repository it may
+# use and what it may use of the simulator, a window or a GPU, directly or through another crate;
+# published libraries are free. A crate without a line is a failure, and so is a tree that cannot
+# be read: the check says "ok" only of what it has seen.
+# Usage: scripts/check-boundaries.sh [folder]
+set -euo pipefail
+export LC_ALL=C
+cd "${1:-$(dirname "$0")/..}"
+
+ours='^(avionics|glass|sim-glass)'
+outside='^(sim|flightdeck|navigate|aviate|pilotage|maplibre|wgpu|winit|tokio|jsbsim|world|flightbag|indicate)'
+failures=0
+seen=' '
+
+fail() {
+    echo "check-boundaries: $1" >&2
+    failures=$((failures + 1))
+}
+
+# check <crate> <crates of ours, "none"> <crates outside, "none">; both are whole names or
+# patterns for whole names.
+check() {
+    local crate="$1" tree names found
+    seen="$seen$crate "
+    if ! tree="$(cargo tree --locked -p "$crate" -e normal --prefix none --format '{p}')" ||
+        ! grep -q "^$crate v" <<<"$tree"; then
+        fail "what $crate depends on cannot be read"
+        return
+    fi
+    names="$(cut -d' ' -f1 <<<"$tree" | sort -u)"
+    found="$({ grep -E "$ours" <<<"$names" || true; } | { grep -vxE "$crate|$2" || true; })
+$({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | { grep -vxE "$3" || true; })"
+    [ "$found" = $'\n' ] || fail "$crate depends on $(xargs <<<"$found")"
+}
+
+check avionics-base none none
+check sim-glass none 'indicate-.*'
+check sim-glass-link none none
+check sim-glass-view sim-glass '.*'
+check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
+
+members="$(sed -n '/^members = \[/,/^\]/s/^ *"\(.*\)",*$/\1/p' Cargo.toml)"
+[ -n "$members" ] || fail "Cargo.toml names no crates"
+for member in $members; do
+    name="$(sed -n 's/^name = "\(.*\)"$/\1/p' "$member/Cargo.toml" | head -1)"
+    case "$seen" in
+    *" $name "*) ;;
+    *) fail "$member has no line here that says what it may depend on" ;;
+    esac
+done
+
+[ "$failures" -eq 0 ] || exit 1
+echo "check-boundaries: ok"
