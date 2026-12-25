@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "glass-instruments"
+description = "Parts of the flight instruments that decks share: ticks of a scale, rolling figures, tapes, the compass card, the turn above it and the cross over a lost value"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+avionics-scales = { workspace = true }
+sim-glass = { workspace = true }
+
+[dev-dependencies]
+indicate-instrument-scene = { workspace = true }

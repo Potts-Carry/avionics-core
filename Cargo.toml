@@ -9,6 +9,8 @@ members = [
     "adapters/sim-glass-screen",
     "adapters/sim-glass-view",
     "crates/avionics-base",
+    "crates/avionics-scales",
+    "crates/glass-instruments",
     "crates/sim-glass",
     "tools/frame-picture",
     "tools/no-allocator",
@@ -25,6 +27,7 @@ repository = "https://github.com/luofang34/avionics-core"
 publish = false
 
 [workspace.dependencies]
+avionics-scales = { path = "crates/avionics-scales" }
 sim-glass = { path = "crates/sim-glass" }
 sim-glass-view = { path = "adapters/sim-glass-view" }
 
