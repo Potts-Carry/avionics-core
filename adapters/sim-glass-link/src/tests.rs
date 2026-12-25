@@ -13,7 +13,7 @@ use crate::greeting::Greeting;
 use crate::search::neighbours;
 use crate::station::answer;
 use crate::wire::{self, Kind, TO_HOST, TO_STATION, Wanted};
-use crate::{FileHead, Heard, Host, LinkError, Protocol, Station, search};
+use crate::{FileHead, Heard, Host, LinkError, Protocol, Reach, Station, search};
 
 /// Far longer than anything here takes.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -87,6 +87,18 @@ fn a_station_that_leaves_is_said_to_have_left_and_the_others_go_on() {
     assert_eq!(host.stations(), 1);
     host.publish(&at(1)).unwrap();
     assert_eq!(second.latest_blocking(PATIENCE), Some(at(1)));
+}
+
+#[test]
+fn a_state_for_others_does_not_reach_a_station_on_this_computer() {
+    let host = host();
+    let station = station(&host);
+    host.publish_to(Reach::Far, &at(1)).unwrap();
+    host.publish_to(Reach::Near, &at(2)).unwrap();
+    assert_eq!(station.latest_blocking(PATIENCE), Some(at(2)));
+    host.publish_to(Reach::Far, &at(3)).unwrap();
+    host.publish_to(Reach::All, &at(4)).unwrap();
+    assert_eq!(station.latest_blocking(PATIENCE), Some(at(4)));
 }
 
 #[test]

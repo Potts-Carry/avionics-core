@@ -31,7 +31,7 @@ mod wire;
 
 pub use error::LinkError;
 pub use files::{Fetched, FileHead};
-pub use host::{DEFAULT_PORT, Heard, Host};
+pub use host::{DEFAULT_PORT, Heard, Host, Reach};
 pub use protocol::Protocol;
 pub use search::{Found, search};
 pub use station::Station;

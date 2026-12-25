@@ -43,6 +43,19 @@ pub enum Heard<A> {
     Left(u32),
 }
 
+/// Which of the stations a state is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reach {
+    /// Every one.
+    All,
+    /// Those on the host's own computer. They are known by calling from the very address they
+    /// have called, be that the loopback or the computer's address on the network. What is
+    /// passed on by a program there, as through a tunnel, seems to be one of them.
+    Near,
+    /// Those on other devices of the network.
+    Far,
+}
+
 /// Shows the avionics to every station that asks.
 #[derive(Debug)]
 pub struct Host<A> {
@@ -125,11 +138,26 @@ impl<A> Host<A> {
     ///
     /// When the state cannot be written.
     pub fn publish(&self, state: &impl Serialize) -> Result<(), LinkError> {
-        if self.stations() == 0 {
+        self.publish_to(Reach::All, state)
+    }
+
+    /// Shows `state` to the stations within `reach`, in place of one they have not been sent
+    /// yet. The others keep what they have.
+    ///
+    /// # Errors
+    ///
+    /// When the state cannot be written.
+    pub fn publish_to(&self, reach: Reach, state: &impl Serialize) -> Result<(), LinkError> {
+        let within: Vec<Arc<Session>> = locked(&self.shared.sessions)
+            .iter()
+            .filter(|session| session.is_within(reach))
+            .map(Arc::clone)
+            .collect();
+        if within.is_empty() {
             return Ok(());
         }
         let bytes = Arc::new(postcard::to_stdvec(state).map_err(LinkError::Write)?);
-        for session in locked(&self.shared.sessions).iter() {
+        for session in within {
             session.show(&bytes);
         }
         Ok(())
