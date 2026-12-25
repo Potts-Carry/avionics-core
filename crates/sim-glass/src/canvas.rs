@@ -18,6 +18,8 @@ mod text;
 pub use lost::Lost;
 pub use text::{Align, Text};
 
+use std::panic::Location;
+
 use indicate_instrument_scene::{
     FaceSlot, LayerId, MAX_SCENE_BYTES, Rgba8, SCENE_FORMAT_VERSION, SceneError, SceneWriter,
 };
@@ -70,8 +72,8 @@ impl CanvasBuffers {
     }
 
     /// The scene `draw` paints. Drawing starts in the annunciation layer, where a page's
-    /// controls belong. A command a layer refused fails the whole scene, so a panel is
-    /// never shown with a part silently missing.
+    /// controls belong. A command a layer refused fails the whole scene, and so does one at a
+    /// place that is not finite, so a panel is never shown with a part silently missing.
     pub fn scene(&mut self, draw: impl FnOnce(&mut Canvas<'_>)) -> Result<Vec<u8>, GlassError> {
         let mut canvas = Canvas {
             layers: self.layers.each_mut().map(|buffer| Layer {
@@ -203,6 +205,18 @@ impl<'b> Canvas<'b> {
         {
             self.refused = Some(refused);
         }
+    }
+
+    /// Whether each of the `numbers` that `command` is given is finite. One that is not has no
+    /// place in a picture, and refuses the scene.
+    #[track_caller]
+    fn finite(&mut self, command: &'static str, numbers: impl IntoIterator<Item = f32>) -> bool {
+        let finite = numbers.into_iter().all(f32::is_finite);
+        if !finite {
+            let from = Location::caller();
+            self.note(Err(GlassError::NotFinite { command, from }));
+        }
+        finite
     }
 
     /// Brings the active layer into the frames being drawn in.

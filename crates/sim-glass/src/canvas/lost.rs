@@ -57,12 +57,14 @@ const OVER_GROUND: Rgba8 = Rgba8::rgba(150, 0, 0, 107);
 
 impl Canvas<'_> {
     /// Crosses out `field`. What `beneath` draws in it still shows through the red.
+    #[track_caller]
     pub fn lost(&mut self, field: Rect, look: Lost, beneath: impl FnOnce(&mut Self)) {
         self.reddened(field, look, beneath);
         self.crossed(field, look);
     }
 
     /// The red over `field`, through which what `beneath` draws shows.
+    #[track_caller]
     pub fn reddened(&mut self, field: Rect, look: Lost, beneath: impl FnOnce(&mut Self)) {
         self.clipped(field, |c| {
             let ground = if look.black_first {
@@ -78,6 +80,7 @@ impl Canvas<'_> {
     }
 
     /// The red cross over `field`. Its ends keep away from the corners.
+    #[track_caller]
     pub fn crossed(&mut self, field: Rect, look: Lost) {
         let wide = look.wide(field);
         let inside = field.inset((2.0 + 1.15 * wide).min(field.w.min(field.h) / 7.0));
