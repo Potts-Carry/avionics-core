@@ -29,6 +29,14 @@ pub enum GlassViewError {
         /// The name of the first map.
         id: String,
     },
+    /// The device reported an error while the picture was drawn or copied, so what came of it
+    /// is not the frame.
+    #[error("the graphics device failed at a display unit's picture")]
+    Device(#[source] wgpu::Error),
+    /// The GPU did not come to the end of the drawing. A device that is lost says so to its
+    /// host alone, and what it leaves can pass for a black picture.
+    #[error("the graphics device did not finish a display unit's picture")]
+    Unfinished,
     /// The picture did not come back from the GPU.
     #[error("a display unit's picture could not be read back: {detail}")]
     ReadBack {
