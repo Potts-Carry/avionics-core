@@ -1283,6 +1283,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "glass-instruments"
+version = "0.1.0"
+dependencies = [
+ "avionics-scales",
+ "indicate-instrument-scene",
+ "sim-glass",
+]
+
+[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

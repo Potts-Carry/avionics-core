@@ -8,6 +8,7 @@ members = [
     "adapters/sim-glass-view",
     "crates/avionics-base",
     "crates/avionics-scales",
+    "crates/glass-instruments",
     "crates/sim-glass",
     "tools/frame-picture",
     "tools/no-allocator",
