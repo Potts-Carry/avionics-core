@@ -117,7 +117,7 @@ impl TouchTracker {
             finger.at = at;
             let (about, spread) = self.spread()?;
             let (_, last) = before?;
-            return (last > 1.0).then(|| Gesture::Pinch {
+            return (last > 1.0).then_some(Gesture::Pinch {
                 about,
                 scale: spread / last,
             });
