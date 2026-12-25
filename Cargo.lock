@@ -4316,6 +4316,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-glass-screen"
+version = "0.1.0"
+dependencies = [
+ "sim-glass",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sim-glass-view"
 version = "0.1.0"
 dependencies = [

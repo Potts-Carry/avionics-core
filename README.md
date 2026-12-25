@@ -17,6 +17,7 @@ live in Sim3X and come over one by one.
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
+| `adapters/sim-glass-screen` | What a unit has on a screen that a host shows from memory: the picture of its frame as it is now, or nothing |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
 | `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |
