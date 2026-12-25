@@ -3,16 +3,18 @@
 # Copyright (C) 2026 Fang Luo
 # Every check of the repository, in gate order. Each cargo step is `--locked`: a lock that does
 # not match Cargo.toml is a failure, never an update.
-# `--without-map-drawing` leaves out the tests of sim-glass-maps that draw, and says so.
+# `--without-slow-maps` runs only the quick ones of the tests of sim-glass-maps that draw, and says so.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-map_drawing=yes
+slow_maps=yes
+# The modules that are quick without a graphics card. A view ahead takes minutes there.
+quick_maps='charts|clock|from_above'
 case "$*" in
     '') ;;
-    --without-map-drawing) map_drawing= ;;
+    --without-slow-maps) slow_maps= ;;
     *)
-        echo "usage: scripts/ci.sh [--without-map-drawing]" >&2
+        echo "usage: scripts/ci.sh [--without-slow-maps]" >&2
         exit 2
         ;;
 esac
@@ -31,13 +33,15 @@ gate cargo check --locked -p avionics-base --target thumbv7em-none-eabihf
 # Nothing in the core allocates.
 gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
-if [ -n "$map_drawing" ]; then
+if [ -n "$slow_maps" ]; then
     gate cargo test --locked --workspace --all-targets --exclude sim-glass-view --exclude frame-picture
 else
     gate cargo test --locked --workspace --all-targets --exclude sim-glass-view --exclude frame-picture \
         --exclude sim-glass-maps
-    # The tests that draw are those of the module `tests` at the root of the crate.
-    gate cargo nextest run --locked -p sim-glass-maps --all-targets -E 'not test(/^tests::/)'
+    # The tests that draw are those of the module `tests` at the root of the crate. Each runs in a
+    # process of its own, so none makes a device beside another.
+    gate cargo nextest run --locked -p sim-glass-maps --all-targets \
+        -E "not test(/^tests::/) or test(/^tests::($quick_maps)::/)"
 fi
 # One at a time: the Vulkan loader of Linux crashes now and then when one process makes several
 # devices at once.
@@ -46,6 +50,6 @@ gate env RUST_TEST_THREADS=1 cargo test --locked -p sim-glass-view -p frame-pict
 gate cargo test --locked -p avionics-base --doc
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --release --workspace
-if [ -z "$map_drawing" ]; then
-    echo "==> NOT RUN: the tests of sim-glass-maps that draw (adapters/sim-glass-maps/src/tests)"
+if [ -z "$slow_maps" ]; then
+    echo "==> NOT RUN: the tests of sim-glass-maps that draw (adapters/sim-glass-maps/src/tests), but for $quick_maps"
 fi
