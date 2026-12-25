@@ -1,0 +1,88 @@
+[workspace]
+resolver = "3"
+members = [
+    "adapters/sim-glass-link",
+    "adapters/sim-glass-maps",
+    "adapters/sim-glass-view",
+    "crates/avionics-base",
+    "crates/sim-glass",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+authors = ["Fang Luo"]
+repository = "https://github.com/luofang34/avionics-core"
+publish = false
+
+[workspace.dependencies]
+sim-glass = { path = "crates/sim-glass" }
+sim-glass-view = { path = "adapters/sim-glass-view" }
+
+# Every crate of the simulator at one `rev`, and its siblings at the revisions it pins, so
+# that a type of theirs is one type in the whole build.
+sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53" }
+sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53" }
+sim-indicate = { git = "https://github.com/SokolySystems/Simulate", rev = "df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53" }
+sim-maplibre = { git = "https://github.com/SokolySystems/Simulate", rev = "df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53" }
+sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53" }
+sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53" }
+
+indicate-instrument-glyphs = { git = "https://github.com/SokolySystems/Indicate", rev = "41eab60df46ebbeac8a310851af6f3ccd15f0918" }
+indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "41eab60df46ebbeac8a310851af6f3ccd15f0918" }
+indicate-instrument-state = { git = "https://github.com/SokolySystems/Indicate", rev = "41eab60df46ebbeac8a310851af6f3ccd15f0918" }
+navigate-contract = { git = "https://github.com/SokolySystems/Navigate", rev = "926442f7309679b9e148fdc4143215376cc8e9a4" }
+navigate-route = { git = "https://github.com/SokolySystems/Navigate", rev = "926442f7309679b9e148fdc4143215376cc8e9a4" }
+maplibre = { git = "https://github.com/luofang34/maplibre-rs-experimental", rev = "e9efebc55c4bcc6d723c9a209df07c1883c12a2f", default-features = false, features = ["headless", "raster", "geojson", "experimental", "webgpu"] }
+
+async-trait = "0.1"
+glam = "0.33"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+libm = "0.2"
+pollster = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tempfile = "3"
+thiserror = "2"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+web-time = "1"
+wgpu = "30.0.1"
+
+# jsbsim-rs is at parity with C++ JSBSim's speed only with one codegen unit.
+[profile.release]
+codegen-units = 1
+
+# Optimize third-party and sibling dependencies (nalgebra, jsbsim, navigate-*,
+# world-*, mbd-*, glam, image) in dev/test builds so numerical simulation and
+# star-tracker tests run in seconds instead of tens of minutes.
+[profile.dev.package."*"]
+opt-level = 2
+
+# Run `cargo test` with optimized workspace code while keeping debug assertions
+# and overflow checks enabled (inherited from `dev`), avoiding 20+ minute
+# unoptimized numerical simulation loops in `sim-navigate` and `nav-trial`.
+[profile.test]
+opt-level = 2
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[workspace.lints.clippy]
+unwrap_used = "forbid"
+expect_used = "forbid"
+panic = "forbid"
+todo = "forbid"
+unimplemented = "forbid"
+unreachable = "forbid"
+exit = "forbid"
+mem_forget = "forbid"
+get_unwrap = "forbid"
+indexing_slicing = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+await_holding_lock = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"

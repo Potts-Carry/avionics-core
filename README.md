@@ -1,20 +1,47 @@
 # avionics-core
 
-The shared core of simulated avionics, in Rust: what several flight decks have in common, such as the
-navigation data and its legs, the flight plan, the autopilot, the radios, the alerts and the maps. Each deck
-keeps its own pages and words in its own repository:
+The shared core of simulated avionics, in Rust: what several flight decks have in common. Each deck
+takes these crates at one revision and keeps its own pages, words and installation in its own repository:
 
 - [Sim3X](https://github.com/luofang34/Sim3X): a touch display for a light single
 - [Sim1000](https://github.com/SokolySystems/Sim1000): two displays with softkeys
 - [Sim5000](https://github.com/luofang34/Sim5000): an integrated deck for a business jet
 
 **In development, and for simulation only.** It is not approved for flight, navigation or training credit,
-and must not be used for them. There is no code here yet: the parts come over from Sim3X one by one, the
-navigation data types and legs first.
+and must not be used for them. The flight plan, the autopilot, the radios, the alerts and the maps still
+live in Sim3X and come over one by one.
+
+| Path | What it is |
+|---|---|
+| `crates/avionics-base` | Places and courses, calendar, sun, Morse code, navigation data and the legs of a flight plan |
+| `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
+| `adapters/sim-glass-view` | A display unit's frame on the GPU |
+| `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
+| `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
 random seeds come from the host, so that the same inputs always give the same flight.
+`avionics-base` needs no operating system yet; it still allocates.
+
+## Working on it
+
+`scripts/ci.sh` runs every check. `scripts/check-boundaries.sh` says which crate may build on which; a new
+one gets its line there. No crate here names a deck, and `scripts/check-names.sh` refuses it. The
+simulator, the map engine and their siblings are pinned in `Cargo.toml` at the revisions the simulator itself
+pins, so a deck uses those too.
+
+To work on the core and a deck together, name the checkout in the deck's `.cargo/config.toml`, in a copy
+that git ignores:
+
+```toml
+[patch."https://github.com/luofang34/avionics-core"]
+sim-glass = { path = "../avionics-core/crates/sim-glass" }
+```
+
+The path counts from the folder of the deck. List every crate that the deck takes from here: one that comes
+by path brings those it builds on by path as well, and a crate that is not listed would be there twice.
 
 ## Licence
 
 Copyright (C) 2026 Fang Luo. AGPL-3.0-or-later, see [LICENSE](LICENSE). It comes without any warranty.
+The B612 letters in `crates/sim-glass/assets/faces` are under the SIL Open Font License beside them.
