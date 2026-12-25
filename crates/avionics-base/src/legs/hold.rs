@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Holding patterns: how one is entered, flown round and left.
 //!
 //! The pattern is fixed to the ground: two straight lines and two half circles, on the hold's

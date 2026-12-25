@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The signs of the roads, the dots of the towns, and what each switch of a map takes with
 //! it.
 

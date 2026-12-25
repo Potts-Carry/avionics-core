@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Tiny chart archives written on the spot.
 
 use std::path::Path;

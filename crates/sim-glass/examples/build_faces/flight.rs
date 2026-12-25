@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The flight instrument face: capitals and numerals of one stroke width with rounded
 //! corners, drawn on a grid six units high. A small letter is its capital at the size of
 //! a unit beside a value.

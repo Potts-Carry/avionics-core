@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What a crew does to a display unit: a finger on the glass, or a knob or key on the
 //! bezel.
 

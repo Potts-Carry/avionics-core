@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Legs that end on the line of the next one, and legs that only the crew ends.
 
 use std::vec;

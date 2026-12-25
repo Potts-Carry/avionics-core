@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Why a display unit's frame could not be drawn.
 
 use sim_indicate::PanelError;

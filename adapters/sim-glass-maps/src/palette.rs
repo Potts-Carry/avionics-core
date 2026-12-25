@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The colours of the ground.
 //!
 //! From above the land runs from green through yellow to brown with its height, and the

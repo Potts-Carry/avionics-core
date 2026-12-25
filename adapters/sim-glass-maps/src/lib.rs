@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Draws the maps a display unit asks for.
 //!
 //! A [`sim_glass::UnitFrame`] names its maps and says where each looks. [`GlassMaps`]

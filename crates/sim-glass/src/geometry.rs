@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Points and rectangles in screen pixels, x right and y down.
 
 use serde::{Deserialize, Serialize};

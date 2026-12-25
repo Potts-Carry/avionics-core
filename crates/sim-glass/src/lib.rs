@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The foundation a touch glass panel is built on, independent of any host.
 //!
 //! A display unit draws itself as a [`UnitFrame`]: encoded Indicate scenes placed on the
@@ -27,7 +29,7 @@ pub use canvas::{Align, Canvas, CanvasBuffers, Text};
 pub use error::GlassError;
 pub use faces::{FaceId, Faces};
 pub use frame::{
-    Chart, ChartView, ConformalView, Keep, MapContent, MapDetail, MapView, SHEETS, SceneSlot,
+    Chart, ChartFromAbove, ConformalView, Keep, MapContent, MapDetail, MapView, SHEETS, SceneSlot,
     Sheet, TopDownView, UnitFrame,
 };
 pub use geometry::{Point, Rect, polar, pt};

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Drawing into an Indicate scene.
 //!
 //! A scene paints its six layers in a fixed order, each once. A panel draws one

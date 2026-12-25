@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What fingers on the glass mean.
 
 use std::time::Duration;
@@ -115,7 +117,7 @@ impl TouchTracker {
             finger.at = at;
             let (about, spread) = self.spread()?;
             let (_, last) = before?;
-            return (last > 1.0).then(|| Gesture::Pinch {
+            return (last > 1.0).then_some(Gesture::Pinch {
                 about,
                 scale: spread / last,
             });

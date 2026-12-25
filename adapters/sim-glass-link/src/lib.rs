@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A glass panel on another device than the avionics it shows.
 //!
 //! The host, which steps the avionics, is a [`Host`]; the device beside it is a
@@ -28,10 +30,7 @@ mod wire;
 
 pub use error::LinkError;
 pub use files::{Fetched, FileHead};
-pub use host::{Heard, Host};
+pub use host::{DEFAULT_PORT, Heard, Host};
 pub use protocol::Protocol;
 pub use search::{Found, search};
 pub use station::Station;
-
-/// The port a host listens on unless told otherwise.
-pub const DEFAULT_PORT: u16 = 46_420;

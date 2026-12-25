@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A leg as the pieces that are flown.
 
 use alloc::vec::Vec;

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 [package]
 name = "avionics-base"
 description = "What every part of simulated avionics builds on: places and courses, calendar, sun, Morse code, navigation data and the legs of a flight plan, without an operating system"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Places on the Earth, and the arithmetic of courses between them.
 //!
 //! Courses and distances are great circles on a sphere of 3 440.065 nautical miles, the

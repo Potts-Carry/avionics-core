@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What a chart tells of an airport, a navaid and an airway beyond their names and places.
 
 use alloc::string::String;

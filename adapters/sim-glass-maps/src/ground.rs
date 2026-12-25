@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Whether the ground ahead is all there in its picture.
 
 use std::time::Duration;

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 # The decks take this repository, and nothing here knows them: no deck is named in any file but
 # this one, its test and the README, which says where the decks are.
 # Usage: scripts/check-names.sh [folder]

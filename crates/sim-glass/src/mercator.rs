@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Where a place falls on a top-down map.
 //!
 //! The map engine draws the ground in Web Mercator; a panel draws its symbols over that

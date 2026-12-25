@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The rims of the letters: the same letters grown all round, to be drawn beneath them.
 //!
 //! A letter drawn in eight directions round itself makes a rim as well, at eight times what

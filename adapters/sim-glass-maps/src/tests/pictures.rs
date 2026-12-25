@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Pictures of real ground for a person to look at, and the time they take.
 //!
 //! They need the public tile servers or a cache of their tiles, or archives of published
@@ -12,7 +14,8 @@ use std::{
 
 use maplibre::io::resource_loader::SharedLoader;
 use sim_glass::{
-    Chart, ChartView, ConformalView, MapContent, MapDetail, MapProjection, MapView, Rect, UnitFrame,
+    Chart, ChartFromAbove, ConformalView, MapContent, MapDetail, MapProjection, MapView, Rect,
+    UnitFrame,
 };
 use sim_maplibre::HybridTileLoader;
 use sim_render::HeadlessGpu;
@@ -284,7 +287,7 @@ fn pictures_of_published_charts() {
         for (light, night) in [("day", false), ("night", true)] {
             for (sharpness, scale) in [("", 1.0), ("-2x", 2.0)] {
                 let view = MapView {
-                    content: MapContent::Chart(ChartView {
+                    content: MapContent::Chart(ChartFromAbove {
                         projection: projection(place, range_nm, up),
                         chart: which,
                         night,

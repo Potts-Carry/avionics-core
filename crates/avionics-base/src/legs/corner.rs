@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The turn from one line onto the next: an arc that touches both.
 
 use libm::sqrt;

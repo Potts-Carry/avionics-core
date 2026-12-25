@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What a display unit shows in one frame: scenes, and the maps beneath them.
 
 use serde::{Deserialize, Serialize};
@@ -102,7 +104,7 @@ pub enum Chart {
 
 /// A published chart seen from straight above.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct ChartView {
+pub struct ChartFromAbove {
     /// Where the chart is looked at and how large it is drawn.
     pub projection: MapProjection,
     /// Which chart.
@@ -141,7 +143,7 @@ pub enum MapContent {
     /// Through the windscreen.
     Conformal(ConformalView),
     /// A published chart from straight above.
-    Chart(ChartView),
+    Chart(ChartFromAbove),
 }
 
 /// A map a host's map engine draws beneath a unit's scenes.

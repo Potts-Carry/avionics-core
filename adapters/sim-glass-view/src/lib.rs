@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Draws a display unit's frame on the GPU.
 //!
 //! A [`UnitView`] owns one texture per display unit. The host's map engine renders each

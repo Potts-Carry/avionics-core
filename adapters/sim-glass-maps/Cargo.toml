@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 [package]
 name = "sim-glass-maps"
 description = "Draws the maps a sim-glass display unit asks for with the map engine: a moving map and published charts from above, and terrain through the windscreen"

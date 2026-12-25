@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 # The check of pins passes one revision per repository, and fails on a branch, in the manifest of
 # the workspace or of a crate, on a second revision, on a lock without repositories and on a
 # folder without a manifest.

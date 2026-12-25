@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 use std::path::{Path, PathBuf};
 
-use sim_glass::{Chart, ChartView, MapContent, MapDetail, MapProjection, MapView, Rect};
+use sim_glass::{Chart, ChartFromAbove, MapContent, MapDetail, MapProjection, MapView, Rect};
 
 use super::{
     Picture, above,
@@ -42,7 +44,7 @@ pub(super) fn chart(rect: Rect, projection: MapProjection, chart: Chart, night: 
     MapView {
         id: "chart".to_owned(),
         rect,
-        content: MapContent::Chart(ChartView {
+        content: MapContent::Chart(ChartFromAbove {
             projection,
             chart,
             night,

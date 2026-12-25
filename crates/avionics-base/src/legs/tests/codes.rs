@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Every kind of leg is made from what is published for it, and from nothing less.
 
 use crate::earth::LatLon;

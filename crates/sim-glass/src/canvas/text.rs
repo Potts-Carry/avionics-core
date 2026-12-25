@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Lettering: where a run sits, what it is made of, and the claim a numeral carries.
 
 use indicate_instrument_scene::{Anchor, FaceSlot, HAlign, Rgba8, VAlign};

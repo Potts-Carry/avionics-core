@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The faces a panel letters in, and the face slots that name them in a scene.
 
 use indicate_instrument_glyphs::typeface::{Face, FaceTable, TextStyle, Typeface, TypefaceError};

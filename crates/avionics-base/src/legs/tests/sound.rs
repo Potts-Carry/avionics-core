@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What a file or a network may bring as a leg, and what of it can be flown.
 
 use crate::earth::LatLon;

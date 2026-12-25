@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A state told by what is different from the one before.
 //!
 //! Much of a state stands still between two of them: the weather, the ground, the plan, the

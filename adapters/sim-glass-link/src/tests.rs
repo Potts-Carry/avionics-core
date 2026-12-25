@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Hosts and stations over real connections on this machine.
 
 use std::io::Write as _;

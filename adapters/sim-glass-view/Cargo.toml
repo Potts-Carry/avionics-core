@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 [package]
 name = "sim-glass-view"
 description = "Draws a sim-glass display unit's frame on the GPU: host map surfaces beneath, tessellated Indicate scenes above, one texture per unit"

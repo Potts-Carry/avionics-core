@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Legs that an altitude ends, on a course and on a heading.
 
 use std::vec::Vec;

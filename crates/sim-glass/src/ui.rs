@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Widgets that paint themselves and register what pressing them does.
 
 use crate::{Canvas, FaceId, PageCaps, Point, Rect, Rgba8, Text, Theme, pt};

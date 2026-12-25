@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! How fast a line is flown and how its turns are planned.
 
 use libm::{asin, atan, cos, sin, sqrt, tan};

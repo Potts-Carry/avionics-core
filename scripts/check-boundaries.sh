@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
 # Who may build on whom. Each crate has a line below, with the crates of this repository it may
 # use and what it may use of the simulator, a window or a GPU, directly or through another crate;
 # published libraries are free. A crate without a line is a failure, and so is a tree that cannot
@@ -8,7 +10,7 @@ set -euo pipefail
 export LC_ALL=C
 cd "${1:-$(dirname "$0")/..}"
 
-ours='^(avionics|glass|sim-glass)'
+ours='^(avionics|glass|sim-glass|(rows|source-rules)$)'
 outside='^(sim|flightdeck|navigate|aviate|pilotage|maplibre|wgpu|winit|tokio|jsbsim|world|flightbag|indicate)'
 failures=0
 seen=' '
@@ -39,6 +41,8 @@ check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
+check rows none none
+check source-rules rows none
 
 members="$(sed -n '/^members = \[/,/^\]/s/^ *"\(.*\)",*$/\1/p' Cargo.toml)"
 [ -n "$members" ] || fail "Cargo.toml names no crates"

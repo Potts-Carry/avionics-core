@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 use sim_geo::{Geodetic, LocalFrame, geodetic_to_ecef};
 use sim_glass::{ConformalView, Rect, Theme};
 use sim_maplibre::RenderBody;
@@ -35,7 +37,7 @@ fn on_panel(view: &ConformalView, [north, east, down]: [f64; 3]) -> Option<[f64;
     let [right, below] = turned([right, below], view.bank_deg);
     let radian = view.pixels_per_degree * 180.0 / std::f64::consts::PI;
     let [x, y] = view.boresight;
-    (ahead > 0.1).then(|| [x + radian * right / ahead, y + radian * below / ahead])
+    (ahead > 0.1).then_some([x + radian * right / ahead, y + radian * below / ahead])
 }
 
 /// How green a pixel is over how blue: positive on land, negative in the sky.

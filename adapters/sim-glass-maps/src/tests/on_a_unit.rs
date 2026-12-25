@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 use sim_glass::{
     CanvasBuffers, Faces, Keep, LayerId, MapDetail, MapProjection, Rect, SceneSlot, Sheet, Theme,
     UnitFrame,

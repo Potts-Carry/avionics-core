@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The pieces a flown line is made of: great circles and arcs about a place.
 
 use serde::{Deserialize, Serialize};

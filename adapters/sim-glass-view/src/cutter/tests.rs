@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! What goes when a sheet is more than the renderer takes.
 
 use sim_glass::{CanvasBuffers, Faces, Keep, Rect, SceneSlot, Theme};

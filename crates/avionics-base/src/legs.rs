@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The legs of a flight plan as they are published, and the line over the ground that is
 //! flown along them.
 //!

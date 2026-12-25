@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Why a panel could not be drawn.
 
 use indicate_instrument_glyphs::typeface::TypefaceError;

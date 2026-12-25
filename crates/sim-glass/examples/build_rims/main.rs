@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Writes the rims of the faces: every letter grown all round by a share of its height. And
 //! the letters to stand on them, which are the face's own in fewer pieces.
 //!
@@ -5,7 +7,6 @@
 //! and writes `assets/faces/rims`. A rim advances and kerns as its letters do, so a run of it
 //! lies beneath the same run of them.
 
-#[path = "build_rims/grown.rs"]
 mod grown;
 
 use std::error::Error;

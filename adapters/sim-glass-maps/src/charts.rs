@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The published charts at hand, each an archive of picture tiles on the local disk.
 
 #[cfg(not(target_arch = "wasm32"))]

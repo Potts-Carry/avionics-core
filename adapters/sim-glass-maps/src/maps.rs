@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The maps of a display unit.
 
 use std::time::Duration;
 
-use sim_glass::{Chart, ChartView, MapContent, MapView, UnitFrame};
+use sim_glass::{Chart, ChartFromAbove, MapContent, MapView, UnitFrame};
 use sim_glass_view::MapPicture;
 use sim_maplibre::SharedMapRuntime;
 use web_time::Instant;
@@ -261,7 +263,7 @@ impl GlassMaps {
 const fn shows_page(view: &MapView) -> bool {
     matches!(
         view.content,
-        MapContent::Chart(ChartView {
+        MapContent::Chart(ChartFromAbove {
             chart: Chart::Terminal,
             ..
         })

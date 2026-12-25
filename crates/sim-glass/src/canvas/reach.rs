@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Keeps shapes within the coordinates a scene can hold.
 //!
 //! A map draws a route or an airspace wherever it goes, which at a close range is far

@@ -1,10 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! Writes the faces a glass panel letters in.
 //!
 //! `cargo run -p sim-glass --example build_faces` writes `sim-flight.idtf` from the strokes
 //! drawn in [`flight`]. With `-- <directory with the B612 TTFs>` it writes `b612-bold.idtf`
 //! and `b612-regular.idtf` too, from the outlines there.
 
-#[path = "build_faces/flight.rs"]
 mod flight;
 
 use std::error::Error;

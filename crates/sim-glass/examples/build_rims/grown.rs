@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! A letter grown by the same distance all round, in few straight pieces.
 //!
 //! The tessellator cuts a glyph at the height of every one of its points, so what a rim

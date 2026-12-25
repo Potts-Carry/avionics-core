@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
 //! The colours of a glass flight deck, by what each one means.
 
 use indicate_instrument_scene::Rgba8;
