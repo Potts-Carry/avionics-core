@@ -38,6 +38,13 @@ impl Time {
         self.0
     }
 
+    /// The instant `later` after it. There is none behind the last one.
+    #[must_use]
+    pub fn after(self, later: Duration) -> Self {
+        let micros = u64::try_from(later.as_micros()).unwrap_or(u64::MAX);
+        Self(self.0.saturating_add(micros))
+    }
+
     /// How long after `earlier` it is; none when it is before it.
     #[must_use]
     pub const fn since(self, earlier: Self) -> Option<Duration> {
