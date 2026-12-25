@@ -18,6 +18,8 @@ mod text;
 pub use lost::Lost;
 pub use text::{Align, Text};
 
+use std::panic::Location;
+
 use indicate_instrument_scene::{
     FaceSlot, LayerId, MAX_SCENE_BYTES, Rgba8, SCENE_FORMAT_VERSION, SceneError, SceneWriter,
 };
@@ -70,8 +72,8 @@ impl CanvasBuffers {
     }
 
     /// The scene `draw` paints. Drawing starts in the annunciation layer, where a page's
-    /// controls belong. A command a layer refused fails the whole scene, so a panel is
-    /// never shown with a part silently missing.
+    /// controls belong. A command a layer refused fails the whole scene, and so does one at a
+    /// place that is not finite, so a panel is never shown with a part silently missing.
     pub fn scene(&mut self, draw: impl FnOnce(&mut Canvas<'_>)) -> Result<Vec<u8>, GlassError> {
         let mut canvas = Canvas {
             layers: self.layers.each_mut().map(|buffer| Layer {
@@ -205,6 +207,18 @@ impl<'b> Canvas<'b> {
         }
     }
 
+    /// Whether each of the `numbers` that `command` is given is finite. One that is not has no
+    /// place in a picture, and refuses the scene.
+    #[track_caller]
+    fn finite(&mut self, command: &'static str, numbers: impl IntoIterator<Item = f32>) -> bool {
+        let finite = numbers.into_iter().all(f32::is_finite);
+        if !finite {
+            let from = Location::caller();
+            self.note(Err(GlassError::NotFinite { command, from }));
+        }
+        finite
+    }
+
     /// Brings the active layer into the frames being drawn in.
     fn enter_frames(&mut self) {
         let Some(layer) = self.layers.get_mut(self.active) else {
@@ -287,12 +301,20 @@ impl<'b> Canvas<'b> {
     }
 
     /// Draws `inside` clipped to `window`, on whatever layers it draws.
+    #[track_caller]
     pub fn clipped(&mut self, window: Rect, inside: impl FnOnce(&mut Self)) {
+        if !self.finite("clipped", shapes::sides(window)) {
+            return;
+        }
         self.within(Frame::Clip(window), inside);
     }
 
     /// Draws `inside` with its origin at `at` and turned `clockwise_rad`.
+    #[track_caller]
     pub fn placed(&mut self, at: Point, clockwise_rad: f32, inside: impl FnOnce(&mut Self)) {
+        if !self.finite("placed", [at.x, at.y, clockwise_rad]) {
+            return;
+        }
         self.within(Frame::Place(at, clockwise_rad), inside);
     }
 }

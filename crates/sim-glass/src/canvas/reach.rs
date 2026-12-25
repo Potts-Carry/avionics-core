@@ -4,7 +4,8 @@
 //!
 //! A map draws a route or an airspace wherever it goes, which at a close range is far
 //! outside the picture. A scene refuses a coordinate beyond its limit, and one refused
-//! command loses the whole picture, so shapes are cut off some way outside it.
+//! command loses the whole picture, so shapes are cut off some way outside it. The canvas has
+//! refused what is not finite before.
 
 use std::borrow::Cow;
 
@@ -58,9 +59,6 @@ fn crossing(from: Point, to: Point, a: f32, b: f32) -> Point {
 
 /// The part of a line within reach.
 pub(super) fn line(mut from: Point, mut to: Point) -> Option<[Point; 2]> {
-    if !(finite(from) && finite(to)) {
-        return None;
-    }
     for side in SIDES {
         let (a, b) = (side.inside(from), side.inside(to));
         match (a >= 0.0, b >= 0.0) {
@@ -91,7 +89,7 @@ pub(super) fn path(points: &[Point]) -> Vec<Vec<Point>> {
 /// The part of a polygon within reach. Where it was cut off its edge runs along the
 /// square, outside the picture.
 pub(super) fn polygon(points: &[Point]) -> Vec<Point> {
-    let mut kept: Vec<Point> = points.iter().copied().filter(|p| finite(*p)).collect();
+    let mut kept = points.to_vec();
     for side in SIDES {
         let mut cut = Vec::with_capacity(kept.len() + 4);
         let before = kept.last().copied();
@@ -131,8 +129,4 @@ pub(super) fn far_circle(centre: Point, radius: f32) -> Option<Vec<Point>> {
         )
     };
     Some((0..=ROUND).map(corner).collect())
-}
-
-fn finite(p: Point) -> bool {
-    p.x.is_finite() && p.y.is_finite()
 }

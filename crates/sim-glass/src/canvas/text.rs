@@ -105,13 +105,15 @@ impl Text {
 impl Canvas<'_> {
     /// Letters `text` with the middle of its capitals at `at`. A character the face lacks
     /// is lettered `?`.
+    #[track_caller]
     pub fn text(&mut self, at: Point, style: Text, text: &str) {
         self.letter(at, (style, style.face.slot()), text);
     }
 
     /// Letters `text` in the face of `slot`, which has the letters of `style`'s own.
+    #[track_caller]
     fn letter(&mut self, at: Point, (style, slot): (Text, FaceSlot), text: &str) {
-        if text.is_empty() {
+        if text.is_empty() || !self.finite("text", [at.x, at.y, style.size, style.cell]) {
             return;
         }
         if style.cell > 0.0 {
@@ -140,6 +142,7 @@ impl Canvas<'_> {
         });
     }
 
+    #[track_caller]
     fn letter_in_cells(&mut self, at: Point, (style, slot): (Text, FaceSlot), text: &str) {
         let whole = self.width(style, text);
         let mut middle = style.cell / 2.0
@@ -164,6 +167,7 @@ impl Canvas<'_> {
     /// letter, so it reads over anything. In a face that has no rims the letters stand
     /// without one, and [`CanvasBuffers::rimless`](super::CanvasBuffers::rimless) names it:
     /// a word that is harder to read is no reason to lose the page.
+    #[track_caller]
     pub fn rimmed_text(&mut self, at: Point, style: Text, (width, edge): (f32, Rgba8), text: &str) {
         let Some([rim, letters]) = style.face.rim(width / style.size) else {
             *self.rimless = Some(style.face);
@@ -180,6 +184,7 @@ impl Canvas<'_> {
 
     /// Letters `text` with an edge of the colour `edge`, so that it reads on any ground. Only
     /// a face with an edge ([`FaceId::edge`]) has one.
+    #[track_caller]
     pub fn edged_text(&mut self, at: Point, style: Text, edge: Rgba8, text: &str) {
         let whole = self.width(style, text);
         let left = match style.align {
@@ -232,6 +237,7 @@ impl Canvas<'_> {
 
     /// Letters the runs one after another on one line, the point of the first naming the
     /// whole line's left end, middle or right end.
+    #[track_caller]
     pub fn runs(&mut self, at: Point, align: Align, runs: &[(Text, &str)]) {
         let widths: Vec<f32> = runs
             .iter()
@@ -255,6 +261,7 @@ impl Canvas<'_> {
     }
 
     /// Letters `text` in no more than `width`, shrinking it to fit.
+    #[track_caller]
     pub fn text_within(&mut self, at: Point, style: Text, width: f32, text: &str) {
         let natural = self.width(style, text);
         let size = if natural > width && natural > 0.0 {

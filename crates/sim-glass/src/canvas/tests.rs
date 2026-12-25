@@ -7,6 +7,8 @@ use std::f32::consts::TAU;
 use super::*;
 use crate::{Theme, polar, pt};
 
+mod finite;
+
 fn buffers() -> CanvasBuffers {
     CanvasBuffers::new(Faces::load().expect("the embedded faces read"))
 }
@@ -187,7 +189,6 @@ fn what_lies_far_outside_the_picture_is_cut_off_and_not_refused() {
             c.polygon(&[pt(-far, -far), pt(far, -far), pt(0.0, far)], Theme::RED);
             c.ring(pt(far, 0.0), far, 1.0, Theme::RED);
             c.disc(pt(0.0, 0.0), far, Theme::RED);
-            c.line(pt(f32::NAN, 0.0), pt(1.0, 1.0), 1.0, Theme::RED);
             c.line(pt(far, far), pt(far, 2.0 * far), 1.0, Theme::RED);
         })
         .expect("nothing is refused");
