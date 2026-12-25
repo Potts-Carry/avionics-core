@@ -57,11 +57,7 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 web-time = "1"
 wgpu = "30.0.1"
 
-# jsbsim-rs is at parity with C++ JSBSim's speed only with one codegen unit.
-[profile.release]
-codegen-units = 1
-
-# Optimize third-party and sibling dependencies (nalgebra, jsbsim, navigate-*,
+# Optimize third-party and sibling dependencies (nalgebra, navigate-*,
 # world-*, mbd-*, glam, image) in dev/test builds so numerical simulation and
 # star-tracker tests run in seconds instead of tens of minutes.
 [profile.dev.package."*"]
