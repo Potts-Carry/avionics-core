@@ -322,3 +322,37 @@ fn letters_of_a_face_without_rims_stand_without_one_and_the_page_stays() {
     assert_eq!(lettered(&mut buffers, FaceId::Regular), ["KTST"]);
     assert_eq!(buffers.rimless(), Some(FaceId::Regular));
 }
+
+#[test]
+fn what_lies_beneath_the_red_of_a_lost_value_shows_through_it() {
+    let field = Rect::new(0.0, 0.0, 100.0, 80.0);
+    let painted = |look: Lost| {
+        let scene = buffers()
+            .scene(|c| {
+                c.lost(field, look, |c| c.fill(field, Theme::WHITE));
+                c.fill(field, Theme::WHITE);
+            })
+            .expect("the scene fits");
+        let commands = SceneCmds::new(&scene).expect("the scene reads");
+        let colours = commands.filter_map(|cmd| match cmd.expect("every command reads") {
+            Cmd::FillColor { color } | Cmd::Stroke { color, .. } => Some(color),
+            _ => None,
+        });
+        colours.collect::<Vec<_>>()
+    };
+    let [dark, light] = [Rgba8::rgb(64, 0, 0), Rgba8::rgb(255, 191, 191)];
+    let after = [Theme::RED, Theme::WHITE];
+    assert_eq!(
+        painted(Lost::INSTRUMENT),
+        [&[dark, light], &after[..]].concat()
+    );
+    let [dark, light] = [Rgba8::rgb(102, 0, 0), Rgba8::rgb(255, 153, 153)];
+    assert_eq!(painted(Lost::GAUGE), [&[dark, light], &after[..]].concat());
+    // On a map the ground is not black.
+    let on_ground = painted(Lost::ON_GROUND);
+    assert!(
+        on_ground
+            .first()
+            .is_some_and(|red| red.a < 255 && red.r > red.g)
+    );
+}

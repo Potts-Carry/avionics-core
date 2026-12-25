@@ -8,12 +8,14 @@
 //! layer refuses is kept and reported by [`Canvas::finish`]; drawing code has no error to
 //! thread through, and a scene with a refused command is never returned.
 
+mod lost;
 mod reach;
 mod shapes;
 #[cfg(test)]
 mod tests;
 mod text;
 
+pub use lost::Lost;
 pub use text::{Align, Text};
 
 use indicate_instrument_scene::{
@@ -79,6 +81,7 @@ impl CanvasBuffers {
             }),
             active: LayerId::Annunciation as usize,
             frames: Vec::new(),
+            under: None,
             faces: &self.faces,
             rimless: &mut self.rimless,
             refused: None,
@@ -162,6 +165,8 @@ pub struct Canvas<'b> {
     /// The frames being drawn in, outermost first. A layer enters them when something is
     /// first drawn on it there.
     frames: Vec<Frame>,
+    /// The red that lies over what is drawn.
+    under: Option<Lost>,
     faces: &'b Faces,
     rimless: &'b mut Option<FaceId>,
     refused: Option<GlassError>,
@@ -235,6 +240,7 @@ impl<'b> Canvas<'b> {
     }
 
     fn set_fill(&mut self, colour: Rgba8) {
+        let colour = self.under.map_or(colour, |red| red.over(colour));
         let changed = self
             .paint()
             .is_some_and(|paint| paint.fill.replace(colour) != Some(colour));
@@ -244,6 +250,7 @@ impl<'b> Canvas<'b> {
     }
 
     fn set_stroke(&mut self, colour: Rgba8, width: f32) {
+        let colour = self.under.map_or(colour, |red| red.over(colour));
         let changed = self
             .paint()
             .is_some_and(|paint| paint.stroke.replace((colour, width)) != Some((colour, width)));
