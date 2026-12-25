@@ -16,6 +16,7 @@ live in Sim3X and come over one by one.
 | `crates/avionics-base` | Places and courses, calendar, sun, Morse code, time, the readings of the units, lists and names of a fixed greatest size; navigation data and the legs of a flight plan |
 | `crates/avionics-scales` | Marks on the scales of the flight instruments, the tables they come from, and the figures that roll in a counter |
 | `crates/glass-instruments` | Parts of the flight instruments that decks share: ticks, rolling figures, tapes, the compass card and the turn, the cross over a lost value |
+| `crates/avionics-systems` | What the avionics work out beside the flight plan and the autopilot: timers and the time in flight |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
@@ -29,8 +30,8 @@ live in Sim3X and come over one by one.
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
 random seeds come from the host, so that the same inputs always give the same flight.
-`avionics-base` and `avionics-scales` need neither an operating system nor an allocator, and
-`tools/no-allocator` holds that.
+`avionics-base`, `avionics-scales` and `avionics-systems` need neither an operating system nor an
+allocator, and `tools/no-allocator` holds that.
 
 ## Working on it
 

@@ -18,3 +18,4 @@ workspace = true
 [dependencies]
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-scales = { workspace = true }
+avionics-systems = { path = "../../crates/avionics-systems" }

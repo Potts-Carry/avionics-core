@@ -46,6 +46,8 @@ if run "$(of sim-glass avionics-base)" $base; then fail "the avionics pass under
 if run "$(of avionics-base glass-charts)" $base; then fail "the drawing passes under the avionics"; fi
 if run "$(of avionics-scales sim-glass)" $base; then fail "the drawing passes under the scales"; fi
 run "$(of glass-instruments avionics-scales)" $base || fail "the scales are refused under what draws them"
+if run "$(of avionics-systems sim-glass)" $base; then fail "the drawing passes under the systems"; fi
+run "$(of avionics-systems avionics-base)" $base || fail "the base is refused under the systems"
 if run "$(of sim-glass-view sim-glass-maps)" $base; then fail "the maps pass under the view"; fi
 if run "$(of sim-glass-screen wgpu)" $base; then fail "the graphics card passes under a screen in memory"; fi
 if run "$(of avionics-base rows)" $base; then fail "a check tool passes under the avionics"; fi

@@ -29,7 +29,7 @@ for check in scripts/check-*.sh; do
 done
 gate cargo fmt --check
 # The avionics stay fit for a computer without an operating system.
-gate cargo check --locked -p avionics-base --target thumbv7em-none-eabihf
+gate cargo check --locked -p avionics-base -p avionics-systems --target thumbv7em-none-eabihf
 # Nothing in the core allocates.
 gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
