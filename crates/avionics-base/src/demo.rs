@@ -2,16 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! One airport with a runway and an instrument approach, for the tests of the navigation data.
 
-use alloc::borrow::ToOwned;
-use alloc::string::String;
-use alloc::vec::Vec;
-
 use crate::earth::LatLon;
 use crate::memory::Ident;
 use crate::navdata::{
-    Airport, AirportFrequency, Airspace, AirwayLeg, AirwayLevel, Edition, EmptyNavDb, FixRole,
-    FrequencyUse, NavDb, NavPoint, Obstacle, PointKind, ProcedureHead, ProcedureLeg, Runway,
-    RunwayEnd, RunwayLights, RunwaySurface, Site, Usage,
+    Airport, AirportFrequency, FixRole, FrequencyUse, MOST_PROCEDURE_LEGS, NavDb, NavDbError,
+    NavPoint, PointKind, ProcedureLeg, Runway, RunwayEnd, RunwayLights, RunwaySurface, Site, Usage,
+    give_whole,
 };
 
 /// Where the airport is.
@@ -36,10 +32,10 @@ impl World {
     }
 }
 
-/// A runway toward the east, whose localizer serves that direction.
-fn field() -> Airport {
-    let end = |ident: &str, threshold_deg: f64, course_deg: f64| RunwayEnd {
-        ident: ident.to_owned(),
+/// Gives the airport: a runway toward the east, whose localizer serves that direction.
+pub fn field(take: &mut dyn FnMut(&Airport<'_>)) {
+    let end = |ident, threshold_deg, course_deg| RunwayEnd {
+        ident,
         threshold: FIELD.moved(threshold_deg, 0.5),
         course_deg,
         elevation_ft: 0.0,
@@ -54,27 +50,29 @@ fn field() -> Airport {
         ends: [end("09", 270.0, 90.0), end("27", 90.0, 270.0)],
     };
     let localizer = AirportFrequency {
-        service: "ILS 09".to_owned(),
+        service: "ILS 09",
         khz: LOCALIZER_KHZ,
         usable: FrequencyUse::Navigate,
         part_time: false,
-        notes: Vec::new(),
+        notes: &[],
     };
-    Airport {
+    take(&Airport {
         point: point("KTST", PointKind::Airport, 0.0, 0.0),
-        city: String::new(),
+        city: "",
         usage: Usage::Public,
         site: Site::Land,
         fuel: None,
-        fuels: Vec::new(),
-        runways: [runway].to_vec(),
-        frequencies: [localizer].to_vec(),
+        fuels: &[],
+        runways: &[runway],
+        frequencies: &[localizer],
         time_zone: None,
-    }
+    });
 }
 
 /// The approach from its first fix to the end of the missed approach.
-fn approach(transition: Option<&str>) -> Vec<ProcedureLeg> {
+fn approach(
+    transition: Option<&str>,
+) -> impl Iterator<Item = Result<ProcedureLeg, NavDbError>> + Clone {
     let first = transition.map(|ident| (ident, 270.0, 30.0, FixRole::Initial));
     let fixes = [
         ("INTER", 270.0, 12.0, FixRole::Enroute),
@@ -84,73 +82,30 @@ fn approach(transition: Option<&str>) -> Vec<ProcedureLeg> {
     ];
     let legs = first.into_iter().chain(fixes);
     legs.map(|(ident, course_deg, nm, role)| {
-        ProcedureLeg::to(point(ident, PointKind::Fix, course_deg, nm), role)
+        let fix = point(ident, PointKind::Fix, course_deg, nm);
+        Ok(ProcedureLeg::to(fix, role))
     })
-    .collect()
 }
 
+// No test asks for anything else.
 impl NavDb for World {
-    fn airport(&self, ident: &str) -> Option<Airport> {
-        (ident == "KTST").then(field)
-    }
-    fn procedure(&self, ident: &str, key: &str, transition: Option<&str>) -> Vec<ProcedureLeg> {
-        if (ident, key) == ("KTST", "I09") {
-            approach(transition)
-        } else {
-            Vec::new()
+    fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
+        let is_there = ident == "KTST";
+        if is_there {
+            field(take);
         }
+        Ok(is_there)
     }
-
-    // No test asks for anything else.
-    fn editions(&self) -> Vec<Edition> {
-        EmptyNavDb.editions()
-    }
-    fn named(&self, ident: &str, near: LatLon) -> Vec<NavPoint> {
-        EmptyNavDb.named(ident, near)
-    }
-    fn starting_with(&self, prefix: &str, near: LatLon, limit: usize) -> Vec<NavPoint> {
-        EmptyNavDb.starting_with(prefix, near, limit)
-    }
-    fn searching(&self, text: &str, city: bool, near: LatLon, limit: usize) -> Vec<NavPoint> {
-        EmptyNavDb.searching(text, city, near, limit)
-    }
-    fn nearest(&self, kind: PointKind, near: LatLon, limit: usize) -> Vec<NavPoint> {
-        EmptyNavDb.nearest(kind, near, limit)
-    }
-    fn within(&self, corners: [LatLon; 2], kinds: &[PointKind], limit: usize) -> Vec<NavPoint> {
-        EmptyNavDb.within(corners, kinds, limit)
-    }
-    fn procedures(&self, ident: &str) -> Vec<ProcedureHead> {
-        EmptyNavDb.procedures(ident)
-    }
-    fn airway_through(&self, route: &str, through: &str) -> Vec<NavPoint> {
-        EmptyNavDb.airway_through(route, through)
-    }
-    fn airway_legs(
+    fn procedure(
         &self,
-        near: LatLon,
-        nm: f64,
-        level: AirwayLevel,
-        limit: usize,
-    ) -> Vec<AirwayLeg> {
-        EmptyNavDb.airway_legs(near, nm, level, limit)
-    }
-    fn airway(&self, route: &str, from: &str, to: &str) -> Vec<NavPoint> {
-        EmptyNavDb.airway(route, from, to)
-    }
-    fn airspaces(&self, near: LatLon, radius_nm: f64) -> Vec<Airspace> {
-        EmptyNavDb.airspaces(near, radius_nm)
-    }
-    fn airspace_frequencies(&self, space: &Airspace) -> Vec<AirportFrequency> {
-        EmptyNavDb.airspace_frequencies(space)
-    }
-    fn obstacles(&self, near: LatLon, radius_nm: f64) -> Vec<Obstacle> {
-        EmptyNavDb.obstacles(near, radius_nm)
-    }
-    fn terrain_ft(&self, at: LatLon) -> Option<f64> {
-        EmptyNavDb.terrain_ft(at)
-    }
-    fn variation_deg(&self, at: LatLon) -> f64 {
-        EmptyNavDb.variation_deg(at)
+        ident: &str,
+        key: &str,
+        transition: Option<&str>,
+        each: &mut dyn FnMut(&ProcedureLeg),
+    ) -> Result<bool, NavDbError> {
+        if (ident, key) != ("KTST", "I09") {
+            return Ok(false);
+        }
+        give_whole(approach(transition), MOST_PROCEDURE_LEGS, each)
     }
 }

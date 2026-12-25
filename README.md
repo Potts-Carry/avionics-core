@@ -25,8 +25,7 @@ live in Sim3X and come over one by one.
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
 random seeds come from the host, so that the same inputs always give the same flight.
-`avionics-base` needs no operating system, and no allocator either without its feature `alloc`, which brings
-the navigation data and the legs.
+`avionics-base` needs neither an operating system nor an allocator, and `tools/no-allocator` holds that.
 
 ## Working on it
 

@@ -2,27 +2,28 @@
 // Copyright (C) 2026 Fang Luo
 //! What an approach is flown on.
 
-use alloc::borrow::ToOwned;
-use alloc::string::String;
-use alloc::vec::Vec;
+use std::string::{String, ToString};
+use std::vec::Vec;
 
-use super::{ApproachGuidance, FixRole, ProcedureHead, ProcedureKind, ProcedureLeg, final_course};
-use crate::demo::{World, point};
-use crate::navdata::{Airport, NavDb, PointKind};
+use super::{
+    Aid, ApproachGuidance, FixRole, ProcedureHead, ProcedureKind, ProcedureLeg, final_course,
+};
+use crate::demo::{World, field, point};
+use crate::navdata::{NavDb, PointKind};
 
-fn head(title: &str, runway: Option<&str>, guidance: ApproachGuidance) -> ProcedureHead {
+const fn head<'a>(
+    title: &'a str,
+    runway: Option<&'a str>,
+    guidance: ApproachGuidance,
+) -> ProcedureHead<'a> {
     ProcedureHead {
-        key: String::new(),
-        title: title.to_owned(),
+        key: "",
+        title,
         kind: ProcedureKind::Approach,
-        runway: runway.map(ToOwned::to_owned),
+        runway,
         guidance,
-        transitions: Vec::new(),
+        transitions: &[],
     }
-}
-
-fn field() -> Airport {
-    World::country().airport("KTST").unwrap()
 }
 
 fn over(kind: PointKind, khz: Option<u32>, role: FixRole) -> ProcedureLeg {
@@ -31,48 +32,54 @@ fn over(kind: PointKind, khz: Option<u32>, role: FixRole) -> ProcedureLeg {
     ProcedureLeg::to(point, role)
 }
 
+/// What the approach `head` over `legs` to the made-up airport is flown on, as it is written.
+fn aid(head: &ProcedureHead<'_>, legs: &[ProcedureLeg]) -> Option<(String, u32)> {
+    let mut found = None;
+    field(&mut |airport| {
+        let written = |aid: Aid<'_>| (aid.to_string(), aid.khz());
+        found = head.aid(airport, legs).map(written);
+    });
+    found
+}
+
 #[test]
 fn an_approach_names_the_aid_it_is_flown_on() {
     use ApproachGuidance::{Ils, Lnav, Localizer, Ndb, Vor};
     let vor = [over(PointKind::Vor, Some(113_400), FixRole::Final)];
     let ndb = [over(PointKind::Ndb, Some(344), FixRole::Final)];
-    let localizer = Some(("ILS 09".to_owned(), 110_300));
+    let localizer = Some(("ILS 09", 110_300));
     let cases: [(_, &[ProcedureLeg], _); 9] = [
-        (head("ILS 09", Some("09"), Ils), &[], localizer.clone()),
-        (
-            head("LOC 09", Some("09"), Localizer),
-            &[],
-            localizer.clone(),
-        ),
+        (head("ILS 09", Some("09"), Ils), &[], localizer),
+        (head("LOC 09", Some("09"), Localizer), &[], localizer),
         // On the back of the localizer of the other direction.
         (head("LOC BC 27", Some("27"), Localizer), &[], localizer),
         // The localizer of the other direction is none for a straight course.
         (head("LDA 27", Some("27"), Localizer), &[], None),
         (head("LOC-A", None, Localizer), &[], None),
-        (
-            head("VOR-A", None, Vor),
-            &vor,
-            Some(("VOR AID".to_owned(), 113_400)),
-        ),
+        (head("VOR-A", None, Vor), &vor, Some(("VOR AID", 113_400))),
         (head("VOR 09", Some("09"), Vor), &[], None),
         (head("NDB 09", Some("09"), Ndb), &ndb, None),
         (head("RNAV 09", Some("09"), Lnav), &vor, None),
     ];
-    for (head, legs, aid) in cases {
-        assert_eq!(head.aid(&field(), legs), aid, "{}", head.title);
+    for (head, legs, wanted) in cases {
+        let found = aid(&head, legs);
+        let found = found.as_ref().map(|(name, khz)| (name.as_str(), *khz));
+        assert_eq!(found, wanted, "{}", head.title);
     }
 }
 
 #[test]
 fn the_final_course_is_from_its_fix_to_the_missed_approach_point() {
-    let ends = |legs: Vec<ProcedureLeg>| -> Vec<FixRole> {
-        let last = final_course(legs).into_iter();
-        last.map(|leg| leg.leg.role).collect()
+    let ends = |legs: &[ProcedureLeg]| -> Vec<FixRole> {
+        final_course(legs).iter().map(|leg| leg.leg.role).collect()
     };
-    let world = World::country();
     for transition in [None, Some("ALPHA")] {
-        let whole = world.procedure("KTST", "I09", transition);
-        assert_eq!(ends(whole), [FixRole::Final, FixRole::MissedApproachPoint]);
+        let mut whole = Vec::new();
+        let found = World::country().procedure("KTST", "I09", transition, &mut |leg| {
+            whole.push(leg.clone());
+        });
+        assert_eq!(found, Ok(true));
+        assert_eq!(ends(&whole), [FixRole::Final, FixRole::MissedApproachPoint]);
     }
     // One that steps down on the way is flown over its steps too.
     let steps = [
@@ -81,6 +88,6 @@ fn the_final_course_is_from_its_fix_to_the_missed_approach_point() {
         FixRole::MissedApproachPoint,
     ];
     let stepped = steps.map(|role| over(PointKind::Fix, None, role));
-    assert_eq!(ends(stepped.to_vec()), steps);
-    assert!(ends([over(PointKind::Fix, None, FixRole::Enroute)].to_vec()).is_empty());
+    assert_eq!(ends(&stepped), steps);
+    assert!(ends(&[over(PointKind::Fix, None, FixRole::Enroute)]).is_empty());
 }

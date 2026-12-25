@@ -27,8 +27,8 @@ for check in scripts/check-*.sh; do
 done
 gate cargo fmt --check
 # The avionics stay fit for a computer without an operating system.
-gate cargo check --locked -p avionics-base --features alloc --target thumbv7em-none-eabihf
-# Nothing in the core allocates but what its features say.
+gate cargo check --locked -p avionics-base --target thumbv7em-none-eabihf
+# Nothing in the core allocates.
 gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
 if [ -n "$map_drawing" ]; then
@@ -44,8 +44,8 @@ fi
 gate env RUST_TEST_THREADS=1 cargo test --locked -p sim-glass-view -p frame-picture --all-targets
 # Examples are no target. Those of the base show what must not compile.
 gate cargo test --locked -p avionics-base --doc
-RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps --features avionics-base/alloc
-gate cargo build --locked --release --workspace --features avionics-base/alloc
+RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
+gate cargo build --locked --release --workspace
 if [ -z "$map_drawing" ]; then
     echo "==> NOT RUN: the tests of sim-glass-maps that draw (adapters/sim-glass-maps/src/tests)"
 fi

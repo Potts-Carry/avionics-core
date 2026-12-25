@@ -5,9 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use alloc::format;
-use alloc::string::String;
-use alloc::vec::Vec;
+use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
@@ -65,20 +63,20 @@ impl ApproachGuidance {
 }
 
 /// A procedure in the database.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ProcedureHead {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ProcedureHead<'a> {
     /// The database's own name for it, unique at its airport.
-    pub key: String,
+    pub key: &'a str,
     /// What a pilot calls it: `ILS 04R`.
-    pub title: String,
+    pub title: &'a str,
     /// What it is.
     pub kind: ProcedureKind,
     /// The runway it serves, if one.
-    pub runway: Option<String>,
+    pub runway: Option<&'a str>,
     /// The guidance of an approach's final segment.
     pub guidance: ApproachGuidance,
     /// Its transitions, by name.
-    pub transitions: Vec<String>,
+    pub transitions: &'a [&'a str],
 }
 
 /// What a receiver builds the last path of an approach from that satellites guide as finely as
@@ -125,39 +123,80 @@ impl AltitudeLimit {
 /// What is left of the `legs` of a procedure from the final approach fix to the missed
 /// approach point: nothing, unless it is an approach.
 #[must_use]
-pub fn final_course(legs: Vec<ProcedureLeg>) -> Vec<ProcedureLeg> {
-    let legs = legs.into_iter();
-    legs.skip_while(|leg| leg.leg.role != FixRole::Final)
-        .take_while(|leg| leg.leg.role != FixRole::Missed)
-        .collect()
+pub fn final_course(legs: &[ProcedureLeg]) -> &[ProcedureLeg] {
+    let is = |role| move |leg: &ProcedureLeg| leg.leg.role == role;
+    let first = legs.iter().position(is(FixRole::Final));
+    let from = first
+        .and_then(|first| legs.get(first..))
+        .unwrap_or_default();
+    let missed = from.iter().position(is(FixRole::Missed));
+    missed.and_then(|end| from.get(..end)).unwrap_or(from)
 }
 
-impl ProcedureHead {
-    /// The radio aid whose signal leads along the final course of this approach to `airport`,
-    /// by name and with its frequency in kilohertz: the localizer, or the station among the
-    /// points of its `legs`. None where the database does not tell which it is, and for a
+/// The radio aid of an approach. It is written as a pilot knows it, `ILS 09` or `VOR DQO`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Aid<'a> {
+    /// A localizer of the airport.
+    Localizer(&'a AirportFrequency<'a>),
+    /// A station among the points of the approach.
+    Station {
+        /// The station.
+        point: &'a NavPoint,
+        /// Its frequency, kilohertz.
+        khz: u32,
+    },
+}
+
+impl Aid<'_> {
+    /// Its frequency, kilohertz.
+    #[must_use]
+    pub const fn khz(&self) -> u32 {
+        match self {
+            Self::Localizer(aid) => aid.khz,
+            Self::Station { khz, .. } => *khz,
+        }
+    }
+}
+
+impl fmt::Display for Aid<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Localizer(aid) => f.write_str(aid.service),
+            Self::Station { point, .. } => write!(f, "VOR {}", point.ident),
+        }
+    }
+}
+
+impl ProcedureHead<'_> {
+    /// The radio aid whose signal leads along the final course of this approach to `airport`:
+    /// the localizer, or the station among the points of its `legs`. None where the database does not tell which it is, and for a
     /// beacon, which no radio here receives.
     #[must_use]
-    pub fn aid(&self, airport: &Airport, legs: &[ProcedureLeg]) -> Option<(String, u32)> {
+    pub fn aid<'a>(&self, airport: &Airport<'a>, legs: &'a [ProcedureLeg]) -> Option<Aid<'a>> {
         match self.guidance {
             ApproachGuidance::Ils | ApproachGuidance::Localizer => {
-                let aid = airport.approach_localizer(&self.title, self.runway.as_deref()?)?;
-                Some((aid.service.clone(), aid.khz))
+                let aid = airport.approach_localizer(self.title, self.runway?)?;
+                Some(Aid::Localizer(aid))
             }
             ApproachGuidance::Vor => {
                 let mut stations = legs.iter().filter_map(|leg| leg.point.as_ref());
-                let station = stations.find(|point| point.kind == PointKind::Vor)?;
-                Some((format!("VOR {}", station.ident), station.khz?))
+                let point = stations.find(|point| point.kind == PointKind::Vor)?;
+                let khz = point.khz?;
+                Some(Aid::Station { point, khz })
             }
             _ => None,
         }
     }
 }
 
-impl Airport {
+impl<'a> Airport<'a> {
     /// The localizer that the approach called `title` to the end `runway` is flown on.
     #[must_use]
-    pub fn approach_localizer(&self, title: &str, runway: &str) -> Option<&AirportFrequency> {
+    pub fn approach_localizer(
+        &self,
+        title: &str,
+        runway: &str,
+    ) -> Option<&'a AirportFrequency<'a>> {
         // A back course uses the localizer for the opposite end.
         let end = if title.starts_with("LOC BC") {
             self.other_end(runway)?
@@ -168,7 +207,7 @@ impl Airport {
     }
 
     /// The localizer that leads to the runway `end`.
-    fn localizer(&self, end: &str) -> Option<&AirportFrequency> {
+    fn localizer(&self, end: &str) -> Option<&'a AirportFrequency<'a>> {
         let aids = self.frequencies.iter();
         let mut aids = aids.filter(|aid| aid.usable == FrequencyUse::Navigate);
         aids.find(|aid| {
@@ -178,10 +217,10 @@ impl Airport {
     }
 
     /// The end of the same runway opposite to `end`.
-    fn other_end(&self, end: &str) -> Option<&str> {
+    fn other_end(&self, end: &str) -> Option<&'a str> {
         self.runways.iter().find_map(|runway| match &runway.ends {
-            [one, other] if one.ident == end => Some(other.ident.as_str()),
-            [other, one] if one.ident == end => Some(other.ident.as_str()),
+            [one, other] if one.ident == end => Some(other.ident),
+            [other, one] if one.ident == end => Some(other.ident),
             _ => None,
         })
     }

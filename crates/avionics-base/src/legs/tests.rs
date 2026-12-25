@@ -99,9 +99,9 @@ fn drawn(leg: &Leg, next: Option<&Leg>, begin: &Begin, pace: &Pace) -> Option<Ro
 }
 
 /// The rows of `legs`, one after the other.
-fn rows(legs: &[Leg], begin: Begin, pace: &Pace) -> alloc::vec::Vec<(Begin, Row)> {
+fn rows(legs: &[Leg], begin: Begin, pace: &Pace) -> std::vec::Vec<(Begin, Row)> {
     let mut begin = begin;
-    let mut rows = alloc::vec::Vec::new();
+    let mut rows = std::vec::Vec::new();
     for (index, leg) in legs.iter().enumerate() {
         let row = drawn(leg, legs.get(index + 1), &begin, pace).expect("a line");
         let next = row.next;
@@ -119,7 +119,7 @@ struct Flight {
     /// The steepest bank, degrees.
     bank_deg: f64,
     /// Where each leg was begun, and the seconds after the start.
-    begun: alloc::vec::Vec<(usize, LatLon, f64)>,
+    begun: std::vec::Vec<(usize, LatLon, f64)>,
     /// Where the aircraft came closest to `near`, nautical miles.
     closest_nm: f64,
 }

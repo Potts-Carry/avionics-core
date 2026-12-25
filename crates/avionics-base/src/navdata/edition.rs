@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! Which databases are aboard, what they hold and how long each is good.
 
-use alloc::string::String;
-
 use serde::{Deserialize, Serialize};
 
 /// What a database holds.
@@ -27,26 +25,26 @@ pub enum Holds {
 }
 
 /// Which database is loaded and when it is current.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub struct Edition {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Edition<'a> {
     /// What is in it.
     pub holds: Holds,
     /// What the database covers.
-    pub coverage: String,
+    pub coverage: &'a str,
     /// Its cycle, `2611`.
     // bounded: a field with this name, not the iterator.
-    pub cycle: String,
+    pub cycle: &'a str,
     /// First day it is effective, `29-OCT-2026`.
-    pub effective: String,
+    pub effective: &'a str,
     /// The moment it becomes so, seconds since 1970.
     pub effective_utc_s: Option<i64>,
     /// Day it expires.
-    pub expires: String,
+    pub expires: &'a str,
     /// The moment it does, seconds since 1970.
     pub expires_utc_s: Option<i64>,
 }
 
-impl Edition {
+impl Edition<'_> {
     /// The same edition, of a database that holds `holds`.
     #[must_use]
     pub fn holding(self, holds: Holds) -> Self {

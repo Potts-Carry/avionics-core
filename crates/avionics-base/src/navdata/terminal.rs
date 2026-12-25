@@ -2,9 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The published charts of an airport's terminal procedures.
 
-use alloc::string::String;
-use alloc::vec::Vec;
-
 use crate::earth::{LatLon, wrap_180};
 
 /// How far from the middle of a chart its scale is good for, degrees. No plan view reaches
@@ -27,8 +24,8 @@ pub enum TerminalChartKind {
 }
 
 /// How places on the earth fall on a chart that is drawn to scale.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ChartScale {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ChartScale<'a> {
     /// The place the terms count from.
     pub centre: LatLon,
     /// How far across the page a place is, as a part of its width: the factors of 1, the
@@ -40,10 +37,10 @@ pub struct ChartScale {
     /// The left, top, right and bottom edge of the plan view, as parts of the page.
     pub within: [f64; 4],
     /// The edges of the boxes in it that are not to scale.
-    pub insets: Vec<[f64; 4]>,
+    pub insets: &'a [[f64; 4]],
 }
 
-impl ChartScale {
+impl ChartScale<'_> {
     /// Where on the page `at` falls, as parts of its width and height: also outside what
     /// is to scale.
     #[must_use]
@@ -78,15 +75,15 @@ impl ChartScale {
 }
 
 /// A page of a terminal chart.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TerminalChart {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TerminalChart<'a> {
     /// What it is called, `RNAV (GPS) RWY 09`.
-    pub name: String,
+    pub name: &'a str,
     /// What it is of.
     pub kind: TerminalChartKind,
     /// The north-west and the south-east corner of the page on the sheet a display draws
     /// all pages from. They say nothing of where the airport is.
     pub corners: [LatLon; 2],
     /// Where places fall on the page, when it is drawn to scale.
-    pub scale: Option<ChartScale>,
+    pub scale: Option<ChartScale<'a>>,
 }

@@ -2,8 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! What lies on the ground of an airport besides its runways.
 
-use alloc::string::String;
-use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::earth::LatLon;
@@ -28,16 +26,16 @@ pub enum SurfaceKind {
 }
 
 /// A part of an airport's ground.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct SurfacePart {
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SurfacePart<'a> {
     /// What it is.
     pub kind: SurfaceKind,
     /// Its name: the letters of a taxiway, `HS1` for a hot spot, or the runway a line
     /// holds short of. Empty when it has none.
-    pub name: String,
+    pub name: &'a str,
     /// What pilots are told of it. Empty when there is nothing.
-    pub note: String,
+    pub note: &'a str,
     /// The closed outlines of an area, those of its holes among them; or the points along
     /// a line; or one place.
-    pub outlines: Vec<Vec<LatLon>>,
+    pub outlines: &'a [&'a [LatLon]],
 }

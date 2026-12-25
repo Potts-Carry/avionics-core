@@ -3,7 +3,6 @@
 //! What a database says of a station on the ground beyond its name, its place and its
 //! frequency.
 
-use alloc::string::String;
 use serde::{Deserialize, Serialize};
 
 /// How far a navaid is meant to be used from, as the authority classes it.
@@ -42,21 +41,21 @@ impl StationClass {
 }
 
 /// A range through which a flight service station answers.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Voice {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Voice<'a> {
     /// The range's identifier.
-    pub ident: String,
+    pub ident: &'a str,
     /// Its frequency, kilohertz.
     pub khz: u32,
 }
 
 /// What is known of a navaid or of a radio site.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct StationFacts {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct StationFacts<'a> {
     /// The city it stands by; empty when the database has none.
-    pub city: String,
+    pub city: &'a str,
     /// Its class, where one is published.
     pub class: Option<StationClass>,
     /// The range it answers on, when its own frequency is only listened to.
-    pub voice: Option<Voice>,
+    pub voice: Option<Voice<'a>>,
 }

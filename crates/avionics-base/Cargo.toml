@@ -10,11 +10,8 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# The navigation data, which allocates until it gets lists of a fixed greatest length, and the
-# legs, which are made of it.
-alloc = ["serde/alloc"]
 # An aircraft that flies legs, to try them with.
-demo = ["alloc"]
+demo = []
 
 # Those of the workspace, and overflow, which pure logic has to decide about.
 [lints.rust]
@@ -44,8 +41,6 @@ libm = { workspace = true }
 serde = { version = "1", default-features = false, features = ["derive"] }
 
 [dev-dependencies]
-# Its own tests are of all of it, also when nobody names a feature.
-avionics-base = { path = ".", features = ["alloc"] }
 # A second opinion on how holds are entered and flown, for the tests alone.
 navigate-contract = { workspace = true }
 navigate-route = { workspace = true }
