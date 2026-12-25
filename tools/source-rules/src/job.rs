@@ -34,7 +34,8 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
         let path = args.root.join(&args.words);
         return Err(Error::NoWords { path });
     }
-    let workspace = text(read(Path::new("Cargo.toml"))?);
+    let root = Path::new("Cargo.toml");
+    let workspace = text(read(root)?);
     for logic in &args.logic {
         let rust = |file: &PathBuf| file.starts_with(logic) && is_rust(file);
         if !files.iter().any(rust) {
@@ -43,6 +44,9 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
         }
     }
     let mut report = Report::default();
+    report
+        .findings
+        .extend(manifest::no_unsafe(root, &workspace));
     for file in files {
         report.files = report.files.saturating_add(1);
         report.findings.extend(sizes::name(file));

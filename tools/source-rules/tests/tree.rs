@@ -32,7 +32,7 @@ mod trees {
             }
             let tree = Self(root, RefCell::default());
             tree.write("words.txt", "acme\n");
-            let workspace = "[workspace]\n[workspace.lints.clippy]\nexit = \"forbid\"\n";
+            let workspace = "[workspace]\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n";
             tree.write("Cargo.toml", format!("{MANIFEST}{workspace}"));
             tree.write("logic/src/lib.rs", format!("{HEAD}//! About.\nmod a;\n"));
             tree.write("logic/src/a.rs", format!("{HEAD}fn a() {{}}\n"));
@@ -96,6 +96,25 @@ mod trees {
             ("lints", "tool/Cargo.toml", format!("{MANIFEST}[package]\n")),
         ] {
             Tree::new(name).breaks(file, &text);
+        }
+    }
+
+    #[test]
+    fn no_crate_may_have_unsafe_code() {
+        let tree = Tree::new("unsafe-crate");
+        let own = "[package]\nname = \"tool\"\n[lints.rust]\nunsafe_code = \"deny\"\n";
+        tree.breaks("tool/Cargo.toml", format!("{MANIFEST}{own}"));
+        for (name, lints) in [
+            (
+                "unsafe-denied",
+                "[workspace.lints.rust]\nunsafe_code = \"deny\"\n",
+            ),
+            (
+                "unsafe-unsaid",
+                "[workspace.lints.clippy]\nexit = \"forbid\"\n",
+            ),
+        ] {
+            Tree::new(name).breaks("Cargo.toml", format!("{MANIFEST}[workspace]\n{lints}"));
         }
     }
 

@@ -60,6 +60,17 @@ fn plain(line: &str) -> String {
     key.replace(['"', '\''], "") + value
 }
 
+/// Whether the manifest of the workspace forbids unsafe code. Every crate has its lints, so a crate
+/// that needs unsafe code belongs in another repository.
+pub fn no_unsafe(file: &Path, workspace: &str) -> Option<Finding> {
+    let wanted = "unsafe_code=\"forbid\"";
+    let said = sections(workspace).iter().any(|section| {
+        section.head == "workspace.lints.rust" && section.lines.iter().any(|line| line == wanted)
+    });
+    let what = "[workspace.lints.rust] needs `unsafe_code = \"forbid\"`";
+    (!said).then(|| Finding::at(file, 0, what))
+}
+
 /// Checks the manifest `text` of `file`, of the pure `logic` or not, against that of the workspace.
 pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Finding> {
     let own = sections(text);
