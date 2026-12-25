@@ -34,6 +34,7 @@ pub struct Edition {
     /// What the database covers.
     pub coverage: String,
     /// Its cycle, `2611`.
+    // bounded: a field with this name, not the iterator.
     pub cycle: String,
     /// First day it is effective, `29-OCT-2026`.
     pub effective: String,

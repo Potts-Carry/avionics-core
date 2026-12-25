@@ -8,9 +8,9 @@ use std::vec::Vec;
 use crate::earth::{LatLon, wrap_180, wrap_360};
 use crate::legs::corner::Shape;
 use crate::legs::pen::Pen;
-use crate::legs::{Begin, Code, Fix, Given, Leg, Length, Row, Segment, Side};
+use crate::legs::{Begin, Code, Fix, Given, Leg, Length, Segment, Side};
 
-use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, fix, fly, pace, rows};
+use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, drawn, fix, fly, pace, rows};
 
 const SIDES: [Side; 2] = [Side::Left, Side::Right];
 
@@ -178,7 +178,7 @@ fn ends_published_at_unlike_radii_leave_no_gap() {
     let at = PLACES[0];
     for off_nm in [-0.038, 0.038] {
         let mut legs = bends(at, 110.0, [2.0, 2.0], 75.0);
-        let Some(end) = legs[1].fix().cloned() else {
+        let Some(end) = legs[1].fix().copied() else {
             panic!("no fix");
         };
         let centre = PLACES[0].moved(110.0, 4.0).moved(20.0, 2.0);
@@ -229,7 +229,7 @@ fn an_arc_taken_up_on_the_way_is_come_to_from_either_side() {
             let from = station.moved(bearing_deg, 10.0 + off_nm);
             let course_deg = wrap_360(bearing_deg + turn.sign() * 90.0);
             let begin = Begin::from(from, course_deg);
-            let row = Row::of(&legs[1], legs.get(2), &begin, &pace(90.0)).expect("a line");
+            let row = drawn(&legs[1], legs.get(2), &begin, &pace(90.0)).expect("a line");
             let (gap, kink) = breaks(&begin, &row.segments);
             assert!(gap < 1e-6 && kink < 1.1, "{off_nm}: {gap} {kink}");
             let wide = |piece: &&Segment| matches!(piece, Segment::Arc { radius_nm, .. } if (radius_nm - 10.0).abs() < 1e-3);
@@ -279,7 +279,7 @@ fn an_arc_that_cannot_be_met_is_left_out() {
     let legs = way_in(station, 10.0, Side::Right, 60.0, 100.0);
     let end = legs[1].fix().expect("a fix").at;
     let begin = Begin::from(station.moved(155.0, 7.0), 245.0);
-    let row = Row::of(&legs[1], None, &begin, &pace(90.0)).expect("a line");
+    let row = drawn(&legs[1], None, &begin, &pace(90.0)).expect("a line");
     assert!(row.next.at.distance_nm(end) < 1e-6, "{row:?}");
     let last = row.segments.last();
     assert!(matches!(last, Some(Segment::Line { .. })), "{last:?}");

@@ -12,6 +12,7 @@ use crate::earth::{LatLon, wrap_360};
 
 use super::corner::Shape;
 use super::pen::Pen;
+use super::row::Drawn;
 use super::{Begin, End, Leg, Length, Pace, Path, Row, Segment, Side};
 
 /// A teardrop entry leaves the outbound course by this at most, degrees.
@@ -67,7 +68,7 @@ struct Pattern {
 
 /// The way of `leg`, which is a hold: to its fix, if that is not where it begins, then once
 /// round. It enters by `entry`, or as its track at the fix has it.
-pub(super) fn row(leg: &Leg, begin: &Begin, pace: &Pace, entry: Option<Entry>) -> Option<Row> {
+pub(super) fn row(leg: &Leg, begin: &Begin, pace: &Pace, entry: Option<Entry>) -> Option<Drawn> {
     let pattern = Pattern::of(leg, pace)?;
     let mut pen = Pen::new(begin.at, begin.course_deg, pace);
     pen.direct(pattern.fix, leg.turn);
@@ -98,7 +99,7 @@ pub(super) fn turned_back(
     row: &Row,
     (piece, along_nm): (usize, f64),
     pace: &Pace,
-) -> Option<Row> {
+) -> Option<Drawn> {
     let round = row.round?;
     if piece < round.from || piece > round.outbound {
         return None;
@@ -107,7 +108,9 @@ pub(super) fn turned_back(
     let (flown, ahead) = row.segments.split_at_checked(round.outbound)?;
     let next = ahead.first()?;
     let mut pen = Pen::new(next.start(), next.course_at(0.0), pace);
-    pen.segments = flown.to_vec();
+    if let Err(full) = pen.behind(flown) {
+        return Some(Err(full));
+    }
     pen.keep_wide();
     if piece == round.outbound {
         if matches!(next, Segment::Arc { .. }) {
@@ -190,9 +193,8 @@ impl Pattern {
         }
     }
 
-    fn finish(&self, pen: Pen, round: Round, altitude_ft: Option<f64>) -> Row {
-        Row {
-            segments: pen.segments,
+    fn finish(&self, pen: Pen, round: Round, altitude_ft: Option<f64>) -> Drawn {
+        Ok(Row {
             open: false,
             missed: false,
             round: Some(round),
@@ -203,6 +205,7 @@ impl Pattern {
                 turning: None,
                 altitude_ft,
             },
-        }
+            segments: pen.pieces()?,
+        })
     }
 }

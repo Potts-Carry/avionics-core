@@ -13,7 +13,7 @@ live in Sim3X and come over one by one.
 
 | Path | What it is |
 |---|---|
-| `crates/avionics-base` | Places and courses, calendar, sun, Morse code, time and the readings of the units; navigation data and the legs of a flight plan |
+| `crates/avionics-base` | Places and courses, calendar, sun, Morse code, time, the readings of the units, lists and names of a fixed greatest size; navigation data and the legs of a flight plan |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |

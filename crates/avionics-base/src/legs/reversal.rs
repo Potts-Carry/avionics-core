@@ -2,15 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! Out from a fix, round to the side and back in: a procedure turn.
 
-use alloc::vec::Vec;
-
 use crate::earth::{LatLon, wrap_360};
 
 use super::corner::Shape;
 use super::goal::Goal;
 use super::pen::Pen;
-use super::row::Way;
-use super::{Pace, Path, Row, Segment, Side};
+use super::row::{Drawn, Way};
+use super::{Pace, Path, Pieces, Row, Segment, Side};
 
 /// The angle between the way out and the leg to the side, degrees.
 const ASIDE_DEG: f64 = 45.0;
@@ -33,7 +31,7 @@ struct Reversal {
 
 impl Way<'_> {
     /// To the fix, out along the line inbound, to the side, and back to the turn onto that line.
-    pub(super) fn reversed(&self, mut pen: Pen) -> Option<Row> {
+    pub(super) fn reversed(&self, mut pen: Pen) -> Option<Drawn> {
         let Path::Reversal {
             barb_deg,
             turn,
@@ -51,7 +49,7 @@ impl Way<'_> {
         pen.direct(reversal.fix, None);
         let mut wide = pen.clone();
         let is_inside = reversal.draw(&mut wide, self.pace);
-        let mut out = if is_inside {
+        let out = if is_inside {
             wide
         } else {
             let mut tight = pen;
@@ -59,14 +57,14 @@ impl Way<'_> {
             reversal.draw(&mut tight, self.pace);
             tight
         };
-        let flown = core::mem::take(&mut out.segments);
-        let row = self.inbound(out);
-        Some(row.behind(flown))
+        let end = out.onward();
+        let flown = out.pieces();
+        Some(flown.and_then(|flown| self.inbound(end)?.behind(&flown)))
     }
 
     /// From the end of the turn back to the turn onto the line of the next leg. Without such
     /// a line the leg ends there.
-    pub(super) fn inbound(&self, pen: Pen) -> Row {
+    pub(super) fn inbound(&self, pen: Pen) -> Drawn {
         let line = self.next.and_then(Goal::line_of);
         let met = line.and_then(|line| self.met(&line, pen.clone()));
         met.unwrap_or_else(|| Row::ended(pen, None, self.begin.altitude_ft))
@@ -137,9 +135,11 @@ impl Row {
     }
 
     /// The same way behind `flown`.
-    pub(super) fn behind(self, flown: Vec<Segment>) -> Self {
-        let mut segments = flown;
-        segments.extend(self.segments);
-        Self { segments, ..self }
+    pub(super) fn behind(self, flown: &[Segment]) -> Drawn {
+        let mut segments = Pieces::try_from(flown)?;
+        for segment in &self.segments {
+            segments.push(*segment)?;
+        }
+        Ok(Self { segments, ..self })
     }
 }

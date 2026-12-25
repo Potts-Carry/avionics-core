@@ -6,9 +6,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-args=(--root . --words scripts/foreign-words.txt)
-# No crate here is held to the rules for pure logic yet (`--logic`): `avionics-base` has a few loops
-# whose limit a reader cannot see, and does not decide about overflow.
+# `avionics-base` is pure logic: every loop has a limit that a reader sees, and overflow is decided.
+args=(--root . --words scripts/foreign-words.txt --logic crates/avionics-base)
 # Where links are turned off, git writes one as a file that holds its target, and nothing shows that
 # it is a link elsewhere.
 links="$(git -c core.quotePath=false ls-files -s | grep '^120000 ' || true)"

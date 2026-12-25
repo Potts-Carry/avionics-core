@@ -25,6 +25,7 @@ pub use facts::{
 use serde::{Deserialize, Serialize};
 
 use crate::earth::LatLon;
+use crate::memory::Ident;
 
 pub use airspace::{Airspace, AirspaceClass};
 pub use chart::{
@@ -70,7 +71,7 @@ pub enum PointKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NavPoint {
     /// The identifier.
-    pub ident: String,
+    pub ident: Ident,
     /// The name, empty when it has none beyond the identifier.
     pub name: String,
     /// The region: state or country.
@@ -94,7 +95,7 @@ pub struct NavPoint {
 impl NavPoint {
     /// A place of which nothing but its identifier is known.
     #[must_use]
-    pub const fn new(ident: String, kind: PointKind, at: LatLon) -> Self {
+    pub const fn new(ident: Ident, kind: PointKind, at: LatLon) -> Self {
         Self {
             ident,
             name: String::new(),

@@ -8,7 +8,7 @@ use crate::earth::{LatLon, wrap_180, wrap_360};
 use crate::legs::trial::{Tour, Trial};
 use crate::legs::{Begin, Code, Entry, Given, Leg, Length, Pace, Row, Segment, Side, Wind};
 
-use super::{PLACES, SPEEDS_KT, TURNING, WINDS, breaks, fix, fly, pace};
+use super::{PLACES, SPEEDS_KT, TURNING, WINDS, breaks, drawn, fix, fly, pace};
 
 pub(super) const SIDES: [Side; 2] = [Side::Left, Side::Right];
 /// Tracks at the fix, degrees to the hold's side of the inbound course.
@@ -38,7 +38,7 @@ fn hold(code: Code, at: LatLon, turn: Side, length: Length) -> Leg {
 fn row(leg: &Leg, side: Side, off_deg: f64, pace: &Pace) -> (Begin, Row) {
     let at = leg.fix().expect("a fix").at;
     let begin = Begin::from(at, wrap_360(INBOUND_DEG + side.sign() * off_deg));
-    let row = Row::of(leg, None, &begin, pace).expect("a hold has a line");
+    let row = drawn(leg, None, &begin, pace).expect("a hold has a line");
     (begin, row)
 }
 
