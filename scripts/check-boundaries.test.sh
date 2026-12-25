@@ -43,6 +43,7 @@ if run "$(of avionics-base wgpu)" $base; then fail "a forbidden crate from outsi
 if run "$(of sim-glass avionics-base)" $base; then fail "the avionics pass under the drawing"; fi
 if run "$(of avionics-base glass-charts)" $base; then fail "the drawing passes under the avionics"; fi
 if run "$(of sim-glass-view sim-glass-maps)" $base; then fail "the maps pass under the view"; fi
+if run "$(of avionics-base rows)" $base; then fail "a check tool passes under the avionics"; fi
 if run 'echo "$crate v0.1.0"' $base crates/avionics-plan; then fail "a crate without a line passes"; fi
 if run 'echo "$crate v0.1.0"'; then fail "a manifest without crates passes"; fi
 if run 'exit 101' $base; then fail "a tree that cannot be read passes"; fi

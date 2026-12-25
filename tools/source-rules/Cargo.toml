@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "source-rules"
+description = "Rules about source files that neither rustc nor Clippy can express"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rows = { path = "../rows" }
+thiserror = "2"
+
+[lints]
+workspace = true

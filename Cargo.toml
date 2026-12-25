@@ -6,6 +6,8 @@ members = [
     "adapters/sim-glass-view",
     "crates/avionics-base",
     "crates/sim-glass",
+    "tools/rows",
+    "tools/source-rules",
 ]
 
 [workspace.package]
