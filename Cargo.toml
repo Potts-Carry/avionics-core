@@ -8,6 +8,7 @@ members = [
     "adapters/sim-glass-view",
     "crates/avionics-base",
     "crates/sim-glass",
+    "tools/frame-picture",
     "tools/rows",
     "tools/source-rules",
 ]
