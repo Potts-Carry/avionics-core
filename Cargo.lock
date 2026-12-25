@@ -9,16 +9,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
-name = "aead"
-version = "0.5.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d122413f284cf2d62fb1b7db97e02edb8cda96d769b16e443a4f6195e35662b0"
-dependencies = [
- "crypto-common 0.1.7",
- "generic-array 0.14.7",
-]
-
-[[package]]
 name = "aho-corasick"
 version = "1.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -28,33 +18,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "airmass-awc"
-version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Airmass?rev=0230216833ab875c7a8ed3ce407b8df6cd2d8500#0230216833ab875c7a8ed3ce407b8df6cd2d8500"
-dependencies = [
- "airmass-core",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "airmass-core"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Airmass?rev=0230216833ab875c7a8ed3ce407b8df6cd2d8500#0230216833ab875c7a8ed3ce407b8df6cd2d8500"
 dependencies = [
  "serde",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "airmass-geojson"
-version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Airmass?rev=0230216833ab875c7a8ed3ce407b8df6cd2d8500#0230216833ab875c7a8ed3ce407b8df6cd2d8500"
-dependencies = [
- "airmass-core",
- "serde",
- "serde_json",
  "thiserror 2.0.21",
 ]
 
@@ -403,7 +371,7 @@ dependencies = [
 [[package]]
 name = "ccsds-ndm"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "quick-xml",
  "serde_json",
@@ -434,17 +402,6 @@ dependencies = [
 
 [[package]]
 name = "chacha20"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c3613f74bd2eac03dad61bd53dbe620703d4371614fe0bc3b9f04dd36fe4e818"
-dependencies = [
- "cfg-if",
- "cipher",
- "cpufeatures 0.2.17",
-]
-
-[[package]]
-name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06"
@@ -452,19 +409,6 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "rand_core",
-]
-
-[[package]]
-name = "chacha20poly1305"
-version = "0.10.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "10cd79432192d1c0f4e1a0fef9527696cc039165d729fb41b3f4f4f354c2dc35"
-dependencies = [
- "aead",
- "chacha20 0.9.1",
- "cipher",
- "poly1305",
- "zeroize",
 ]
 
 [[package]]
@@ -486,17 +430,6 @@ name = "cint"
 version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7a0e87cdf78571d9fbeff16861c37a006cd718d2433dc6d5b80beaae367d899a"
-
-[[package]]
-name = "cipher"
-version = "0.4.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "773f3b9af64447d2ce9850330c473515014aa235e6a783b02db81ff39e4a3dad"
-dependencies = [
- "crypto-common 0.1.7",
- "inout",
- "zeroize",
-]
 
 [[package]]
 name = "cobs"
@@ -939,11 +872,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d674e81391d1e1ab681a28d99df07927c6d4aa5b027d7da16ba32d1d21ecd99"
 
 [[package]]
-name = "flamsteed"
-version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Navigate?rev=926442f7309679b9e148fdc4143215376cc8e9a4#926442f7309679b9e148fdc4143215376cc8e9a4"
-
-[[package]]
 name = "flate2"
 version = "1.1.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -980,40 +908,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "flightdeck-link"
-version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
-dependencies = [
- "airmass-awc",
- "airmass-core",
- "airmass-geojson",
- "chacha20poly1305",
- "flightbag",
- "flightbag-core",
- "glam 0.33.12",
- "indicate-instrument-hud",
- "indicate-instrument-state",
- "libm",
- "navigate-celestial",
- "serde_json",
- "sha2 0.11.1",
- "thiserror 2.0.21",
- "world",
- "world-core",
- "world-geomag",
- "zeroize",
-]
-
-[[package]]
 name = "flightdeck-map"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "flate2",
  "flightbag",
  "flightbag-airports",
  "flightbag-core",
- "flightdeck-link",
+ "flightdeck-ownship",
  "geoconvert",
  "glam 0.33.12",
  "i_overlay",
@@ -1025,9 +928,22 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "time",
- "world",
  "world-core",
  "world-notices",
+]
+
+[[package]]
+name = "flightdeck-ownship"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
+dependencies = [
+ "flightbag",
+ "flightbag-core",
+ "glam 0.33.12",
+ "libm",
+ "thiserror 2.0.21",
+ "world-core",
+ "world-geomag",
 ]
 
 [[package]]
@@ -1519,23 +1435,6 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
-
-[[package]]
-name = "hifitime"
-version = "4.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7e6c0c34e60cdfd045523b41dba614648302795e1871793d40ded576f23b97a9"
-dependencies = [
- "js-sys",
- "lexical-core",
- "num-traits",
- "serde",
- "serde_derive",
- "snafu",
- "wasm-bindgen",
- "web-sys",
- "web-time",
-]
 
 [[package]]
 name = "hilbert_2d"
@@ -2054,7 +1953,7 @@ dependencies = [
 [[package]]
 name = "indicate-alerts"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "thiserror 2.0.21",
 ]
@@ -2062,7 +1961,7 @@ dependencies = [
 [[package]]
 name = "indicate-frames"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -2071,7 +1970,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-analog"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-instrument-descriptor",
  "indicate-instrument-scene",
@@ -2084,7 +1983,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-descriptor"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-frames",
@@ -2099,7 +1998,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-feeder"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-instrument-state",
 ]
@@ -2107,7 +2006,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-glyphs"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-sha256",
  "libm",
@@ -2117,7 +2016,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-hmd"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-frames",
@@ -2132,7 +2031,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-hud"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-frames",
@@ -2146,7 +2045,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-panels"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-instrument-descriptor",
@@ -2160,7 +2059,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-raster"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-instrument-glyphs",
@@ -2174,7 +2073,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-registry"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-instrument-descriptor",
  "indicate-instrument-scene",
@@ -2188,7 +2087,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-scene"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-frames",
  "libm",
@@ -2198,7 +2097,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-state"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-frames",
@@ -2209,7 +2108,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-symbology"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-instrument-scene",
@@ -2221,7 +2120,7 @@ dependencies = [
 [[package]]
 name = "indicate-instrument-volumes"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-frames",
@@ -2237,7 +2136,7 @@ dependencies = [
 [[package]]
 name = "indicate-intent"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-alerts",
  "indicate-instrument-feeder",
@@ -2248,7 +2147,7 @@ dependencies = [
 [[package]]
 name = "indicate-interaction"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 dependencies = [
  "indicate-frames",
  "libm",
@@ -2258,16 +2157,7 @@ dependencies = [
 [[package]]
 name = "indicate-sha256"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Indicate?rev=41eab60df46ebbeac8a310851af6f3ccd15f0918#41eab60df46ebbeac8a310851af6f3ccd15f0918"
-
-[[package]]
-name = "inout"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "879f10e63c20629ecabbb64a8010319738c66a5cd0c29b02d63d272b03751d01"
-dependencies = [
- "generic-array 0.14.7",
-]
+source = "git+https://github.com/SokolySystems/Indicate?rev=2d16c8e8f56be723b4d5df51b1c5c14d245de57b#2d16c8e8f56be723b4d5df51b1c5c14d245de57b"
 
 [[package]]
 name = "instant"
@@ -2435,42 +2325,6 @@ name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "20870f649af7073d53e38067b2a84312175d56ea15217e1b15bc83506ec50afb"
-
-[[package]]
-name = "lexical-core"
-version = "1.0.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d8d125a277f807e55a77304455eb7b1cb52f2b18c143b60e766c120bd64a594"
-dependencies = [
- "lexical-parse-float",
- "lexical-parse-integer",
- "lexical-util",
-]
-
-[[package]]
-name = "lexical-parse-float"
-version = "1.0.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52a9f232fbd6f550bc0137dcb5f99ab674071ac2d690ac69704593cb4abbea56"
-dependencies = [
- "lexical-parse-integer",
- "lexical-util",
-]
-
-[[package]]
-name = "lexical-parse-integer"
-version = "1.0.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a7a039f8fb9c19c996cd7b2fcce303c1b2874fe1aca544edc85c4a5f8489b34"
-dependencies = [
- "lexical-util",
-]
-
-[[package]]
-name = "lexical-util"
-version = "1.0.7"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2604dd126bb14f13fb5d1bd6a66155079cb9fa655b37f875b3a742c705dbed17"
 
 [[package]]
 name = "libc"
@@ -2989,19 +2843,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "navigate-celestial"
-version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Navigate?rev=926442f7309679b9e148fdc4143215376cc8e9a4#926442f7309679b9e148fdc4143215376cc8e9a4"
-dependencies = [
- "flamsteed",
- "hifitime",
- "nalgebra",
- "navigate-astrodynamics",
- "navigate-contract",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "navigate-contract"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Navigate?rev=926442f7309679b9e148fdc4143215376cc8e9a4#926442f7309679b9e148fdc4143215376cc8e9a4"
@@ -3253,12 +3094,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "opaque-debug"
-version = "0.3.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
-
-[[package]]
 name = "openusd"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3436,17 +3271,6 @@ name = "pollster"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
-
-[[package]]
-name = "poly1305"
-version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8159bd90725d2df49889a078b54f4f79e87f1f8a8444194cdca81d38f5393abf"
-dependencies = [
- "cpufeatures 0.2.17",
- "opaque-debug",
- "universal-hash",
-]
 
 [[package]]
 name = "portable-atomic"
@@ -3692,7 +3516,7 @@ version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65c9fb96cbc91e3478eaae79a69fcd3f1ae4ad052e471fe6732fff548984b4af"
 dependencies = [
- "chacha20 0.10.2",
+ "chacha20",
  "getrandom 0.4.3",
  "rand_core",
 ]
@@ -4334,7 +4158,7 @@ checksum = "d7f45b8998ced5134fb1d75732c77842a3e888f19c1ff98481822e8fbfbf930b"
 [[package]]
 name = "sim-apollo"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "mbd-aero",
@@ -4349,7 +4173,7 @@ dependencies = [
 [[package]]
 name = "sim-atmosphere"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "libm",
@@ -4365,7 +4189,7 @@ dependencies = [
 [[package]]
 name = "sim-bodies"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "sim-atmosphere",
@@ -4379,7 +4203,7 @@ dependencies = [
 [[package]]
 name = "sim-core"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "jsbsim",
@@ -4399,7 +4223,7 @@ dependencies = [
 [[package]]
 name = "sim-devices"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "ccsds-ndm",
  "glam 0.33.12",
@@ -4417,7 +4241,7 @@ dependencies = [
 [[package]]
 name = "sim-geo"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "world-core",
@@ -4488,7 +4312,7 @@ dependencies = [
 [[package]]
 name = "sim-indicate"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "indicate-alerts",
@@ -4520,7 +4344,7 @@ dependencies = [
 [[package]]
 name = "sim-maplibre"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "async-trait",
  "bytemuck",
@@ -4572,7 +4396,7 @@ dependencies = [
 [[package]]
 name = "sim-navdata"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "futures-util",
  "image",
@@ -4588,7 +4412,7 @@ dependencies = [
 [[package]]
 name = "sim-orbital"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "ccsds-ndm",
  "flate2",
@@ -4610,7 +4434,7 @@ dependencies = [
 [[package]]
 name = "sim-p38g"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "earcut",
  "glam 0.33.12",
@@ -4621,7 +4445,7 @@ dependencies = [
 [[package]]
 name = "sim-pack"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "flate2",
  "glam 0.33.12",
@@ -4645,7 +4469,7 @@ dependencies = [
 [[package]]
 name = "sim-raketa"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "flate2",
  "glam 0.33.12",
@@ -4670,7 +4494,7 @@ dependencies = [
 [[package]]
 name = "sim-render"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "bytemuck",
  "glam 0.33.12",
@@ -4684,7 +4508,7 @@ dependencies = [
 [[package]]
 name = "sim-scenery"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "flightbag",
  "flightbag-airports",
@@ -4702,7 +4526,7 @@ dependencies = [
 [[package]]
 name = "sim-spacetime"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "libm",
@@ -4719,7 +4543,7 @@ dependencies = [
 [[package]]
 name = "sim-universe"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "glam 0.33.12",
  "mbd-core",
@@ -4738,11 +4562,10 @@ dependencies = [
 [[package]]
 name = "sim-wp3d"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "earcut",
  "glam 0.33.12",
- "syspack",
  "thiserror 2.0.21",
 ]
 
@@ -4798,27 +4621,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e8e2fb0f499abb4d162f2bedad68f5ef91a1682b5a03596ddb67efd37768d100"
 
 [[package]]
-name = "snafu"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e45cb604038abb7b926b679887b3226d8d0f23874b66623625a0454be425a4b7"
-dependencies = [
- "snafu-derive",
-]
-
-[[package]]
-name = "snafu-derive"
-version = "0.9.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "287f59010008f0d7cf5e3b03196d666c1acc46c8d3e9cf34c28a1a7157601e72"
-dependencies = [
- "heck 0.4.1",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "socket2"
 version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4839,7 +4641,7 @@ dependencies = [
 [[package]]
 name = "spice-kernels"
 version = "0.1.0"
-source = "git+https://github.com/SokolySystems/Simulate?rev=df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53#df5ffdcf6d5262cf509e24f4c043cc1bd5d48d53"
+source = "git+https://github.com/SokolySystems/Simulate?rev=0039e75a0870924610286c1f7509d826fd3773e9#0039e75a0870924610286c1f7509d826fd3773e9"
 dependencies = [
  "libm",
  "thiserror 2.0.21",
@@ -5393,16 +5195,6 @@ name = "unicode-width"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
-
-[[package]]
-name = "universal-hash"
-version = "0.5.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea"
-dependencies = [
- "crypto-common 0.1.7",
- "subtle",
-]
 
 [[package]]
 name = "untrusted"
