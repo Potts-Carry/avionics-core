@@ -18,7 +18,10 @@ mod pictures;
 mod readback;
 mod world;
 
-use std::time::Duration;
+use std::{
+    thread,
+    time::{Duration, Instant},
+};
 
 use maplibre::io::resource_loader::SharedLoader;
 use sim_glass::{
@@ -32,6 +35,8 @@ use crate::{GlassMaps, MapSources};
 
 /// Most frames a map is given to settle.
 const FRAMES: u32 = 4_000;
+/// Longest a tile may take on a machine that has much else to do.
+const TILE_WITHIN: Duration = Duration::from_secs(60);
 
 pub(super) fn gpu() -> HeadlessGpu {
     tracing_subscriber::fmt().with_test_writer().try_init().ok();
@@ -91,6 +96,19 @@ pub(super) fn ahead(rect: Rect, view: ConformalView) -> MapView {
     }
 }
 
+/// Ends a frame: waits for the GPU and, if the maps can do nothing without a tile that is on its
+/// way, for that. Frames that change nothing take no time, and could all be over before it comes.
+pub(super) fn finish_frame(gpu: &HeadlessGpu, maps: &GlassMaps) {
+    gpu.device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the GPU finishes");
+    let begun = Instant::now();
+    while maps.awaits_an_answer() {
+        assert!(begun.elapsed() < TILE_WITHIN, "a tile does not come");
+        thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// Draws `frame` until every map has all it needs, and returns the clock.
 pub(super) fn settle(gpu: &HeadlessGpu, maps: &mut GlassMaps, frame: &UnitFrame) -> Duration {
     settle_at(gpu, maps, frame, 1.0)
@@ -106,9 +124,7 @@ pub(super) fn settle_at(
     let mut now = Duration::from_millis(16);
     for _ in 0..FRAMES {
         maps.draw(now, frame, scale).expect("the maps draw");
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU finishes");
+        finish_frame(gpu, maps);
         if maps.settled() {
             return now;
         }

@@ -187,6 +187,12 @@ impl Map {
             })
     }
 
+    /// Whether tiles are on their way, and drawing brings none of them nearer until one comes.
+    #[cfg(test)]
+    pub(crate) fn awaits_an_answer(&self) -> bool {
+        self.surface.awaits_tiles() && !self.surface.has_ready_work()
+    }
+
     /// Brings the picture up to `view`. When that fails there is no picture any more: the last
     /// one is of another moment, or of another chart, and nothing in it tells so.
     pub(crate) fn draw(&mut self, view: &MapView, common: Common<'_>) -> Result<(), GlassMapError> {

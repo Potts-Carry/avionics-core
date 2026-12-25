@@ -17,7 +17,7 @@ use maplibre::io::{
 use sim_glass::{MapContent, MapDetail, MapProjection, Rect};
 
 use super::{
-    FRAMES, Picture, above, frame_of, gpu,
+    FRAMES, Picture, above, finish_frame, frame_of, gpu,
     lifecycle::{HERE, shown_after, windscreen, windscreen_from},
     maps,
     world::{World, mercator},
@@ -107,9 +107,7 @@ fn a_still_map_fills_a_hole_once_its_tiles_can_be_had() {
     for _ in 0..FRAMES {
         now += FRAME;
         maps.draw(now, &frame, 1.0).expect("the map draws");
-        gpu.device
-            .poll(wgpu::PollType::wait_indefinitely())
-            .expect("the GPU finishes");
+        finish_frame(&gpu, &maps);
         if maps.settled() {
             let bare = bare(&maps);
             holed |= bare > 0.1;
