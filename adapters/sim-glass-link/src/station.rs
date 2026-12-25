@@ -155,6 +155,13 @@ impl<S, A> Station<S, A> {
         self.inbox.latest_blocking(patience)
     }
 
+    /// Has `bell` called whenever a state has come and when the link has ended, for whoever has
+    /// more than this station to wait for. It is called on the thread that reads, which goes on
+    /// only when it returns.
+    pub fn ring_with(&self, bell: impl Fn() + Send + 'static) {
+        self.inbox.ring_with(bell);
+    }
+
     /// Why the link ended, once it has.
     #[must_use]
     pub fn ended(&self) -> Option<Arc<LinkError>> {

@@ -46,11 +46,21 @@ struct Contents<S> {
     send: Option<Sender<Outgoing>>,
 }
 
+/// What is called when a state has come.
+struct Bell(Box<dyn Fn() + Send>);
+
+impl std::fmt::Debug for Bell {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Bell")
+    }
+}
+
 /// The newest state, and the files.
 #[derive(Debug)]
 pub(super) struct Inbox<S> {
     contents: Mutex<Contents<S>>,
     news: Condvar,
+    bell: Mutex<Option<Bell>>,
 }
 
 impl<S> Inbox<S> {
@@ -66,6 +76,19 @@ impl<S> Inbox<S> {
                 send: Some(send),
             }),
             news: Condvar::new(),
+            bell: Mutex::default(),
+        }
+    }
+
+    pub(super) fn ring_with(&self, bell: impl Fn() + Send + 'static) {
+        *self.bell.lock().unwrap_or_else(PoisonError::into_inner) = Some(Bell(Box::new(bell)));
+    }
+
+    /// Tells whoever waits here, and whoever has a bell.
+    fn tell(&self) {
+        self.news.notify_all();
+        if let Some(Bell(ring)) = &*self.bell.lock().unwrap_or_else(PoisonError::into_inner) {
+            ring();
         }
     }
 
@@ -116,7 +139,7 @@ impl<S: DeserializeOwned> Inbox<S> {
         ));
         contents.send = None;
         drop(contents);
-        self.news.notify_all();
+        self.tell();
     }
 
     fn fill(&self, mut stream: TcpStream) -> Result<(), LinkError> {
@@ -129,7 +152,7 @@ impl<S: DeserializeOwned> Inbox<S> {
                     bytes = change::apply(&bytes, &body, TO_STATION)?;
                     let state = wire::value(&bytes)?;
                     self.contents().state = Some(state);
-                    self.news.notify_all();
+                    self.tell();
                 }
                 Kind::Files => {
                     coming = None;

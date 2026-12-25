@@ -226,19 +226,16 @@ fn coarser_tiles_stand_in_for_missing_ones() {
     assert_eq!((middle(&maps)[0] / 20.0).round(), 8.0);
 }
 
-/// Charts whose archives are in none of the directories are drawn as plain ground.
+/// Charts whose archives are not given are drawn as plain ground.
 #[test]
 fn a_chart_not_at_hand_is_plain_ground() {
     let gpu = gpu();
     let directory = Directory::new("missing");
-    let nowhere = directory.file("nowhere");
     let files = ["terminal_charts.pmtiles", "ifr_low.pmtiles"].map(|name| directory.file(name));
     for file in &files {
         Sheet::default().write(file);
     }
-    let directories = [nowhere, directory.0.clone()];
-    assert_eq!(Charts::files(&directories), files);
-    let (charts, left_out) = Charts::in_directories_blocking(&directories);
+    let (charts, left_out) = Charts::of_files_blocking(&files);
     assert!(left_out.is_empty(), "{left_out:?}");
     let mut maps = maps_with(&gpu, "c3", charts);
     let map = projection([DOVER[0], DOVER[1], 10.0, 0.0]);
