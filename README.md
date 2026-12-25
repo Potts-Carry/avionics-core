@@ -18,6 +18,7 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
+| `adapters/avionics-record` | Writes down what a deck is given and what it answers, and flies it again to find the first difference |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
 | `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |
 | `tools/no-allocator` | Builds only when no core crate allocates |

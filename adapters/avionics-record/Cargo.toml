@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "avionics-record"
+description = "Writes down what an avionics deck is given and what it answers, and flies it again to find the first difference"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
+sha2 = { version = "0.11.1", default-features = false }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

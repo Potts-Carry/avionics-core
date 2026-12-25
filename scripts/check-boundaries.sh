@@ -37,6 +37,7 @@ $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | 
 }
 
 check avionics-base none none
+check avionics-record avionics-base none
 check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-view sim-glass '.*'
