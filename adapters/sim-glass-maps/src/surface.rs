@@ -6,7 +6,8 @@ use std::{f64::consts::SQRT_2, time::Duration};
 
 use sim_glass::{Chart, ChartFromAbove, MapContent, MapView, Rect, TopDownView};
 use sim_maplibre::{
-    ConformalMapFrame, InstrumentMapMode, InstrumentMapSpec, InstrumentMapSurface, SharedMapRuntime,
+    ChartFrameOutcome, ConformalMapFrame, InstrumentMapMode, InstrumentMapSpec,
+    InstrumentMapSurface, SharedMapRuntime,
 };
 
 use crate::{
@@ -33,6 +34,9 @@ pub(crate) struct Map {
     /// What was last drawn, unless the picture is of an older style.
     drawn: Option<(MapContent, Rect)>,
     drawn_at: Option<Duration>,
+    /// When the engine last drew a frame of a map from above. It skips those that would change
+    /// nothing as far as it knows.
+    engine_drew_at: Option<Duration>,
     /// When tiles were last on their way into the picture.
     busy_at: Duration,
     /// When a frame last asked for it, and which.
@@ -123,6 +127,7 @@ impl Map {
             vectors,
             drawn: None,
             drawn_at: None,
+            engine_drew_at: None,
             busy_at: common.clock.now(),
             asked_at: common.clock.now(),
             asked_in: common.clock.frame(),
@@ -249,9 +254,19 @@ impl Map {
             | MapContent::Chart(ChartFromAbove { projection, .. }) => {
                 let camera = camera::above(projection, view.rect)
                     .ok_or_else(|| nowhere(id, "its middle is not a place"))?;
-                self.surface
+                // Only in a frame that it draws does the engine see that the pause of a tile
+                // it was refused is over.
+                let stood = |at| now.saturating_sub(at) >= STANDS_FOR;
+                if self.engine_drew_at.is_none_or(stood) {
+                    self.surface.invalidate();
+                }
+                let outcome = self
+                    .surface
                     .render_chart_if_dirty(now, camera, None)
                     .map_err(engine)?;
+                if outcome == ChartFrameOutcome::Rendered {
+                    self.engine_drew_at = Some(now);
+                }
             }
             MapContent::Conformal(ahead) => {
                 self.surface
