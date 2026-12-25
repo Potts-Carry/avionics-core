@@ -257,7 +257,12 @@ fn pictures_of_the_night() {
 fn pictures_of_published_charts() {
     const DOVER: [f64; 2] = [39.13, -75.47];
     let gpu = gpu();
-    let (charts, left_out) = Charts::in_directories_blocking(&[directory("SIM_GLASS_MAPS_CHARTS")]);
+    let folder = directory("SIM_GLASS_MAPS_CHARTS");
+    let files = Charts::file_names()
+        .into_iter()
+        .map(|name| folder.join(name));
+    let files: Vec<_> = files.filter(|path| path.is_file()).collect();
+    let (charts, left_out) = Charts::of_files_blocking(&files);
     assert!(left_out.is_empty(), "{left_out:?}");
     let world = World {
         name: "charts",

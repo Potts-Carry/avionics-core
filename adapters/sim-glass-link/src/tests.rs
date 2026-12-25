@@ -277,3 +277,18 @@ fn only_a_private_network_is_searched_and_the_nearest_first() {
     );
     assert!(neighbours(Ipv4Addr::new(8, 8, 8, 8)).is_empty());
 }
+
+/// Whoever waits for more than one thing does not have to look again and again.
+#[test]
+fn a_bell_rings_when_a_state_has_come_and_when_the_link_ends() {
+    let host = host();
+    let station = station(&host);
+    let (ring, rung) = std::sync::mpsc::channel();
+    station.ring_with(move || ring.send(()).unwrap());
+    host.publish(&at(4)).unwrap();
+    rung.recv_timeout(PATIENCE).unwrap();
+    assert_eq!(station.latest(), Some(at(4)));
+    drop(host);
+    rung.recv_timeout(PATIENCE).unwrap();
+    assert!(station.ended().is_some());
+}
