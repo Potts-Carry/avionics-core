@@ -20,6 +20,7 @@
 mod change;
 mod error;
 mod files;
+mod greeting;
 mod host;
 mod protocol;
 mod search;

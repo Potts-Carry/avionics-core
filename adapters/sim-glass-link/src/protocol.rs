@@ -2,15 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! What the two ends of a link must agree on.
 
-use serde::{Deserialize, Serialize};
-
 use crate::error::LinkError;
 
 /// Names the panel a link shows and the form of its states and actions. The bytes on the
 /// link do not describe themselves, so two ends that differ in either must not talk.
 ///
 /// Whoever defines a panel gives it one of these, and a higher version with every change to
-/// a type its states or actions are made of.
+/// a type its states or actions are made of. The name has 1 to 64 bytes and the version is not
+/// 0, or neither end takes it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Protocol {
     panel: &'static str,
@@ -61,7 +60,7 @@ impl Protocol {
 }
 
 /// A [`Protocol`] as the other end tells it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Spoken {
     pub panel: String,
     pub version: u32,

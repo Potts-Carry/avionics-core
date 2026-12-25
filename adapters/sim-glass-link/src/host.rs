@@ -19,6 +19,7 @@ use tracing::{debug, info, warn};
 
 use crate::error::LinkError;
 use crate::files::Offered;
+use crate::greeting::Greeting;
 use crate::protocol::Protocol;
 use session::Session;
 
@@ -57,6 +58,8 @@ pub struct Host<A> {
 struct Shared {
     name: String,
     protocol: Protocol,
+    /// The bytes of its greeting.
+    welcome: Vec<u8>,
     stopping: AtomicBool,
     next: AtomicU32,
     sessions: Mutex<Vec<Arc<Session>>>,
@@ -72,14 +75,16 @@ impl<A: DeserializeOwned + Send + 'static> Host<A> {
     ///
     /// # Errors
     ///
-    /// When the address cannot be listened on.
+    /// When the address cannot be listened on, or a name does not fit in a greeting.
     pub fn listen(address: SocketAddr, name: &str, protocol: Protocol) -> Result<Self, LinkError> {
+        let welcome = Greeting::has(protocol, name)?.bytes();
         let failed = |source| LinkError::Listen { address, source };
         let listener = TcpListener::bind(address).map_err(failed)?;
         let address = listener.local_addr().map_err(failed)?;
         let shared = Arc::new(Shared {
             name: name.to_owned(),
             protocol,
+            welcome,
             stopping: AtomicBool::new(false),
             next: AtomicU32::new(1),
             sessions: Mutex::default(),

@@ -33,6 +33,16 @@ pub enum LinkError {
     /// The other end is not one of these links, or sent what no such link sends.
     #[error("the other end does not speak this link's language: {0}")]
     Foreign(&'static str),
+    /// The other end greets in another form than this version does.
+    #[error("the other end is of an older version, or no glass panel")]
+    Older,
+    /// The other end hung up without an answer to the greeting. A host of an older version does
+    /// so, and so does one that has all the stations it takes or is stopping.
+    #[error("the simulator hung up: it is of an older version, or takes no more panels")]
+    HungUp,
+    /// What this end calls itself or its panel cannot be said in a greeting.
+    #[error("this end cannot greet: {0}")]
+    Unfit(&'static str),
     /// The host has another panel.
     #[error("the simulator has another panel, {panel}")]
     OtherPanel {

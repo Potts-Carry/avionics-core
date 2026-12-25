@@ -9,9 +9,9 @@ use std::time::Duration;
 
 use tracing::warn;
 
+use crate::greeting::Greeting;
 use crate::protocol::Protocol;
 use crate::station::greet;
-use crate::wire::Hello;
 
 /// How many addresses are tried at a time.
 const AT_A_TIME: usize = 32;
@@ -74,14 +74,17 @@ fn ask(candidates: &Mutex<Vec<Ipv4Addr>>, port: u16, tell: &Sender<Found>) {
     };
     while let Some(ip) = next() {
         let address = SocketAddr::new(ip.into(), port);
-        let Ok((_, welcome)) = greet(address, PATIENCE, &Hello::new(None)) else {
+        let Ok((_, welcome)) = greet(address, PATIENCE, &Greeting::looks()) else {
+            continue;
+        };
+        let Ok(name) = welcome.host_name() else {
             continue;
         };
         let found = Found {
             address,
-            name: welcome.name,
-            panel: welcome.has.panel,
-            version: welcome.has.version,
+            name,
+            panel: welcome.panel.panel,
+            version: welcome.panel.version,
         };
         if tell.send(found).is_err() {
             return;
