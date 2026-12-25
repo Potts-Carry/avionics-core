@@ -26,6 +26,7 @@ const CARD: Card<Scale> = Card {
     letters: Letters {
         radius: 178.0,
         style: Text::new(FaceId::FlightBold, 22.0, Theme::WHITE),
+        cardinal: Text::new(FaceId::FlightBold, 24.0, Theme::CYAN),
         edge: Theme::BLACK,
     },
 };
@@ -80,7 +81,14 @@ fn the_letters_of_the_card_turn_with_the_heading() {
     ];
     for heading in [0.0, 78.0, 290.4] {
         let seen = seen(|canvas| CARD.draw_letters(canvas, &both(), heading).unwrap());
-        let shown = texts(&seen, Theme::WHITE);
+        let cardinal = texts(&seen, Theme::CYAN);
+        assert!(
+            cardinal
+                .iter()
+                .map(|(name, _)| name.as_str())
+                .eq(["N", "E", "S", "W"])
+        );
+        let shown = [cardinal, texts(&seen, Theme::WHITE)].concat();
         assert_eq!(shown.len(), names.len());
         for (name, value) in names
             .iter()
