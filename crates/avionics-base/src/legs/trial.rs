@@ -191,10 +191,11 @@ fn pair(legs: &[Leg], leg: usize) -> Option<Pair<'_>> {
 }
 
 impl Tour {
-    /// Takes up the leg `leg` of `legs` by `begin`.
+    /// Takes up the leg `leg` of `legs` by `begin`. None where it cannot be flown, and also
+    /// where its line has too many pieces: to those who try legs both are a leg that fails.
     #[must_use]
     pub fn take_up(legs: &[Leg], leg: usize, begin: &Begin, pace: &Pace) -> Option<Self> {
-        let flown = Flown::take_up(pair(legs, leg)?, begin, pace)?;
+        let flown = Flown::take_up(pair(legs, leg)?, begin, pace).ok()??;
         Some(Self { leg, flown })
     }
 
@@ -210,11 +211,15 @@ impl Tour {
         self.leg
     }
 
-    /// Goes on to the leg the aircraft has come to.
+    /// Goes on to the leg the aircraft has come to, or stays on the one it is on where the next
+    /// cannot be flown.
     pub fn step(&mut self, legs: &[Leg], moving: &Moving) {
         // One leg can be shorter than the turn onto it.
-        while let Some(begin) = pair(legs, self.leg).and_then(|pair| self.flown.step(pair, moving))
-        {
+        for _ in legs {
+            let begin = pair(legs, self.leg).map(|pair| self.flown.step(pair, moving));
+            let Some(Ok(Some(begin))) = begin else {
+                return;
+            };
             match Self::take_up(legs, self.leg.wrapping_add(1), &begin, &moving.pace) {
                 Some(next) => *self = next,
                 None => return,
@@ -231,7 +236,7 @@ impl Tour {
     /// The crew leaves the hold.
     pub fn leave_hold(&mut self, legs: &[Leg], moving: &Moving) -> bool {
         let leg = legs.get(self.leg);
-        leg.is_some_and(|leg| self.flown.leave_hold(leg, moving))
+        leg.is_some_and(|leg| self.flown.leave_hold(leg, moving) == Ok(true))
     }
 
     /// The crew ends the leg: a hold at its fix, any other at once.

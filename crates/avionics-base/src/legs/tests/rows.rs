@@ -2,12 +2,10 @@
 // Copyright (C) 2026 Fang Luo
 //! The lines of legs that end at a fix.
 
-use std::vec;
-
 use crate::earth::{LatLon, wrap_180, wrap_360};
-use crate::legs::{Begin, Code, Given, Leg, Row, Segment, Side};
+use crate::legs::{Begin, Code, Given, Leg, Segment, Side};
 
-use super::{PLACES, Trial, WINDS, breaks, fix, fly, pace, rows};
+use super::{PLACES, Trial, WINDS, breaks, drawn, fix, fly, pace, rows};
 
 /// No course changes by more than this from one piece to the next, degrees.
 const KINK_DEG: f64 = 1.1;
@@ -102,7 +100,7 @@ fn a_line_is_met_from_every_direction() {
             for heading in 0..24 {
                 let from = at.moved(120.0, off_nm);
                 let begin = Begin::from(from, f64::from(heading) * 15.0);
-                let row = Row::of(&leg, None, &begin, &pace(140.0)).expect("a line");
+                let row = drawn(&leg, None, &begin, &pace(140.0)).expect("a line");
                 let (g, k) = breaks(&begin, &row.segments);
                 (gap, kink) = (gap.max(g), kink.max(k));
                 assert!(row.next.at.distance_nm(to) < 1e-6);
@@ -128,7 +126,7 @@ fn a_fix_is_reached_directly_from_every_side() {
                 for far_nm in [0.3, 1.5, 30.0] {
                     let from = at.moved(f64::from(bearing) * 30.0, far_nm);
                     let begin = Begin::from(from, f64::from(heading) * 30.0);
-                    let row = Row::of(&leg, None, &begin, &pace(140.0)).expect("a line");
+                    let row = drawn(&leg, None, &begin, &pace(140.0)).expect("a line");
                     let (gap, kink) = breaks(&begin, &row.segments);
                     assert!(gap < 1e-6 && kink < KINK_DEG, "{gap} {kink}");
                     assert!(row.next.at.distance_nm(at) < 1e-6);
@@ -153,7 +151,7 @@ fn a_leg_that_begins_at_its_fix_has_no_length() {
         Begin::from(at, 10.0),
         &pace(120.0),
     );
-    assert_eq!(rows[0].1.segments, vec![]);
+    assert!(rows[0].1.segments.is_empty());
     assert_eq!(rows[1].1.segments.len(), 1);
 }
 
@@ -169,7 +167,7 @@ fn nothing_is_flown_to_a_fix_that_is_reached() {
         ] {
             let mut begin = Begin::from(at.moved(200.0, 1e-9), 60.0 - off_deg);
             begin.fix = Some(at);
-            let row = Row::of(&leg, None, &begin, &pace(140.0)).expect("a line");
+            let row = drawn(&leg, None, &begin, &pace(140.0)).expect("a line");
             assert!(row.length_nm() < 1e-6, "{off_deg}: {row:?}");
             assert!(row.next.at.distance_nm(at) < 1e-6);
         }
@@ -184,7 +182,7 @@ fn a_line_close_beside_is_met_without_a_turn_away() {
             let mut leg = Leg::course(fix("TO", at.moved(60.0, 12.0)), 60.0);
             leg.turn = turn;
             let begin = Begin::from(at.moved(60.0 + side_deg, off_nm), 60.0);
-            let row = Row::of(&leg, None, &begin, &pace(90.0)).expect("a line");
+            let row = drawn(&leg, None, &begin, &pace(90.0)).expect("a line");
             let turned: f64 = row
                 .segments
                 .iter()
@@ -217,7 +215,7 @@ fn a_published_side_does_not_lead_round_in_a_circle() {
         };
         let heading = Leg::coded(Code::Vm, &given).expect("a leg");
         for leg in [direct, course, heading] {
-            let row = Row::of(&leg, None, &Begin::from(at, 0.0), &pace(90.0)).expect("a line");
+            let row = drawn(&leg, None, &Begin::from(at, 0.0), &pace(90.0)).expect("a line");
             let turned: f64 = row
                 .segments
                 .iter()
@@ -237,7 +235,7 @@ fn a_line_come_to_from_its_side_is_met_by_the_published_turn() {
         let mut leg = Leg::course(fix("TO", to), 280.0);
         leg.turn = Some(Side::Right);
         let begin = Begin::from(at.moved(10.0, 0.5), 280.0 - off_deg);
-        let row = Row::of(&leg, None, &begin, &pace(90.0)).expect("a line");
+        let row = drawn(&leg, None, &begin, &pace(90.0)).expect("a line");
         let turned: f64 = row
             .segments
             .iter()
@@ -254,7 +252,7 @@ fn a_line_is_met_before_its_fix_whatever_side_is_published() {
     let mut leg = Leg::course(fix("TO", at.moved(280.0, 8.0)), 280.0);
     leg.turn = Some(Side::Right);
     let begin = Begin::from(at.moved(10.0, 1.2), 276.0);
-    let row = Row::of(&leg, None, &begin, &pace(90.0)).expect("a line");
+    let row = drawn(&leg, None, &begin, &pace(90.0)).expect("a line");
     let last = row.segments.last().expect("a piece");
     assert!(last.length_nm() > 5.0, "{row:?}");
     assert!(wrap_180(last.end_course_deg() - 280.0).abs() < 0.2);
@@ -273,7 +271,7 @@ fn a_fix_too_close_for_the_planned_bank_is_reached_by_a_steeper_turn() {
             ] {
                 let mut begin = Begin::from(at, 0.0);
                 begin.fix = Some(at);
-                let row = Row::of(&leg, None, &begin, &pace).expect("a line");
+                let row = drawn(&leg, None, &begin, &pace).expect("a line");
                 let (gap, kink) = breaks(&begin, &row.segments);
                 assert!(gap < 1e-6 && kink < KINK_DEG, "{gap} {kink}");
                 assert!(row.next.at.distance_nm(to) < 1e-6);
@@ -316,7 +314,7 @@ fn a_fix_too_close_for_any_turn_is_reached_the_other_way_round() {
         for leg in legs {
             let mut begin = Begin::from(at, 0.0);
             begin.fix = Some(at);
-            let row = Row::of(&leg, None, &begin, &pace).expect("a line");
+            let row = drawn(&leg, None, &begin, &pace).expect("a line");
             let (gap, kink) = breaks(&begin, &row.segments);
             assert!(gap < 1e-6 && kink < 0.1, "{gap} {kink}");
             // Away from it by one turn at the planned bank, and straight over it.
@@ -341,7 +339,7 @@ fn a_fix_too_close_for_its_published_turn_is_left_behind_before_it() {
         let (to, legs) = too_close(at, off_deg, 1.3, Some(side));
         for leg in legs {
             let begin = Begin::from(at, 0.0);
-            let row = Row::of(&leg, None, &begin, &pace).expect("a line");
+            let row = drawn(&leg, None, &begin, &pace).expect("a line");
             let (gap, kink) = breaks(&begin, &row.segments);
             assert!(gap < 1e-6 && kink < 0.1, "{gap} {kink}");
             // On past it, and then back over it by that one turn.
@@ -398,7 +396,7 @@ fn a_line_with_little_room_is_met_by_steeper_turns() {
     for (across_nm, before_nm) in [(0.35, 1.0), (-0.35, 1.0)] {
         let from = at.moved(180.0, before_nm).moved(90.0, across_nm);
         let leg = Leg::course(fix("TO", at), 0.0);
-        let row = Row::of(&leg, None, &Begin::from(from, 0.0), &pace).expect("a line");
+        let row = drawn(&leg, None, &Begin::from(from, 0.0), &pace).expect("a line");
         let last = row.segments.last().expect("a piece");
         assert!(wrap_180(last.end_course_deg()).abs() < 0.1, "{row:?}");
         assert!(last.start().about(at, 0.0).across_nm.abs() < 1e-3);

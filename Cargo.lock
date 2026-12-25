@@ -196,6 +196,7 @@ dependencies = [
  "navigate-route",
  "postcard",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

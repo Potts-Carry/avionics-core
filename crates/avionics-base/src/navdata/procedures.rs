@@ -217,7 +217,7 @@ impl ProcedureLeg {
     #[must_use]
     pub fn to(point: NavPoint, role: FixRole) -> Self {
         let mut leg = Leg::track(Fix {
-            ident: point.ident.clone(),
+            ident: point.ident,
             at: point.at,
         });
         leg.role = role;

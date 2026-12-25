@@ -10,6 +10,7 @@ mod flights;
 mod geometry;
 mod holds;
 mod intercepts;
+mod limits;
 mod missed;
 mod reversals;
 mod rows;
@@ -17,9 +18,8 @@ mod second_opinion;
 mod sound;
 mod stations;
 
-use alloc::string::ToString;
-
 use crate::earth::{LatLon, wrap_180};
+use crate::memory::Ident;
 
 use super::trial::{MOST_BANK_DEG, Tour, Trial};
 use super::{Begin, Fix, Leg, Pace, Row, Segment, Steer, Turning, Wind};
@@ -60,7 +60,7 @@ const PLACES: [LatLon; 4] = [
 
 fn fix(ident: &str, at: LatLon) -> Fix {
     Fix {
-        ident: ident.to_string(),
+        ident: Ident::new(ident).expect("a short identifier"),
         at,
     }
 }
@@ -88,12 +88,22 @@ fn breaks(begin: &Begin, segments: &[Segment]) -> (f64, f64) {
     (gap, kink)
 }
 
+/// The pieces of the longest leg, as [`MOST_PIECES`](super::MOST_PIECES) counts them.
+const LONGEST: usize = 12;
+
+/// The row of `leg`, which has room for all of its pieces.
+fn drawn(leg: &Leg, next: Option<&Leg>, begin: &Begin, pace: &Pace) -> Option<Row> {
+    let row = Row::of(leg, next, begin, pace).expect("room for its pieces")?;
+    assert!(row.segments.len() <= LONGEST, "{:?}", row.segments);
+    Some(row)
+}
+
 /// The rows of `legs`, one after the other.
 fn rows(legs: &[Leg], begin: Begin, pace: &Pace) -> alloc::vec::Vec<(Begin, Row)> {
     let mut begin = begin;
     let mut rows = alloc::vec::Vec::new();
     for (index, leg) in legs.iter().enumerate() {
-        let row = Row::of(leg, legs.get(index + 1), &begin, pace).expect("a line");
+        let row = drawn(leg, legs.get(index + 1), &begin, pace).expect("a line");
         let next = row.next;
         rows.push((begin, row));
         begin = next;

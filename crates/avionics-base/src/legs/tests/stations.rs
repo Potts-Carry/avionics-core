@@ -6,9 +6,9 @@ use std::vec;
 use std::vec::Vec;
 
 use crate::earth::{LatLon, wrap_180, wrap_360};
-use crate::legs::{Begin, Code, Given, Leg, Length, Row, Segment, Side, Steer};
+use crate::legs::{Begin, Code, Given, Leg, Length, Segment, Side, Steer};
 
-use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, fix, fly, pace, rows};
+use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, drawn, fix, fly, pace, rows};
 
 const COURSE_DEG: f64 = 40.0;
 
@@ -80,7 +80,7 @@ fn a_leg_is_drawn_to_its_distance_or_its_bearing() {
             for code in codes(mark) {
                 let legs = legs(*code, COURSE_DEG, from, station, mark);
                 let begin = Begin::from(from, COURSE_DEG);
-                let row = Row::of(&legs[0], legs.get(1), &begin, &pace(90.0)).expect("a line");
+                let row = drawn(&legs[0], legs.get(1), &begin, &pace(90.0)).expect("a line");
                 assert!(!row.open, "{code:?}");
                 assert!(miss_nm(row.next.at, station, mark) < 2e-3, "{code:?}");
                 // The first time it is met, and not the second.
@@ -138,7 +138,7 @@ fn a_distance_on_the_way_out_is_met_beyond_its_station() {
                 let aircraft = Trial::new(from, COURSE_DEG, airspeed_kt, wind);
                 let pace = aircraft.moving(TURNING).pace;
                 let begin = Begin::from(from, COURSE_DEG);
-                let row = Row::of(&legs[0], legs.get(1), &begin, &pace).expect("a line");
+                let row = drawn(&legs[0], legs.get(1), &begin, &pace).expect("a line");
                 assert!(
                     (row.length_nm() - along_nm).abs() < 0.01,
                     "{}",
@@ -335,7 +335,7 @@ fn a_leg_too_short_for_its_line_goes_straight_to_its_end() {
         let leg = Leg::coded(Code::Fc, &given).expect("a leg");
         let mut begin = Begin::from(at, track_deg);
         begin.fix = Some(at);
-        let row = Row::of(&leg, None, &begin, &pace(140.0)).expect("a line");
+        let row = drawn(&leg, None, &begin, &pace(140.0)).expect("a line");
         let (gap, kink) = breaks(&begin, &row.segments);
         assert!(gap < 1e-6 && kink < 1.1, "{nm} {track_deg}: {gap} {kink}");
         assert!(row.next.at.distance_nm(at.moved(COURSE_DEG, nm)) < 1e-6);
@@ -373,7 +373,7 @@ fn a_place_that_counts_as_reached_is_not_turned_to() {
     let leg = Leg::course(fix("AT", at), 20.0);
     for off_deg in [0.0, 60.0, 180.0, 270.0] {
         let begin = Begin::from(at.moved(off_deg, 0.03), 340.0);
-        let row = Row::of(&leg, None, &begin, &pace(90.0)).expect("a line");
+        let row = drawn(&leg, None, &begin, &pace(90.0)).expect("a line");
         assert!(row.segments.is_empty(), "{:?}", row.segments);
         assert!(row.next.at == begin.at && row.next.fix == Some(at));
     }
@@ -387,7 +387,7 @@ fn a_line_is_joined_again_where_its_end_is_close() {
         for (side_deg, off_deg) in [(110.0, 0.9), (110.0, -0.9), (290.0, 0.9), (290.0, -0.9)] {
             let from = at.moved(200.0, left_nm).moved(side_deg, 0.045);
             let begin = Begin::from(from, 20.0 + off_deg);
-            let row = Row::of(&leg, None, &begin, &pace(90.0)).expect("a line");
+            let row = drawn(&leg, None, &begin, &pace(90.0)).expect("a line");
             let (gap, kink) = breaks(&begin, &row.segments);
             assert!(
                 gap < 1e-6 && kink < 2.0,

@@ -2,15 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! Where a leg ends that no fix ends.
 
-use alloc::vec;
-
 use crate::earth::LatLon;
+use crate::memory::Full;
 
 use super::corner::Shape;
 use super::goal::Goal;
 use super::pen::Pen;
-use super::row::Way;
-use super::{Begin, End, Row, Segment};
+use super::row::{Drawn, Way};
+use super::{Begin, End, Pieces, Row, Segment};
 
 /// A leg that ends at an altitude is drawn at least this far ahead, nautical miles.
 const DRAWN_NM: f64 = 0.5;
@@ -25,21 +24,21 @@ const MISSED_S: f64 = 10.0;
 const LEAST_CLIMB_FT_NM: f64 = 100.0;
 /// A turn is looked at in steps of this for where it crosses the next line, degrees.
 const STEP_DEG: f64 = 5.0;
+/// Such steps in a full circle, and one for what rounding leaves of it.
+const MOST_STEPS: usize = 73;
 /// Halvings of such a step: to less than a foot.
 const HALVINGS: usize = 20;
 
 impl Way<'_> {
     /// Straight on from where `pen` is on the line or the heading of the leg, to its end.
-    pub(super) fn until_ended(&self, mut pen: Pen) -> Option<Row> {
+    pub(super) fn until_ended(&self, mut pen: Pen) -> Option<Drawn> {
         match *self.leg.end() {
             End::Altitude(end_ft) => {
                 let climb_ft = end_ft - self.begin.altitude_ft.unwrap_or(end_ft);
                 let flown_nm = pen.segments.iter().map(Segment::length_nm).sum::<f64>();
                 let whole_nm = climb_ft / self.pace.climb_ft_nm.max(LEAST_CLIMB_FT_NM);
                 pen.ahead((whole_nm - flown_nm).max(DRAWN_NM));
-                let mut row = Row::ended(pen, None, Some(end_ft));
-                row.open = true;
-                Some(row)
+                Some(opened(Row::ended(pen, None, Some(end_ft))))
             }
             End::Crew => Some(self.open(pen)),
             End::NextLeg | End::Distance { .. } | End::Radial { .. } => Some(self.until_met(pen)),
@@ -48,24 +47,24 @@ impl Way<'_> {
     }
 
     /// On without an end.
-    fn open(&self, mut pen: Pen) -> Row {
+    fn open(&self, mut pen: Pen) -> Drawn {
         pen.ahead(OPEN_NM);
-        let mut row = Row::ended(pen, None, self.begin.altitude_ft);
-        row.open = true;
-        row
+        opened(Row::ended(pen, None, self.begin.altitude_ft))
     }
 
     /// On along a course that does not meet the line of the next leg.
-    fn miss(&self, mut pen: Pen) -> Row {
+    fn miss(&self, mut pen: Pen) -> Drawn {
         pen.ahead(self.pace.ground_kt(pen.course_deg) * MISSED_S / 3_600.0);
-        let mut row = Row::ended(pen, None, self.begin.altitude_ft);
-        row.missed = true;
-        row
+        let row = Row::ended(pen, None, self.begin.altitude_ft)?;
+        Ok(Row {
+            missed: true,
+            ..row
+        })
     }
 
     /// On to what ends the leg. Where that is a line that is not met, the leg gives way to
     /// the next one; anything else is left to the crew.
-    pub(super) fn until_met(&self, pen: Pen) -> Row {
+    pub(super) fn until_met(&self, pen: Pen) -> Drawn {
         let Some(goal) = Goal::of(self.leg, self.next) else {
             return self.open(pen);
         };
@@ -88,7 +87,7 @@ impl Way<'_> {
     }
 
     /// On to `goal`, or to the turn onto it if it is a line, where it is met.
-    pub(super) fn met(&self, goal: &Goal<'_>, mut pen: Pen) -> Option<Row> {
+    pub(super) fn met(&self, goal: &Goal<'_>, mut pen: Pen) -> Option<Drawn> {
         let altitude_ft = self.begin.altitude_ft;
         if pen.stop_across(goal) {
             return Some(Row::ended(pen, None, altitude_ft));
@@ -116,34 +115,40 @@ impl Way<'_> {
     }
 }
 
+/// The same line, which goes on beyond where it is drawn to.
+fn opened(row: Drawn) -> Drawn {
+    row.map(|row| Row { open: true, ..row })
+}
+
 impl Row {
     /// A leg that ends where `pen` is, with `turning` left to the next.
-    pub(super) fn ended(pen: Pen, turning: Option<Segment>, altitude_ft: Option<f64>) -> Self {
-        Self {
+    pub(super) fn ended(pen: Pen, turning: Option<Segment>, altitude_ft: Option<f64>) -> Drawn {
+        Ok(Self {
             next: Begin {
                 turning,
                 altitude_ft,
                 ..Begin::from(pen.at, pen.course_deg)
             },
-            segments: pen.segments,
+            segments: pen.pieces()?,
             open: false,
             missed: false,
             round: None,
-        }
+        })
     }
 
     /// Leads straight on from `here` for `left_nm`, and to the next leg from there.
-    pub(super) fn lead_on(&mut self, here: Begin, left_nm: f64) {
+    pub(super) fn lead_on(&mut self, here: Begin, left_nm: f64) -> Result<(), Full> {
         let ahead = Segment::Line {
             from: here.at,
             course_deg: here.course_deg,
             length_nm: left_nm.max(0.0),
         };
+        self.segments = Pieces::try_from(core::slice::from_ref(&ahead))?;
         self.next = Begin {
             altitude_ft: here.altitude_ft,
             ..Begin::from(ahead.end(), ahead.end_course_deg())
         };
-        self.segments = vec![ahead];
+        Ok(())
     }
 
     /// Keeps an open leg drawn ahead of an aircraft that is `along_nm` along its last piece.
@@ -187,18 +192,23 @@ impl Pen {
 }
 
 /// How far along a segment `is_beyond` begins to hold, nautical miles.
-fn crossing_nm(segment: &Segment, is_beyond: impl Fn(LatLon) -> bool) -> Option<f64> {
+pub(super) fn crossing_nm(segment: &Segment, is_beyond: impl Fn(LatLon) -> bool) -> Option<f64> {
     let length_nm = segment.length_nm();
     let step_nm = match segment {
         Segment::Line { .. } => length_nm,
         Segment::Arc { radius_nm, .. } => radius_nm * STEP_DEG.to_radians(),
     };
     let (mut short, mut far) = (0.0, step_nm);
-    while !is_beyond(segment.place(far.min(length_nm))) {
-        if far >= length_nm {
-            return None;
+    let mut is_met = false;
+    for _ in 0..MOST_STEPS {
+        is_met = is_beyond(segment.place(far.min(length_nm)));
+        if is_met || far >= length_nm {
+            break;
         }
         (short, far) = (far, far + step_nm);
+    }
+    if !is_met {
+        return None;
     }
     far = far.min(length_nm);
     for _ in 0..HALVINGS {

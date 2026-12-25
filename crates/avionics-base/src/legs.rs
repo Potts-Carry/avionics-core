@@ -31,14 +31,13 @@ pub use coded::{Code, Given, LegFault};
 pub use flown::{Flown, Moving, Pair, Steer};
 pub use hold::{Entry, Round};
 pub use pace::{Pace, Turning, Wind, turn_bank_deg};
-pub use row::{Begin, Row};
+pub use row::{Begin, MOST_PIECES, Pieces, Row};
 pub use segment::{Located, Segment};
-
-use alloc::string::String;
 
 use serde::{Deserialize, Serialize};
 
 use crate::earth::LatLon;
+use crate::memory::Ident;
 use crate::navdata::{AltitudeLimit, FixRole};
 
 /// A side to turn to.
@@ -77,10 +76,10 @@ impl Side {
 }
 
 /// A place with a name.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Fix {
     /// Its identifier.
-    pub ident: String,
+    pub ident: Ident,
     /// Where it is.
     pub at: LatLon,
 }

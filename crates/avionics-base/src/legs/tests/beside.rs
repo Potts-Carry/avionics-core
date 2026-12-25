@@ -3,10 +3,10 @@
 //! A line that lies close beside the way of a leg is as good as met.
 
 use crate::legs::trial::{Tour, Trial};
-use crate::legs::{Begin, Code, Leg, Row, Side};
+use crate::legs::{Begin, Code, Leg, Side};
 
 use super::intercepts::{DT_S, LINE_DEG, fly_until, on};
-use super::{PLACES, TURNING, WINDS, fix, pace};
+use super::{PLACES, TURNING, WINDS, drawn, fix, pace};
 
 #[test]
 fn a_line_beside_the_beginning_is_met_there() {
@@ -47,7 +47,7 @@ fn a_line_beside_the_end_of_the_first_turn_is_met_there() {
             leg.turn = Some(Side::Right);
         }
         let begin = Begin::from(at.moved(LINE_DEG + 180.0, 9.0), LINE_DEG + 170.0);
-        let row = Row::of(&legs[0], None, &begin, &pace(90.0)).expect("a turn");
+        let row = drawn(&legs[0], None, &begin, &pace(90.0)).expect("a turn");
         let turned = row.segments[0].end().about(at, LINE_DEG);
         let from = begin
             .at
@@ -56,7 +56,7 @@ fn a_line_beside_the_end_of_the_first_turn_is_met_there() {
         legs[0] = turning(Code::Vi);
         legs[0].turn = Some(Side::Right);
         let begin = Begin::from(from, begin.course_deg);
-        let row = Row::of(&legs[0], Some(&legs[1]), &begin, &pace(90.0)).expect("a line");
+        let row = drawn(&legs[0], Some(&legs[1]), &begin, &pace(90.0)).expect("a line");
         assert!(!row.open && row.missed != is_met, "{beside_nm}");
         let mut aircraft = Trial::new(from, begin.course_deg, 90.0, WINDS[0]);
         let mut flown = Tour::from_here(&legs, 0, &aircraft.moving(TURNING)).expect("a leg");

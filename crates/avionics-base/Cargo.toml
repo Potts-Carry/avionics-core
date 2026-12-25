@@ -10,13 +10,34 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-# The navigation data and the legs, which allocate until they get lists of fixed length.
+# The navigation data, which allocates until it gets lists of a fixed greatest length, and the
+# legs, which are made of it.
 alloc = ["serde/alloc"]
 # An aircraft that flies legs, to try them with.
 demo = ["alloc"]
 
-[lints]
-workspace = true
+# Those of the workspace, and overflow, which pure logic has to decide about.
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "deny"
+
+[lints.clippy]
+unwrap_used = "forbid"
+expect_used = "forbid"
+panic = "forbid"
+todo = "forbid"
+unimplemented = "forbid"
+unreachable = "forbid"
+exit = "forbid"
+mem_forget = "forbid"
+get_unwrap = "forbid"
+indexing_slicing = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+await_holding_lock = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"
+arithmetic_side_effects = "deny"
 
 [dependencies]
 libm = { workspace = true }
@@ -29,3 +50,4 @@ avionics-base = { path = ".", features = ["alloc"] }
 navigate-contract = { workspace = true }
 navigate-route = { workspace = true }
 postcard = { version = "1.1.3", features = ["use-std"] }
+serde_json = { workspace = true }

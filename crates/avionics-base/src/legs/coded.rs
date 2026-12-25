@@ -173,7 +173,7 @@ pub enum LegFault {
 
 impl Given {
     fn fix(&self) -> Result<Fix, LegFault> {
-        self.fix.clone().ok_or(LegFault::Fix)
+        self.fix.ok_or(LegFault::Fix)
     }
 
     fn course(&self) -> Result<f64, LegFault> {
@@ -288,7 +288,7 @@ impl Leg {
             // A fix published with a leg that has no use for one is where it begins, which
             // the leg before says already.
             Code::Ca | Code::Cd | Code::Ci | Code::Cr => None,
-            Code::Va | Code::Vd | Code::Vi | Code::Vm | Code::Vr => given.fix.clone(),
+            Code::Va | Code::Vd | Code::Vi | Code::Vm | Code::Vr => given.fix,
             _ => Some(given.fix()?),
         };
         // The turn of an arc, a hold and a procedure turn is that of the pattern.

@@ -7,6 +7,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 
 use crate::earth::LatLon;
+use crate::memory::Ident;
 use crate::navdata::{
     Airport, AirportFrequency, Airspace, AirwayLeg, AirwayLevel, Edition, EmptyNavDb, FixRole,
     FrequencyUse, NavDb, NavPoint, Obstacle, PointKind, ProcedureHead, ProcedureLeg, Runway,
@@ -20,7 +21,8 @@ const LOCALIZER_KHZ: u32 = 110_300;
 
 /// A point, by its true bearing and distance from the airport.
 pub fn point(ident: &str, kind: PointKind, course_deg: f64, nm: f64) -> NavPoint {
-    NavPoint::new(ident.to_owned(), kind, FIELD.moved(course_deg, nm))
+    let ident = Ident::new(ident).expect("a short identifier");
+    NavPoint::new(ident, kind, FIELD.moved(course_deg, nm))
 }
 
 /// The database of that airport, which is called `KTST`, and of its approach `I09`.

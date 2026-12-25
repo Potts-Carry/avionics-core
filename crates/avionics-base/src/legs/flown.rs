@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::earth::{LatLon, wrap_180};
+use crate::memory::Full;
 
 use super::goal::Goal;
 use super::hold::{row as round_again, turned_back};
@@ -117,23 +118,22 @@ pub struct Flown {
 }
 
 impl Flown {
-    /// Takes up a leg by `begin`. None where it cannot be flown.
-    #[must_use]
-    pub fn take_up(pair: Pair<'_>, begin: &Begin, pace: &Pace) -> Option<Self> {
+    /// Takes up a leg by `begin`. None where it cannot be flown, and [`Full`] where its line has
+    /// too many pieces.
+    pub fn take_up(pair: Pair<'_>, begin: &Begin, pace: &Pace) -> Result<Option<Self>, Full> {
         let row = Row::of(pair.leg, pair.next, begin, pace)?;
-        Some(Self {
+        Ok(row.map(|row| Self {
             row,
             piece: 0,
             turned_onto: begin.turning.is_some(),
             planned: Some(Planned::for_pace(pace)),
             holding: false,
             wish: Wish::Published,
-        })
+        }))
     }
 
     /// Takes up a leg from where the aircraft is.
-    #[must_use]
-    pub fn from_here(pair: Pair<'_>, moving: &Moving) -> Option<Self> {
+    pub fn from_here(pair: Pair<'_>, moving: &Moving) -> Result<Option<Self>, Full> {
         Self::take_up(pair, &moving.here(), &moving.pace)
     }
 
@@ -178,18 +178,19 @@ impl Flown {
     }
 
     /// The crew leaves the hold `leg`: the turn inbound begins at once, and the next leg at
-    /// the fix. Says no where no hold is flown.
-    pub fn leave_hold(&mut self, leg: &Leg, moving: &Moving) -> bool {
+    /// the fix. Says no where no hold is flown. Where the turn has no room the line stays as it
+    /// was, and the hold is left at the end of the round.
+    pub fn leave_hold(&mut self, leg: &Leg, moving: &Moving) -> Result<bool, Full> {
         if self.row.round.is_none() {
-            return false;
+            return Ok(false);
         }
         self.wish = Wish::Leave;
         let along_nm = self.located(moving.at).map_or(0.0, |at| at.along_nm);
         let place = (self.piece, along_nm);
         if let Some(row) = turned_back(leg, &self.row, place, &moving.pace) {
-            self.row = row;
+            self.row = row?;
         }
-        true
+        Ok(true)
     }
 
     /// Whether nothing but the crew ends `leg`, which is flown.
@@ -211,20 +212,21 @@ impl Flown {
     }
 
     /// Goes on to the piece the aircraft has come to. How the next leg is come to, once this
-    /// one is over; it is told again until that leg is taken up.
-    pub fn step(&mut self, pair: Pair<'_>, moving: &Moving) -> Option<Begin> {
-        if let Some(begin) = self.passed(pair, moving) {
-            return Some(begin);
+    /// one is over; it is told again until that leg is taken up. Where a line drawn anew would
+    /// have too many pieces, the one there is stays.
+    pub fn step(&mut self, pair: Pair<'_>, moving: &Moving) -> Result<Option<Begin>, Full> {
+        if let Some(begin) = self.passed(pair, moving)? {
+            return Ok(Some(begin));
         }
-        self.redraw(pair, moving);
+        self.redraw(pair, moving)?;
         // A hold keeps its size from one crossing of its fix to the next.
         let is_past = self
             .planned
             .is_none_or(|planned| planned.is_past(&moving.pace));
         if self.row.round.is_none() && is_past {
-            self.replan(pair, moving);
+            self.replan(pair, moving)?;
         }
-        None
+        Ok(None)
     }
 
     /// Another leg follows from now on: the turn at the end is planned again, unless it has
@@ -310,29 +312,31 @@ impl Flown {
 
     /// Goes on along the pieces of the leg. How the next leg is come to, once this one is
     /// over.
-    fn passed(&mut self, pair: Pair<'_>, moving: &Moving) -> Option<Begin> {
+    fn passed(&mut self, pair: Pair<'_>, moving: &Moving) -> Result<Option<Begin>, Full> {
         let leg = pair.leg;
         // An end that is no place can come anywhere on the leg.
         if is_ended(leg, moving) || self.has_crossed(pair, moving.at) {
-            return Some(moving.here());
+            return Ok(Some(moving.here()));
         }
-        loop {
+        // Each time round goes on to the next piece, and behind the last one it is over.
+        for _ in 0..=self.row.segments.len() {
             if let Some(begin) = self.crossing(leg, moving) {
-                return Some(begin);
+                return Ok(Some(begin));
             }
             if !self.is_past_piece(moving) {
-                return None;
+                return Ok(None);
             }
             let next = self.piece.wrapping_add(1);
             if next < self.row.segments.len() {
                 self.piece = next;
             } else if self.holding && !self.is_over(leg, moving) {
-                self.go_round(leg, moving);
-                return None;
+                self.go_round(leg, moving)?;
+                return Ok(None);
             } else {
-                return (!self.row.open).then_some(self.row.next);
+                return Ok((!self.row.open).then_some(self.row.next));
             }
         }
+        Ok(None)
     }
 
     /// Crosses the fix of a hold for the first time. How the next leg is come to, if that
@@ -367,14 +371,15 @@ impl Flown {
     }
 
     /// Goes round once more, on a pattern for the present speed.
-    fn go_round(&mut self, leg: &Leg, moving: &Moving) {
+    fn go_round(&mut self, leg: &Leg, moving: &Moving) -> Result<(), Full> {
         let mut begin = self.row.next;
         begin.altitude_ft = moving.altitude_ft;
         if let Some(row) = round_again(leg, &begin, &moving.pace, Some(Entry::Direct)) {
-            self.row = row;
+            self.row = row?;
             self.piece = 0;
             self.wish = Wish::Published;
         }
+        Ok(())
     }
 
     fn is_past_piece(&self, moving: &Moving) -> bool {
@@ -394,10 +399,10 @@ impl Flown {
 
     /// Keeps an open leg drawn ahead of the aircraft, and draws a leg that follows no line
     /// again from where the wind has brought it.
-    fn redraw(&mut self, pair: Pair<'_>, moving: &Moving) {
+    fn redraw(&mut self, pair: Pair<'_>, moving: &Moving) -> Result<(), Full> {
         let leg = pair.leg;
         let Some(located) = self.located(moving.at) else {
-            return;
+            return Ok(());
         };
         if self.is_on_last_piece() {
             self.row.stretch(leg.end(), located.along_nm);
@@ -407,22 +412,23 @@ impl Flown {
         let is_due = self.row.missed && held_nm.is_some() != self.is_on_last_piece();
         let is_free = self.row.missed || matches!(leg.path(), Path::Heading { .. });
         if !is_free || (located.across_nm.abs() < REDRAW_NM && !is_due) {
-            return;
+            return Ok(());
         }
-        let Some(mut drawn) = Self::from_here(pair, moving) else {
-            return;
+        let Some(mut drawn) = Self::from_here(pair, moving)? else {
+            return Ok(());
         };
         let is_met = !drawn.row.open && !drawn.row.missed;
         // Beside the turn at its end there is no room to plan that turn again.
         if is_met && drawn.row.next.turning.is_none() && self.row.next.turning.is_some() {
-            return;
+            return Ok(());
         }
         // How long the course has been held does not begin anew where the line is only drawn
         // where the wind has brought the aircraft.
         if let Some(held_nm) = held_nm.filter(|_| drawn.row.missed) {
-            drawn.row.lead_on(moving.here(), held_nm);
+            drawn.row.lead_on(moving.here(), held_nm)?;
         }
         *self = drawn;
+        Ok(())
     }
 
     /// Nautical miles still to be flown along the course or heading of a leg that misses the
@@ -444,15 +450,16 @@ impl Flown {
     }
 
     /// Plans the turn at the end of the leg for the present speed, while it lies ahead.
-    fn replan(&mut self, pair: Pair<'_>, moving: &Moving) {
+    fn replan(&mut self, pair: Pair<'_>, moving: &Moving) -> Result<(), Full> {
         let row = self.located(moving.at).and_then(|located| {
             self.row
                 .recut(self.piece, located.along_nm, pair, &moving.pace)
         });
         if let Some(row) = row {
-            self.row = row;
+            self.row = row?;
             self.planned = Some(Planned::for_pace(&moving.pace));
         }
+        Ok(())
     }
 }
 

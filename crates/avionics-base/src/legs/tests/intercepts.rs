@@ -6,9 +6,9 @@ use std::vec;
 use std::vec::Vec;
 
 use crate::earth::{LatLon, wrap_180, wrap_360};
-use crate::legs::{Begin, Code, Fix, Given, Leg, Moving, Row, Segment, Side, Steer, Wind};
+use crate::legs::{Begin, Code, Fix, Given, Leg, Moving, Segment, Side, Steer, Wind};
 
-use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, fix, pace, rows};
+use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, drawn, fix, pace, rows};
 
 /// The course of the line that is met.
 pub(super) const LINE_DEG: f64 = 70.0;
@@ -265,7 +265,7 @@ fn a_line_crossed_in_the_first_turn_is_come_back_to() {
     let mut leg = on(Code::Vi, wrap_360(LINE_DEG + 150.0), None);
     leg.turn = Some(Side::Left);
     let legs = [leg, Leg::course(fix("TO", at), LINE_DEG)];
-    let row = Row::of(
+    let row = drawn(
         &legs[0],
         Some(&legs[1]),
         &Begin::from(from, LINE_DEG),
@@ -304,7 +304,7 @@ fn an_arc_is_met_like_a_line() {
             Leg::coded(Code::Af, &given).expect("a leg"),
         ];
         let begin = Begin::from(station, 130.0);
-        let row = Row::of(&legs[0], Some(&legs[1]), &begin, &pace(90.0)).expect("a line");
+        let row = drawn(&legs[0], Some(&legs[1]), &begin, &pace(90.0)).expect("a line");
         assert!(!row.open);
         let turning = row.next.turning.expect("a turn");
         assert!((station.distance_nm(turning.end()) - 10.0).abs() < 1e-3);
@@ -345,7 +345,7 @@ fn a_line_is_not_met_behind_its_fix() {
     leg.turn = Some(Side::Left);
     let legs = [leg, Leg::course(fix("TO", at), LINE_DEG)];
     let begin = Begin::from(from, wrap_360(LINE_DEG - 90.0));
-    let row = Row::of(&legs[0], Some(&legs[1]), &begin, &pace(140.0)).expect("a line");
+    let row = drawn(&legs[0], Some(&legs[1]), &begin, &pace(140.0)).expect("a line");
     assert!(!row.open);
     let before_nm = row.next.at.about(at, LINE_DEG).along_nm;
     assert!(before_nm < 0.0, "{before_nm}");
@@ -433,7 +433,7 @@ fn a_line_with_little_room_is_turned_onto_more_steeply() {
     let from = at.moved(LINE_DEG + 180.0, 12.0).moved(LINE_DEG + 90.0, 0.9);
     let (legs, _) = meeting(Code::Ci, at, wrap_360(LINE_DEG - 90.0), 12.0);
     let begin = Begin::from(from, wrap_360(LINE_DEG - 90.0));
-    let row = Row::of(&legs[0], Some(&legs[1]), &begin, &pace).expect("a line");
+    let row = drawn(&legs[0], Some(&legs[1]), &begin, &pace).expect("a line");
     let turning = row.next.turning.expect("a turn");
     assert!(at_line(turning.end(), at).abs() < 1e-3);
     let Segment::Arc { radius_nm, .. } = turning else {

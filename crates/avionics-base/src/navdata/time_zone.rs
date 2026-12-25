@@ -4,6 +4,7 @@
 
 use alloc::format;
 use alloc::string::String;
+use libm::ceil;
 use serde::{Deserialize, Serialize};
 
 use crate::calendar::{DAY_S, Date};
@@ -29,7 +30,7 @@ impl TimeZone {
     #[must_use]
     pub fn offset_min(self, utc_s: f64) -> i16 {
         if self.daylight && self.is_summer(utc_s) {
-            self.standard_min + 60
+            self.standard_min.saturating_add(60)
         } else {
             self.standard_min
         }
@@ -40,7 +41,7 @@ impl TimeZone {
     pub fn written(self, utc_s: f64) -> String {
         let offset = self.offset_min(utc_s);
         let sign = if offset < 0 { '-' } else { '+' };
-        let (hours, minutes) = (offset.abs() / 60, offset.abs() % 60);
+        let (hours, minutes) = (offset.unsigned_abs() / 60, offset.unsigned_abs() % 60);
         if minutes == 0 {
             format!("UTC{sign}{hours}")
         } else {
@@ -71,9 +72,10 @@ fn sunday_s(year: i32, month: u8, count: u8) -> Option<f64> {
     }
     .begins_s()?;
     // The first day of 1970 was a Thursday.
-    let weekday = (first_s / DAY_S) as i64 + 4;
-    let to_sunday = (-weekday).rem_euclid(7) + 7 * i64::from(count.saturating_sub(1));
-    Some(first_s + to_sunday as f64 * DAY_S)
+    let weekday = first_s / DAY_S + 4.0;
+    let to_sunday = ceil(weekday / 7.0) * 7.0 - weekday;
+    let weeks = f64::from(count.saturating_sub(1));
+    Some(first_s + (to_sunday + 7.0 * weeks) * DAY_S)
 }
 
 #[cfg(test)]

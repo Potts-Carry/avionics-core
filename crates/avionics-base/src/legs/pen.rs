@@ -2,15 +2,14 @@
 // Copyright (C) 2026 Fang Luo
 //! Draws a line over the ground, each piece beginning where the one before it ends.
 
-use alloc::vec::Vec;
-
 use libm::{atan2, sqrt};
 
 use crate::earth::{LatLon, wrap_180, wrap_360};
+use crate::memory::Full;
 
 use super::corner::{Corner, Shape, bend_deg, corner};
 use super::plane::Plane;
-use super::{Pace, Segment, Side};
+use super::{Pace, Pieces, Segment, Side};
 
 /// Pieces shorter than this are not drawn, nautical miles.
 const SHORTEST_NM: f64 = 1e-6;
@@ -51,7 +50,9 @@ pub(super) struct Pen {
     pub(super) radius_nm: f64,
     /// Radius of a turn where one of the other has no room.
     tight_nm: f64,
-    pub(super) segments: Vec<Segment>,
+    pub(super) segments: Pieces,
+    /// A piece had no room, so what has been drawn is no line.
+    is_full: bool,
 }
 
 impl Pen {
@@ -61,8 +62,28 @@ impl Pen {
             course_deg,
             radius_nm: pace.radius_nm(),
             tight_nm: pace.tight_nm(),
-            segments: Vec::new(),
+            segments: Pieces::new(),
+            is_full: false,
         }
+    }
+
+    /// What has been drawn, if it all had room.
+    pub(super) fn pieces(self) -> Result<Pieces, Full> {
+        if self.is_full {
+            return Err(Full);
+        }
+        Ok(self.segments)
+    }
+
+    /// Another one that goes on from here, with nothing drawn.
+    pub(super) const fn onward(&self) -> Self {
+        self.turning(self.radius_nm)
+    }
+
+    /// Goes on from where it is behind other pieces than those drawn so far.
+    pub(super) fn behind(&mut self, flown: &[Segment]) -> Result<(), Full> {
+        self.segments = Pieces::try_from(flown)?;
+        Ok(())
     }
 
     /// Turns no tighter than planned from here on.
@@ -82,7 +103,8 @@ impl Pen {
             course_deg: self.course_deg,
             radius_nm,
             tight_nm: self.tight_nm,
-            segments: Vec::new(),
+            segments: Pieces::new(),
+            is_full: false,
         }
     }
 
@@ -104,7 +126,15 @@ impl Pen {
         if segment.length_nm() > SHORTEST_NM {
             self.at = segment.end();
             self.course_deg = segment.end_course_deg();
-            self.segments.push(segment);
+            self.is_full |= self.segments.push(segment).is_err();
+        }
+    }
+
+    /// What another one has drawn from here.
+    fn draw_all(&mut self, path: Self) {
+        self.is_full |= path.is_full;
+        for segment in path.segments {
+            self.draw(segment);
         }
     }
 
@@ -215,9 +245,7 @@ impl Pen {
     fn turn_tightly_toward(&mut self, to: LatLon, turn: Side) -> bool {
         let mut tight = self.turning(self.tight_nm);
         let is_ahead = tight.turn_toward(to, turn);
-        for segment in tight.segments {
-            self.draw(segment);
-        }
+        self.draw_all(tight);
         is_ahead
     }
 
@@ -304,9 +332,7 @@ impl Pen {
         let Some(found) = found else {
             return false;
         };
-        for segment in found.segments {
-            self.draw(segment);
-        }
+        self.draw_all(found);
         true
     }
 

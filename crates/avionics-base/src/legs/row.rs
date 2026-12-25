@@ -2,16 +2,26 @@
 // Copyright (C) 2026 Fang Luo
 //! A leg as the pieces that are flown.
 
-use alloc::vec::Vec;
-
 use serde::{Deserialize, Serialize};
 
 use crate::earth::{LatLon, wrap_360};
+use crate::memory::{Full, List};
 use crate::navdata::AltitudeLimit;
 
 use super::corner::{Corner, Shape};
 use super::pen::Pen;
 use super::{By, End, Leg, Pace, Pair, Path, Round, Segment, Side, hold};
+
+/// The most pieces a leg is flown along. The longest is a procedure turn: what is left of the
+/// turn onto it, three pieces to its fix, three onto the way out, four to the end of the turn
+/// back, and one to the turn onto the next leg are twelve.
+pub const MOST_PIECES: usize = 16;
+
+/// The pieces of a leg.
+pub type Pieces = List<Segment, MOST_PIECES>;
+
+/// A line that has been drawn, unless it has more than [`MOST_PIECES`].
+pub(super) type Drawn = Result<Row, Full>;
 
 /// How a leg is come to.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -46,7 +56,7 @@ impl Begin {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Row {
     /// The pieces.
-    pub segments: Vec<Segment>,
+    pub segments: Pieces,
     /// The last one goes on beyond where it is drawn to: something other than a place ends
     /// the leg.
     pub open: bool,
@@ -60,12 +70,16 @@ pub struct Row {
 
 impl Row {
     /// The way along `leg` for an aircraft that comes to it by `begin` and goes on along
-    /// `next`. None for a leg that has no such way.
+    /// `next`. None for a leg that has no such way, and [`Full`] for one of too many pieces.
     ///
     /// The turn at a fix between two legs is cut: its first half belongs to the leg before
     /// the fix, its second half to the one behind it.
-    #[must_use]
-    pub fn of(leg: &Leg, next: Option<&Leg>, begin: &Begin, pace: &Pace) -> Option<Self> {
+    pub fn of(
+        leg: &Leg,
+        next: Option<&Leg>,
+        begin: &Begin,
+        pace: &Pace,
+    ) -> Result<Option<Self>, Full> {
         let mut pen = Pen::new(begin.at, begin.course_deg, pace);
         if let Some(turning) = begin.turning {
             pen.draw(turning);
@@ -76,13 +90,14 @@ impl Row {
             begin,
             pace,
         };
-        match (leg.path(), leg.place()) {
+        let row = match (leg.path(), leg.place()) {
             (Path::Hold { .. }, _) => hold::row(leg, begin, pace, None),
             (Path::Reversal { .. }, _) => way.reversed(pen),
             (Path::Heading { deg }, _) => way.heading(pen, *deg),
             (_, Some(place)) => way.to_place(pen, place),
             (_, None) => way.along(pen),
-        }
+        };
+        row.transpose()
     }
 
     /// The same way with the turn at its end planned for another speed. None unless the piece
@@ -94,7 +109,7 @@ impl Row {
         along_nm: f64,
         Pair { leg, next }: Pair<'_>,
         pace: &Pace,
-    ) -> Option<Self> {
+    ) -> Option<Drawn> {
         let (flown, ahead) = self.segments.split_at_checked(piece)?;
         let (last, turn) = ahead.split_first()?;
         let arc = Bend::of(leg).filter(|arc| arc.is_flown_by(last));
@@ -119,9 +134,12 @@ impl Row {
             (None, _) if *leg.end() == End::NextLeg => way.until_met(pen),
             _ => return None,
         };
-        let row = row.behind(flown.to_vec());
+        let row = match row.and_then(|row| row.behind(flown)) {
+            Ok(row) => row,
+            Err(full) => return Some(Err(full)),
+        };
         let straight = row.segments.get(piece)?.length_nm();
-        (straight > along_nm).then_some(row)
+        (straight > along_nm).then_some(Ok(row))
     }
 
     /// Nautical miles from its beginning to its end.
@@ -156,7 +174,7 @@ impl Way<'_> {
     }
 
     /// To the place the leg ends at.
-    fn to_place(&self, mut pen: Pen, place: LatLon) -> Option<Row> {
+    fn to_place(&self, mut pen: Pen, place: LatLon) -> Option<Drawn> {
         if pen.is_at(place) {
             return Some(self.cut(place, None).row(pen, None));
         }
@@ -179,7 +197,7 @@ impl Way<'_> {
     }
 
     /// Along a line that something other than a place ends.
-    fn along(&self, mut pen: Pen) -> Option<Row> {
+    fn along(&self, mut pen: Pen) -> Option<Drawn> {
         let begin = self.begin;
         // Behind a corner that was cut the line begins at the corner.
         let corner = begin.turning.and(begin.fix);
@@ -190,7 +208,7 @@ impl Way<'_> {
     }
 
     /// Where a heading leads in this wind.
-    fn heading(&self, mut pen: Pen, deg: f64) -> Option<Row> {
+    fn heading(&self, mut pen: Pen, deg: f64) -> Option<Drawn> {
         pen.turn_to(self.pace.track_deg(deg), self.leg.turn);
         self.until_ended(pen)
     }
@@ -319,7 +337,7 @@ impl<'a> Cut<'a> {
     }
 
     /// Goes on to the fix, or to the turn before it.
-    fn finish(&self, mut pen: Pen) -> Row {
+    fn finish(&self, mut pen: Pen) -> Drawn {
         let left = pen.at.distance_nm(self.fix);
         let into = match self.arc {
             Some(arc) => arc.through(pen.at),
@@ -343,8 +361,8 @@ impl<'a> Cut<'a> {
         self.row(pen, Some(rest))
     }
 
-    fn row(&self, pen: Pen, turning: Option<Segment>) -> Row {
-        Row {
+    fn row(&self, pen: Pen, turning: Option<Segment>) -> Drawn {
+        Ok(Row {
             next: Begin {
                 at: pen.at,
                 course_deg: pen.course_deg,
@@ -352,11 +370,11 @@ impl<'a> Cut<'a> {
                 turning,
                 altitude_ft: self.altitude_ft,
             },
-            segments: pen.segments,
+            segments: pen.pieces()?,
             open: false,
             missed: false,
             round: None,
-        }
+        })
     }
 
     /// The turn onto the next leg, if it can be cut from where `pen` is on `into`.

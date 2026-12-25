@@ -117,11 +117,14 @@ source_rules() {
     refused '[workspace.lints.rust] needs `unsafe_code = "forbid"`'
     sed -i.tmp 's/^unsafe_code = .*/unsafe_code = "deny"/' "$tree/Cargo.toml"
     refused '[workspace.lints.rust] needs `unsafe_code = "forbid"`'
-    local manifest crates=0
+    local manifest line crates=0
     while IFS= read -r manifest; do
         crates=$((crates + 1))
-        sed -i.tmp '/^\[lints\]$/,/^workspace = true$/d' "$tree/$manifest"
-        refused "$manifest:1: [lints.rust] lacks \`unsafe_code=\"forbid\"\`"
+        # A crate takes the lints of the workspace or names them itself.
+        sed -i.tmp -e '/^\[lints\]$/,/^workspace = true$/d' -e '/^unsafe_code = /d' "$tree/$manifest"
+        # The gate names the line of its own list, and the first line when it has none.
+        line="$(awk '/^\[lints\.rust\]$/ { print NR }' "$tree/$manifest")"
+        refused "$manifest:${line:-1}: [lints.rust] lacks \`unsafe_code=\"forbid\"\`"
     done < <(git ls-files -co --exclude-standard -- '*/Cargo.toml')
     [ "$crates" -gt 0 ] || { echo "check-gates: no crates were found" >&2; exit 1; }
 

@@ -6,9 +6,9 @@ use std::vec;
 use std::vec::Vec;
 
 use crate::earth::{LatLon, wrap_180, wrap_360};
-use crate::legs::{Begin, Code, Given, Leg, Length, Row, Segment, Side, Wind};
+use crate::legs::{Begin, Code, Given, Leg, Length, Pieces, Row, Segment, Side, Wind};
 
-use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, fix, pace, rows};
+use super::{PLACES, SPEEDS_KT, TURNING, Tour, Trial, WINDS, breaks, drawn, fix, pace, rows};
 
 const SIDES: [Side; 2] = [Side::Left, Side::Right];
 /// The course of the line that leads back in.
@@ -100,7 +100,7 @@ fn with_little_room_it_is_begun_earlier_but_not_before_a_minute() {
         for (within_nm, airspeed_kt) in [(5.0, 90.0), (8.0, 140.0), (1.0, 90.0)] {
             let legs = turn_at(at, turn, within_nm);
             let begin = over(at, OUT_DEG);
-            let row = Row::of(&legs[0], legs.get(1), &begin, &pace(airspeed_kt)).expect("a line");
+            let row = drawn(&legs[0], legs.get(1), &begin, &pace(airspeed_kt)).expect("a line");
             let out_nm = row.segments[0].length_nm();
             assert!(out_nm > airspeed_kt / 60.0 - 1e-6, "{out_nm}");
             let far_nm = farthest_nm(&row, at);
@@ -202,9 +202,8 @@ fn it_begins_at_its_fix_wherever_it_is_come_to_from() {
                 let mut ends = row.segments.iter().map(Segment::end);
                 let over = ends.position(|end| end.distance_nm(at) < 1e-6);
                 let mut behind = row.clone();
-                behind
-                    .segments
-                    .drain(..=over.expect("the fix is flown over"));
+                let over = over.expect("the fix is flown over");
+                behind.segments = Pieces::try_from(&row.segments[over + 1..]).expect("fewer");
                 let far_nm = farthest_nm(&behind, at);
                 assert!((9.6..WITHIN_NM).contains(&far_nm), "{far_nm}");
             }
