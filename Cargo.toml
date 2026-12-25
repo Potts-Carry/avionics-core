@@ -9,6 +9,7 @@ members = [
     "crates/avionics-base",
     "crates/sim-glass",
     "tools/frame-picture",
+    "tools/no-allocator",
     "tools/rows",
     "tools/source-rules",
 ]

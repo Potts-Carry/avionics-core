@@ -16,8 +16,12 @@ for check in scripts/check-*.sh; do
 done
 gate cargo fmt --check
 # The avionics stay fit for a computer without an operating system.
-gate cargo check --locked -p avionics-base --target thumbv7em-none-eabihf
+gate cargo check --locked -p avionics-base --features alloc --target thumbv7em-none-eabihf
+# Nothing in the core allocates but what its features say.
+gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
 gate cargo test --locked --workspace --all-targets
-RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
-gate cargo build --locked --release --workspace
+# Examples are no target. Those of the base show what must not compile.
+gate cargo test --locked -p avionics-base --doc
+RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps --features avionics-base/alloc
+gate cargo build --locked --release --workspace --features avionics-base/alloc

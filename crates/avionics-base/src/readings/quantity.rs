@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What is measured. These types say what a number means where it is handed over. They have
+//! no arithmetic: sums are made with the numbers themselves.
+
+/// What a number measures.
+pub trait Quantity: Copy {
+    /// The quantity that is `value` in its unit.
+    fn of(value: f64) -> Self;
+
+    /// Its number, in its unit.
+    fn value(self) -> f64;
+
+    /// Whether `value` means anything at all.
+    fn exists(value: f64) -> bool {
+        value.is_finite()
+    }
+}
+
+macro_rules! quantity {
+    ($(#[$what:meta])* $name:ident $($exists:item)?) => {
+        $(#[$what])*
+        #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+        pub struct $name(pub f64);
+
+        impl Quantity for $name {
+            fn of(value: f64) -> Self {
+                Self(value)
+            }
+
+            fn value(self) -> f64 {
+                self.0
+            }
+
+            $($exists)?
+        }
+    };
+}
+
+quantity! {
+    /// An angle, degrees.
+    Degrees
+}
+quantity! {
+    /// A direction over the ground, degrees clockwise from north, from 0 up to but not 360.
+    Bearing
+    fn exists(value: f64) -> bool {
+        (0.0..360.0).contains(&value)
+    }
+}
+quantity! {
+    /// A rate of turn, degrees a second.
+    DegreesPerSecond
+}
+quantity! {
+    /// An acceleration, in units of standard gravity.
+    Gravities
+}
+quantity! {
+    /// A speed, knots.
+    Knots
+}
+quantity! {
+    /// A speed as a part of that of sound.
+    Mach
+}
+quantity! {
+    /// A height, feet.
+    Feet
+}
+quantity! {
+    /// A vertical speed, feet a minute.
+    FeetPerMinute
+}
+quantity! {
+    /// A temperature, degrees Celsius.
+    Celsius
+}

@@ -13,18 +13,20 @@ live in Sim3X and come over one by one.
 
 | Path | What it is |
 |---|---|
-| `crates/avionics-base` | Places and courses, calendar, sun, Morse code, navigation data and the legs of a flight plan |
+| `crates/avionics-base` | Places and courses, calendar, sun, Morse code, time and the readings of the units; navigation data and the legs of a flight plan |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
 | `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |
+| `tools/no-allocator` | Builds only when no core crate allocates |
 | `tools/rows` | Joins the requirement tables of a deck with the tests that ran |
 
 The core crates are to work without an operating system, a clock or a memory allocator; time, inputs and
 random seeds come from the host, so that the same inputs always give the same flight.
-`avionics-base` needs no operating system yet; it still allocates.
+`avionics-base` needs no operating system, and no allocator either without its feature `alloc`, which brings
+the navigation data and the legs.
 
 ## Working on it
 

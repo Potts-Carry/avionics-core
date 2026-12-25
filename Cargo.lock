@@ -190,6 +190,7 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 name = "avionics-base"
 version = "0.1.0"
 dependencies = [
+ "avionics-base",
  "libm",
  "navigate-contract",
  "navigate-route",
@@ -2903,6 +2904,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ee6cda3051665f1fb8d9e08fc35c96d5a244fb1be711a03b71118828afc9a873"
 dependencies = [
  "jni-sys 0.3.1",
+]
+
+[[package]]
+name = "no-allocator"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
 ]
 
 [[package]]
