@@ -5,7 +5,6 @@
 //! and writes `assets/faces/rims`. A rim advances and kerns as its letters do, so a run of it
 //! lies beneath the same run of them.
 
-#[path = "build_rims/grown.rs"]
 mod grown;
 
 use std::error::Error;

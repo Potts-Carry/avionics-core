@@ -28,10 +28,7 @@ mod wire;
 
 pub use error::LinkError;
 pub use files::{Fetched, FileHead};
-pub use host::{Heard, Host};
+pub use host::{DEFAULT_PORT, Heard, Host};
 pub use protocol::Protocol;
 pub use search::{Found, search};
 pub use station::Station;
-
-/// The port a host listens on unless told otherwise.
-pub const DEFAULT_PORT: u16 = 46_420;

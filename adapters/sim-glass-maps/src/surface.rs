@@ -2,7 +2,7 @@
 
 use std::{f64::consts::SQRT_2, time::Duration};
 
-use sim_glass::{Chart, ChartView, MapContent, MapView, Rect, TopDownView};
+use sim_glass::{Chart, ChartFromAbove, MapContent, MapView, Rect, TopDownView};
 use sim_maplibre::{
     ConformalMapFrame, InstrumentMapMode, InstrumentMapSpec, InstrumentMapSurface, SharedMapRuntime,
 };
@@ -244,7 +244,7 @@ impl Map {
         };
         match &view.content {
             MapContent::TopDown(TopDownView { projection, .. })
-            | MapContent::Chart(ChartView { projection, .. }) => {
+            | MapContent::Chart(ChartFromAbove { projection, .. }) => {
                 let camera = camera::above(projection, view.rect)
                     .ok_or_else(|| nowhere(id, "its middle is not a place"))?;
                 self.surface

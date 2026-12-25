@@ -20,6 +20,8 @@ use crate::files::Offered;
 use crate::protocol::Protocol;
 use session::Session;
 
+/// The port a host listens on unless told otherwise.
+pub const DEFAULT_PORT: u16 = 46_420;
 /// The most stations at a time.
 const MOST_STATIONS: usize = 4;
 /// The most actions kept for a host that does not ask for them.

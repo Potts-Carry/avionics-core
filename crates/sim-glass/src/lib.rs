@@ -27,7 +27,7 @@ pub use canvas::{Align, Canvas, CanvasBuffers, Text};
 pub use error::GlassError;
 pub use faces::{FaceId, Faces};
 pub use frame::{
-    Chart, ChartView, ConformalView, Keep, MapContent, MapDetail, MapView, SHEETS, SceneSlot,
+    Chart, ChartFromAbove, ConformalView, Keep, MapContent, MapDetail, MapView, SHEETS, SceneSlot,
     Sheet, TopDownView, UnitFrame,
 };
 pub use geometry::{Point, Rect, polar, pt};

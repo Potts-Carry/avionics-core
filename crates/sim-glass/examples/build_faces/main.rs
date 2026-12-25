@@ -4,7 +4,6 @@
 //! drawn in [`flight`]. With `-- <directory with the B612 TTFs>` it writes `b612-bold.idtf`
 //! and `b612-regular.idtf` too, from the outlines there.
 
-#[path = "build_faces/flight.rs"]
 mod flight;
 
 use std::error::Error;

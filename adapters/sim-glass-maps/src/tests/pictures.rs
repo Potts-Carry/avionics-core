@@ -12,7 +12,8 @@ use std::{
 
 use maplibre::io::resource_loader::SharedLoader;
 use sim_glass::{
-    Chart, ChartView, ConformalView, MapContent, MapDetail, MapProjection, MapView, Rect, UnitFrame,
+    Chart, ChartFromAbove, ConformalView, MapContent, MapDetail, MapProjection, MapView, Rect,
+    UnitFrame,
 };
 use sim_maplibre::HybridTileLoader;
 use sim_render::HeadlessGpu;
@@ -284,7 +285,7 @@ fn pictures_of_published_charts() {
         for (light, night) in [("day", false), ("night", true)] {
             for (sharpness, scale) in [("", 1.0), ("-2x", 2.0)] {
                 let view = MapView {
-                    content: MapContent::Chart(ChartView {
+                    content: MapContent::Chart(ChartFromAbove {
                         projection: projection(place, range_nm, up),
                         chart: which,
                         night,
