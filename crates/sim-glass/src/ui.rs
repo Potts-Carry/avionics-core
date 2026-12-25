@@ -5,11 +5,15 @@
 use crate::{Canvas, FaceId, PageCaps, Point, Rect, Rgba8, Text, Theme, pt};
 
 /// Corner radius of a button.
-const CORNER: f32 = 6.0;
+const CORNER: f32 = 4.5;
 /// Width of the bar that shows where a list is, pixels.
 const BAR: f32 = 4.0;
 /// How much of a button the light on its top reaches down.
 const GLOSS: f32 = 0.45;
+/// How far down it reaches on a tall one, pixels.
+const GLOSS_PX: f32 = 34.0;
+/// The dark strip between the edge of a button and that light, at its sides and at its top.
+const BEVEL: [f32; 2] = [4.0, 5.5];
 /// Height of a window's title bar, pixels.
 const TITLE: f32 = 30.0;
 /// Height of the band with the title of a page, pixels.
@@ -144,6 +148,8 @@ impl<'c, 'b, A> Ui<'c, 'b, A> {
         let lit = look.enabled && (look.selected || self.is_pressed(rect));
         let ground = if lit {
             Theme::LIT_BOTTOM
+        } else if !look.enabled {
+            Theme::DISABLED_BUTTON
         } else {
             Theme::BUTTON_BOTTOM
         };
@@ -157,18 +163,23 @@ impl<'c, 'b, A> Ui<'c, 'b, A> {
         );
         if lit {
             self.canvas.shade(inner, Theme::LIT_TOP, ground);
-        } else {
-            let upper = inner.split_top(inner.h * GLOSS).0;
+        } else if look.enabled {
+            let [aside, down] = BEVEL;
+            let deep = (rect.h * GLOSS).min(GLOSS_PX);
+            let upper = Rect::new(rect.x + aside, rect.y + down, rect.w - 2.0 * aside, deep);
             self.canvas.gloss(upper, Theme::BUTTON_TOP, ground);
         }
-        let edge = if look.focused {
-            (3.0, Theme::CYAN)
-        } else if look.enabled {
-            (1.5, Theme::EDGE)
-        } else {
-            (1.5, Theme::RULE)
-        };
-        self.canvas.rounded(rect, CORNER, None, Some(edge));
+        if look.focused {
+            let edge = Some((Theme::FOCUS_PX, Theme::FOCUS));
+            return self.canvas.rounded(rect, CORNER, None, edge);
+        }
+        let [aside, down] = [3.0, 1.5];
+        for y in [rect.y + 0.75, rect.bottom() - 0.75 - down] {
+            let within = Rect::new(rect.x + aside, y, rect.w - 2.0 * aside, down);
+            self.canvas.fill(within, Theme::EDGE_WITHIN);
+        }
+        self.canvas
+            .rounded(rect, CORNER, None, Some((1.5, Theme::EDGE)));
     }
 
     /// A button lettered with the lines of `label`.
@@ -234,12 +245,19 @@ impl<'c, 'b, A> Ui<'c, 'b, A> {
             look.text.coloured(Theme::DISABLED)
         };
         self.lines(upper, name, style);
-        let lamp = Rect::centred(lower.centre(), (rect.w * 0.68).min(64.0), 6.0);
-        let lit = if on { Theme::GREEN } else { Theme::RULE };
-        self.canvas.fill(lamp, lit);
+        let lamp = Rect::centred(lower.centre(), (rect.w * 0.68).min(64.0), 7.0);
+        self.lamp(lamp, on);
         if look.enabled {
             self.hit(rect, action);
         }
+    }
+
+    /// The lamp of a button in `place`, lighter along its middle.
+    pub fn lamp(&mut self, place: Rect, on: bool) {
+        let [top, middle, foot] = if on { Theme::LAMP } else { Theme::DARK_LAMP };
+        let (upper, lower) = place.split_top(place.h / 2.0);
+        self.canvas.shade(upper, top, middle);
+        self.canvas.shade(lower, middle, foot);
     }
 
     /// The lines of `label`, centred in `rect` and fitted to it.
@@ -286,7 +304,7 @@ impl<'c, 'b, A> Ui<'c, 'b, A> {
     /// The line round a part of a page: a map, or a panel on its `ground`.
     pub fn panel(&mut self, rect: Rect, ground: Option<Rgba8>) {
         self.canvas
-            .rounded(rect, 5.0, ground, Some((2.5, Theme::FRAME)));
+            .rounded(rect, 5.0, ground, Some((3.0, Theme::FRAME)));
     }
 
     /// The same with the opening that `opening` leaves of what is inside: what lies beneath

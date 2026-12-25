@@ -25,7 +25,7 @@ mod theme;
 mod touch;
 mod ui;
 
-pub use canvas::{Align, Canvas, CanvasBuffers, Text};
+pub use canvas::{Align, Canvas, CanvasBuffers, Lost, Text};
 pub use error::GlassError;
 pub use faces::{FaceId, Faces};
 pub use frame::{
