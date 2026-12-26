@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [try-xplane-utc]
   pull_request:
 
 permissions:
