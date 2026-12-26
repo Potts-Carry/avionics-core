@@ -90,7 +90,7 @@ impl Lit {
     fn is_due(&self, now: Duration) -> bool {
         self.again_after.is_some_and(|after| {
             let stood = now.checked_sub(self.at);
-            stood.is_none_or(|stood| stood >= after)
+            stood.is_none_or(|stood| stood > after)
         })
     }
 }
