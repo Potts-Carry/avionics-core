@@ -11,6 +11,7 @@ mod climb;
 mod lie;
 #[cfg(test)]
 mod tests;
+mod wind;
 
 pub use air::{
     above_standard, airspeed, altitude, impact_pressure, mach, pressure_altitude, static_pressure,
@@ -18,6 +19,7 @@ pub use air::{
 };
 pub use climb::Climb;
 pub use lie::{Lie, load_factor, side_force};
+pub use wind::{wind, wind_parts};
 
 /// Standard gravity, metres a second squared.
 const GRAVITY_M_S2: f64 = 9.806_65;
