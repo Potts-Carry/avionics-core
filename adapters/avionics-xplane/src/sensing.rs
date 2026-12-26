@@ -224,8 +224,8 @@ impl Sensors {
         let height = record.value(datarefs::HEIGHT);
         let climb = record.value(datarefs::CLIMB);
         Position {
-            latitude: reading(failed, record.value(datarefs::LATITUDE), ranges.latitude),
-            longitude: reading(failed, record.value(datarefs::LONGITUDE), ranges.longitude),
+            latitude: reading(false, record.value(datarefs::LATITUDE), ranges.latitude),
+            longitude: reading(false, record.value(datarefs::LONGITUDE), ranges.longitude),
             height_above_sea: reading(
                 failed,
                 height.map(|metres| metres * FT_PER_M),
