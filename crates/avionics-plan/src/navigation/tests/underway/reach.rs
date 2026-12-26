@@ -158,6 +158,10 @@ fn each_end_has_its_own_distance_and_an_airport_between_them_none() {
         };
         let between = plan.phase(before(2.0, 34.9), &all);
         assert_eq!(between, Some(FlightPhase::Terminal));
+        // That of departure keeps its own distance, though it is an airport of the plan too.
+        for (nm, phase) in [(24.9, FlightPhase::Terminal), (25.1, FlightPhase::Enroute)] {
+            assert_eq!(plan.phase(from(0.0, nm), &all), Some(phase), "{nm}");
+        }
     }
 }
 
@@ -191,6 +195,27 @@ fn a_row_that_begins_at_a_point_has_no_airport_of_departure() {
     activate(&mut plan, 2, NOWHERE);
     let phase = plan.phase(before(1.0, 1.0), &ENDS);
     assert_eq!(phase, Some(FlightPhase::Enroute));
+}
+
+#[test]
+fn an_airport_that_a_row_begins_with_is_no_destination_unless_it_is_alone() {
+    let mut plan = Small::new(ROW, UnitNumber::ONLY);
+    let begin = airport("AAAA", 0.0).airport;
+    plan.change(NOWHERE, |plan, numbers| plan.add(begin, numbers))
+        .unwrap();
+    let all = PhaseReach {
+        airports: TerminalAirports::Every,
+        ..ENDS
+    };
+    let away = before(0.0, -30.0);
+    activate(&mut plan, 0, NOWHERE);
+    assert_eq!(plan.phase(away, &all), Some(FlightPhase::Terminal));
+    plan.change(NOWHERE, |plan, numbers| plan.add(fix("ONE", 3.0), numbers))
+        .unwrap();
+    activate(&mut plan, 1, NOWHERE);
+    for reach in [ENDS, all] {
+        assert_eq!(plan.phase(away, &reach), Some(FlightPhase::Enroute));
+    }
 }
 
 #[test]
@@ -257,6 +282,37 @@ fn far_procedures_are_terminal_where_the_deck_says_so() {
         .unwrap();
     activate(&mut plan, 4, NOWHERE);
     assert_eq!(plan.phase(far, &reach), Some(FlightPhase::Enroute));
+}
+
+#[test]
+fn a_departure_that_is_flown_direct_to_is_not_terminal_for_that_alone() {
+    let mut plan = small();
+    let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT");
+    let arrival = procedure(ProcedureKind::Arrival, "BBBB", "IN");
+    let out = [leg("OUTA", 0.6), leg("OUTB", 0.8)];
+    let ins = [leg("INA", 3.0), leg("INB", 3.2)];
+    plan.load(NOWHERE, departure, None, &out).unwrap();
+    plan.load(NOWHERE, arrival, None, &ins).unwrap();
+    let reach = PhaseReach {
+        with_procedures: true,
+        ..ENDS
+    };
+    let mut flight = Flight::new(plan, 0.55, 0.0, 0.0);
+    let phase = |flight: &Flight| flight.plan.phase(flight.at, &reach).unwrap();
+    direct(&mut flight, 1);
+    assert_eq!(phase(&flight), FlightPhase::Enroute);
+    // Near the airport it is terminal all the same.
+    let near = flight.plan.phase(before(0.0, -24.0), &reach);
+    assert_eq!(near, Some(FlightPhase::Terminal));
+    // It lasts over the next leg, until the crew activates one.
+    assert_eq!(flight.fly(4.0), names(["OUTB"]));
+    assert_eq!(phase(&flight), FlightPhase::Enroute);
+    let second = id(&flight.plan, 2);
+    flight.command(&PlanCommand::Activate(second));
+    assert_eq!(phase(&flight), FlightPhase::Terminal);
+    // The arrival stays terminal.
+    direct(&mut flight, 6);
+    assert_eq!(phase(&flight), FlightPhase::Terminal);
 }
 
 /// With a point between the final fix and the runway.

@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! In what phase the flight along the plan is, and the turn that comes next.
 
-use avionics_base::earth::LatLon;
-use avionics_base::legs::{Flown, Moving, Pair, Segment, Side, turn_bank_deg};
+use avionics_base::earth::{LatLon, wrap_180, wrap_360};
+use avionics_base::legs::{Begin, Flown, Moving, Pair, Path, Segment, Side, turn_bank_deg};
 use avionics_base::navdata::{FixRole, PointKind};
 
 use super::Navigation;
 use super::underway::Sequence;
+use crate::figures::Before;
 use crate::leg::{Part, PlanLeg};
 
 /// The phase of a flight along a plan. What scale or name belongs to it is the deck's.
@@ -28,8 +29,9 @@ pub enum FlightPhase {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TerminalAirports {
     /// That of departure and the destination. In a plan without ends these are an airport that it
-    /// begins with, and the one the approach leads to or else the last airport in it. An airport
-    /// outside the plan that is flown direct to is the destination, which is assumed.
+    /// begins with, and the one the approach leads to or else the last airport behind that. One
+    /// that is alone in the plan is both, and one outside it that is flown direct to is the
+    /// destination: both are assumed.
     BothEnds,
     /// Every airport of the plan, and one outside it that is flown direct to.
     Every,
@@ -49,7 +51,8 @@ pub struct PhaseReach {
     /// Which airports have a terminal area.
     pub airports: TerminalAirports,
     /// A departure is terminal up to its last point, however far that is, and so is all that
-    /// follows the first point of an arrival.
+    /// follows the first point of an arrival. A departure whose point is flown direct to is not,
+    /// until the crew activates a leg again. That it lasts so long is assumed.
     pub with_procedures: bool,
     /// All of an approach is terminal, however far it begins from the airport.
     pub with_approach: bool,
@@ -66,6 +69,10 @@ pub struct TurnAhead {
     /// How far round it goes on this leg, degrees. A corner between two legs is cut, and its
     /// second half belongs to the next leg.
     pub by_deg: f64,
+    /// The whole change of course, degrees: from the course before the turn to that behind it.
+    /// At a corner both halves are in it. Behind a point that is flown over it is that to the
+    /// course of the next leg, however far the turn swings to come back to its line.
+    pub change_deg: f64,
     /// The bank that keeps to it with the wind behind, degrees, at the present speed. Whether
     /// that is steep is for the deck to say.
     pub bank_deg: f64,
@@ -114,11 +121,12 @@ impl<const LEGS: usize> Navigation<LEGS> {
         };
         let ahead = ahead.get(first..)?;
         let behind_it: f64 = ahead.iter().map(Segment::length_nm).sum();
-        turn_of(
-            ahead.first()?,
-            flown.to_go_nm(moving.at) - behind_it,
-            moving,
-        )
+        let to_go_nm = flown.to_go_nm(moving.at) - behind_it;
+        let mut turn = turn_of(ahead.first()?, to_go_nm, moving)?;
+        if let (1, Some(rest)) = (ahead.len(), &flown.row().next.turning) {
+            turn.change_deg += rest.turned_deg().abs();
+        }
+        Some(turn)
     }
 
     /// Whether the active leg lies on the final course, or the aircraft is about to come to it.
@@ -179,7 +187,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let is_in = |part| place.is_some_and(|place| self.plan.places(part).contains(&place));
         let arrival = self.plan.places(Part::Arrival);
         let has_begun = |place: usize| !arrival.is_empty() && place > arrival.start;
-        let is_on_procedure = is_in(Part::Departure) || place.is_some_and(has_begun);
+        let is_departing = is_in(Part::Departure) && !self.joined_direct;
+        let is_on_procedure = is_departing || place.is_some_and(has_begun);
         (reach.with_approach && is_in(Part::Approach))
             || (reach.with_procedures && is_on_procedure)
             || self.is_near_airport(here, reach)
@@ -191,7 +200,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let legs = self.plan.legs();
         let outside = self.active.as_ref().map(|active| &active.leg);
         let outside = outside.filter(|leg| self.active_place().is_none() && is_airport(leg));
-        let mut between = legs.iter().filter(|leg| is_airport(leg));
+        // An airport that the plan begins with is that of departure, which has its own distance.
+        let mut others = legs.iter().skip(1).filter(|leg| is_airport(leg));
         is_within(self.departure_airport(), reach.departure_nm)
             || is_within(
                 outside.map_or_else(|| self.destination_airport(), PlanLeg::known_end),
@@ -199,7 +209,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             )
             || (reach.airports == TerminalAirports::Every
                 && (is_within(self.destination_airport(), reach.destination_nm)
-                    || between.any(|leg| is_within(leg.known_end(), reach.destination_nm))))
+                    || others.any(|leg| is_within(leg.known_end(), reach.destination_nm))))
     }
 
     fn departure_airport(&self) -> Option<LatLon> {
@@ -212,13 +222,16 @@ impl<const LEGS: usize> Navigation<LEGS> {
         if let Some(end) = self.plan.destination() {
             return Some(end.airport.at);
         }
-        let mut landing = self.plan.legs().iter().rev();
+        let legs = self.plan.legs();
+        // An airport that others follow is that of departure where the plan begins with it.
+        let is_behind = |place: usize| place > 0 || legs.len() == 1;
+        let mut landing = legs.iter().enumerate().rev();
         // An approach ends at its missed approach point, beside the airport.
-        let last = landing.find(|leg| {
+        let last = landing.find(|(place, leg)| {
             let is_landing = leg.part() == Part::Approach && !leg.is_missed();
-            is_landing || is_airport(leg)
+            is_landing || (is_behind(*place) && is_airport(leg))
         });
-        last.and_then(PlanLeg::known_end)
+        last?.1.known_end()
     }
 
     /// The turn behind the end of the active leg, where that is flown over before it.
@@ -232,9 +245,14 @@ impl<const LEGS: usize> Navigation<LEGS> {
             leg: next.leg(),
             next: None,
         };
-        let next = Flown::take_up(pair, &flown.row().next, &moving.pace).ok()??;
-        let to_go_nm = flown.to_go_nm(moving.at);
-        turn_of(next.row().segments.first()?, to_go_nm, moving)
+        let begin = &flown.row().next;
+        let line = Flown::take_up(pair, begin, &moving.pace).ok()??;
+        let first = line.row().segments.first()?;
+        let turn = turn_of(first, flown.to_go_nm(moving.at), moving)?;
+        Some(TurnAhead {
+            change_deg: change_deg(&next, begin, first).unwrap_or(turn.by_deg),
+            ..turn
+        })
     }
 }
 
@@ -242,6 +260,26 @@ impl<const LEGS: usize> Navigation<LEGS> {
 fn is_airport(leg: &PlanLeg) -> bool {
     let point = leg.point();
     point.is_some_and(|point| point.kind == PointKind::Airport)
+}
+
+/// How far the course changes from `begin` to that of the line of `next`, whose first piece is the
+/// turn `first`. None where that turn is all of the change: onto a leg without a line of its own,
+/// and along one that is an arc and begins on the present course.
+fn change_deg(next: &PlanLeg, begin: &Begin, first: &Segment) -> Option<f64> {
+    let is_arc = match (next.leg().path(), first) {
+        (Path::Arc { centre, .. }, Segment::Arc { centre: about, .. }) => centre == about,
+        _ => false,
+    };
+    if is_arc || matches!(next.leg().path(), Path::Direct | Path::Heading { .. }) {
+        return None;
+    }
+    let onto_deg = next.figures(Before::Place(begin.at)).course_deg?;
+    let right_deg = wrap_180(onto_deg - begin.course_deg);
+    Some(match next.leg().turn {
+        // The leg says which way round, even if that is the longer one.
+        Some(_) => wrap_360(first.turned_deg().signum() * right_deg),
+        None => right_deg.abs(),
+    })
 }
 
 /// `piece`, if it is a turn, which begins in `to_go_nm`.
@@ -260,6 +298,7 @@ fn turn_of(piece: &Segment, to_go_nm: f64, moving: &Moving) -> Option<TurnAhead>
     Some(TurnAhead {
         side: turn,
         by_deg: sweep_deg.abs(),
+        change_deg: sweep_deg.abs(),
         bank_deg: turn_bank_deg(kt, radius_nm),
         to_go_nm: to_go_nm.max(0.0),
     })

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The turn that comes next, and the missed approach.
 
-use avionics_base::legs::{Side, turn_bank_deg};
+use avionics_base::legs::{Code, Given, Leg, Side, turn_bank_deg};
 
 use super::reach::REACH;
 use super::*;
@@ -48,6 +48,7 @@ fn the_turn_ahead_is_told_with_the_bank_it_takes() {
     let turn = flight.plan.turn_ahead(&moving).unwrap();
     assert_eq!(turn.side, Side::Right);
     close(turn.by_deg / 45.0, 1.0);
+    close(turn.change_deg / 90.0, 1.0);
     close(turn.bank_deg, turn_bank_deg(120.0, PACE.radius_nm()));
     // The corner is cut by one radius before the fix, as it turns by a right angle.
     let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
@@ -72,10 +73,88 @@ fn the_turn_ahead_is_told_with_the_bank_it_takes() {
 
 #[test]
 fn a_turn_behind_a_point_that_is_flown_over_is_ahead_too() {
+    let mut flight = over_and(away());
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert_eq!(turn.side, Side::Right);
+    // It swings beyond the line and comes back to it. The course changes by the right angle.
+    assert!(turn.by_deg > 95.0);
+    close(turn.change_deg / 90.0, 1.0);
+    let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
+    close(turn.to_go_nm, to_fix);
+    flight.command(&PlanCommand::Stop);
+    assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
+}
+
+#[test]
+fn the_change_behind_a_point_flown_over_goes_the_way_the_leg_says() {
+    let mut left = away();
+    left.leg.turn = Some(Side::Left);
+    let flight = over_and(left);
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert_eq!(turn.side, Side::Left);
+    close(turn.change_deg / 270.0, 1.0);
+    // Direct to the point no line is come back to: all of the turn is the change.
+    let mut direct = away();
+    direct.leg = direct.leg.directly();
+    let flight = over_and(direct);
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert!(turn.by_deg > 91.0);
+    close(turn.change_deg, turn.by_deg);
+}
+
+#[test]
+fn the_change_is_told_to_both_sides_and_along_an_arc() {
+    let to = |ident, at: LatLon| {
+        let place = point(ident, PointKind::Fix, at.lat_deg, at.lon_deg);
+        ProcedureLeg::to(place, FixRole::Enroute)
+    };
+    let flight = over_and(to("WEST", LatLon::new(0.5, -0.5)));
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert_eq!(turn.side, Side::Left);
+    close(turn.change_deg / 90.0, 1.0);
+    // An arc that begins on the present course is all of the change itself.
+    let centre = LatLon::new(0.5, 0.0).moved(90.0, 5.0);
+    let end = centre.moved(0.0, 5.0);
+    let given = Given {
+        fix: to("END", end).leg.fix().cloned(),
+        centre: Some(centre),
+        turn: Some(Side::Right),
+        ..Given::default()
+    };
+    let mut round = to("END", end);
+    round.leg = Leg::coded(Code::Rf, &given).unwrap();
+    let flight = over_and(round);
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    close(turn.change_deg / 90.0, 1.0);
+    close(turn.change_deg, turn.by_deg);
+}
+
+#[test]
+fn a_turn_onto_the_line_does_not_count_the_corner_behind_it() {
+    // Over OUT to the right, back to the left onto the line to AWAY, and there to the south.
+    let mut flight = over_and(away());
+    let south = point("SOUTH", PointKind::Fix, 0.2, 0.5);
+    let added = flight
+        .plan
+        .change(NOWHERE, |plan, numbers| plan.add(south, numbers));
+    added.unwrap();
+    let to_out = flight.at.distance_nm(LatLon::new(0.5, 0.0));
+    assert_eq!(flight.fly(to_out + 0.2), names(["AWAY"]));
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert_eq!(turn.side, Side::Left);
+    close(turn.change_deg, turn.by_deg);
+}
+
+/// To the east of OUT.
+fn away() -> ProcedureLeg {
+    ProcedureLeg::to(point("AWAY", PointKind::Fix, 0.5, 0.5), FixRole::Enroute)
+}
+
+/// To the north over OUT, and then along `away`.
+fn over_and(away: ProcedureLeg) -> Flight {
     let mut plan = Small::new(RULES, UnitNumber::ONLY);
     let mut over = leg("OUT", 0.5);
     over.leg.overfly = true;
-    let away = ProcedureLeg::to(point("AWAY", PointKind::Fix, 0.5, 0.5), FixRole::Enroute);
     let filled = plan.change(NOWHERE, |plan, numbers| {
         plan.set_origin(Some(airport("AAAA", 0.0)), numbers)?;
         let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT");
@@ -85,14 +164,7 @@ fn a_turn_behind_a_point_that_is_flown_over_is_ahead_too() {
     activate(&mut plan, 1, NOWHERE);
     let mut flight = Flight::new(plan, 0.2, 0.0, 0.0);
     flight.look();
-    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
-    assert_eq!(turn.side, Side::Right);
-    // It is flown back to the line, so more than the right angle.
-    assert!(turn.by_deg > 60.0);
-    let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
-    close(turn.to_go_nm, to_fix);
-    flight.command(&PlanCommand::Stop);
-    assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
+    flight
 }
 
 #[test]

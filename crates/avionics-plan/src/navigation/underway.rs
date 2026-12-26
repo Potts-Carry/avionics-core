@@ -93,9 +93,11 @@ impl<const LEGS: usize> Navigation<LEGS> {
                 break;
             };
             let (goes_missed, joined_inside) = (self.goes_missed, self.joined_inside);
+            let joined_direct = self.joined_direct;
             self.fly(next, Some(moving.at));
             self.goes_missed = goes_missed && self.has_missed_ahead();
             self.joined_inside = joined_inside && self.is_on_approach();
+            self.joined_direct = joined_direct;
             self.take_up(&begin, moving);
         }
         let active_changed = was.0 != self.active_place();

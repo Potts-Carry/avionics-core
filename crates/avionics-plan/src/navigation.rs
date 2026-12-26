@@ -130,6 +130,8 @@ pub struct Navigation<const LEGS: usize> {
     goes_missed: bool,
     /// A point behind the final fix was flown direct to, and the approach goes on from there.
     joined_inside: bool,
+    /// The crew has flown direct to a leg of the plan, and has activated none since.
+    joined_direct: bool,
     revision: Revision,
 }
 
@@ -147,6 +149,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             leaves_hold: false,
             goes_missed: false,
             joined_inside: false,
+            joined_direct: false,
             revision: Revision(0),
         }
     }
@@ -315,6 +318,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
         self.leaves_hold = false;
         self.goes_missed = false;
         self.joined_inside = false;
+        self.joined_direct = false;
     }
 
     fn set_sequence(&mut self, sequence: Sequence) {
