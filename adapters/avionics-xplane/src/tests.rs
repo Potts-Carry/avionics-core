@@ -44,6 +44,7 @@ impl Datarefs {
             ("sim/flightmodel/forces/g_side", 0.098),
             (&format!("{gauges}/airspeed_kts_pilot"), 104.0),
             (&format!("{gauges}/altitude_ft_stby"), 3_450.0),
+            ("sim/cockpit2/temperature/outside_air_temp_degc", 11.5),
             (
                 "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_stby",
                 29.921_26,
@@ -119,6 +120,8 @@ fn installation() -> Installation {
             turn: to(100.0),
             bearing: Range::new(0.0, 360.0).unwrap(),
             airspeed: Range::new(0.0, 400.0).unwrap(),
+            mach: Range::new(0.0, 1.0).unwrap(),
+            outside_temperature: Range::new(-90.0, 70.0),
             pressure_altitude: Range::new(-1_500.0, 50_000.0).unwrap(),
             vertical_speed: to(10_000.0),
             ground_speed: Range::new(0.0, 1_000.0).unwrap(),

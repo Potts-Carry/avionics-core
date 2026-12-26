@@ -41,6 +41,7 @@ fn every_value_finds_its_place_unit_and_sign() {
     assert_eq!(heading.magnetometer, State::Valid);
     close(air.airspeed, 104.0);
     close(air.pressure_altitude, 3_450.0);
+    close(air.outside_temperature, 11.5);
     close(track.true_track, 41.0);
     close(track.ground_speed, 97.192);
     let position = readings.position[0].read_at(AT);
@@ -90,14 +91,53 @@ fn each_message_is_of_the_instant_of_its_record_and_of_its_unit() {
     assert_eq!(pitch.state(), State::Failed(Failure::Silent));
 }
 
+/// As it was worked out by another program, of the airspeed and the pressure altitude.
+#[test]
+fn the_mach_number_goes_by_the_airspeed_and_the_pressure() {
+    let mach = |knots, feet| {
+        let mut datarefs = Datarefs::flying();
+        datarefs.set(&format!("{GAUGES}/airspeed_kts_pilot"), knots);
+        datarefs.set(&format!("{GAUGES}/altitude_ft_stby"), feet);
+        sensed(&datarefs).readings().air[0].read_at(AT).mach
+    };
+    for (knots, feet, wanted) in [
+        (104.0, 3_450.0, 0.167_393),
+        (330.7, 0.0, 0.499_941),
+        (0.0, 3_450.0, 0.0),
+        (-4.0, 3_450.0, 0.0),
+    ] {
+        let shown = mach(knots, feet).valid().unwrap().0;
+        assert!((shown - wanted).abs() < 2e-6, "{shown} is not {wanted}");
+    }
+    let beyond = State::Failed(Failure::OutOfRange);
+    for (knots, feet) in [(700.0, 0.0), (600.0, 30_000.0), (104.0, 90_000.0)] {
+        assert_eq!(mach(knots, feet).state(), beyond, "{knots} {feet}");
+    }
+    let mut datarefs = Datarefs::flying();
+    datarefs.set(&format!("{GAUGES}/airspeed_kts_pilot"), 700.0);
+    datarefs.set("sim/operation/failures/rel_g_asi", 6.0);
+    let failed = sensed(&datarefs).readings().air[0].read_at(AT).mach;
+    assert_eq!(failed.state(), State::Failed(Failure::Told));
+}
+
+/// X-Plane has a temperature for an aircraft without a thermometer too.
+#[test]
+fn without_a_thermometer_there_is_no_temperature() {
+    let mut fitted = installation();
+    fitted.ranges.outside_temperature = None;
+    let mut datarefs = Datarefs::flying();
+    datarefs.1 = fitted;
+    let sensed = Sensors::new(fitted).sense_at(&datarefs.record(), AT);
+    let air = sensed.readings().air[0].read_at(AT);
+    assert_eq!(air.outside_temperature.state(), State::NoData);
+    assert_eq!(air.mach.state(), State::Valid);
+}
+
 /// X-Plane has more than is read, and what is not read is not zero.
 #[test]
 fn what_xplane_does_not_give_has_no_data() {
     let sensed = sensed(&Datarefs::flying());
     let readings = sensed.readings();
-    let (_, _, air, _) = read(readings);
-    assert_eq!(air.mach.state(), State::NoData);
-    assert_eq!(air.outside_temperature.state(), State::NoData);
     let Airframe {
         gear_down, flaps, ..
     } = readings.airframe.unwrap().read_at(AT);
@@ -172,6 +212,8 @@ fn a_value_that_is_no_number_has_failed_and_takes_no_other_with_it() {
             datarefs.set(&format!("{GAUGES}/{path}"), not_a_number);
         }
         datarefs.set("sim/flightmodel/position/hpath", not_a_number);
+        let outside = "sim/cockpit2/temperature/outside_air_temp_degc";
+        datarefs.set(outside, not_a_number);
         datarefs.set("sim/flightmodel/failures/onground_any", f32::NAN);
         let sensed = sensed(&datarefs);
         let (attitude, heading, air, track) = read(sensed.readings());
@@ -180,11 +222,13 @@ fn a_value_that_is_no_number_has_failed_and_takes_no_other_with_it() {
             attitude.turn.state(),
             heading.magnetic.state(),
             air.airspeed.state(),
+            air.mach.state(),
+            air.outside_temperature.state(),
             air.pressure_altitude.state(),
             air.vertical_speed.state(),
             track.true_track.state(),
         ];
-        assert_eq!(states, [failed; 7]);
+        assert_eq!(states, [failed; 9]);
         close(attitude.bank, -10.0);
         close(track.ground_speed, 97.192);
         let airframe = sensed.readings().airframe.unwrap().read_at(AT);

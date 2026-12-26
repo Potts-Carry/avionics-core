@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use super::*;
+use crate::readings::Knots;
 
 /// ICAO Doc 7488 and U.S. Standard Atmosphere 1976, table I: geopotential metres and pascals.
 const ATMOSPHERE: [(f64, f64); 7] = [
@@ -99,6 +100,23 @@ fn an_indicator_follows_the_law_of_airspeed_indicators() {
 }
 
 const SEA: f64 = 101_325.0;
+
+#[test]
+fn an_airspeed_has_the_impact_pressure_that_shows_it() {
+    // The same figures as above, the other way.
+    let half = SEA / 0.843_0 - SEA;
+    for (knots, pascals, within) in [(0.0, 0.0, 0.0), (100.0, 1_630.3, 1.5), (330.7, half, 25.0)] {
+        let impact = impact_pressure(Knots(knots)).expect("subsonic");
+        close(impact, pascals, within);
+    }
+    for knots in [1.0, 60.0, 250.0, 661.0] {
+        let impact = impact_pressure(Knots(knots)).expect("subsonic");
+        close(airspeed(impact).expect("subsonic").0, knots, 1e-6);
+    }
+    for knots in [-1.0, 662.0, f64::NAN, f64::INFINITY] {
+        assert_eq!(impact_pressure(Knots(knots)), None, "{knots}");
+    }
+}
 
 #[test]
 fn a_ratio_of_pressures_has_the_mach_number_of_the_tables() {

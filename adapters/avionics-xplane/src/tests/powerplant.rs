@@ -303,16 +303,19 @@ fn what_is_fitted_has_to_fit_one_datagram() {
         ..all_sensors(0)
     };
     let twin = with(2, pistons(6));
+    let mut without_thermometer = twin;
+    without_thermometer.ranges.outside_temperature = None;
     let without_letters = Installation {
         letters: false,
         ..twin
     };
     for (fitted, values) in [
-        (with(1, pistons(4)), 143),
-        (with(1, all_sensors(4)), 150),
-        (with(2, turbines), 165),
-        (without_letters, 172),
-        (twin, 184),
+        (with(1, pistons(4)), 145),
+        (with(1, all_sensors(4)), 152),
+        (with(2, turbines), 167),
+        (without_letters, 174),
+        (without_thermometer, 184),
+        (twin, 186),
     ] {
         let mut paths = all(&fitted);
         assert_eq!(paths.len(), values);
@@ -322,7 +325,8 @@ fn what_is_fitted_has_to_fit_one_datagram() {
         match XPlane::open(address, fitted) {
             Ok(_) => assert!(values <= 183, "{values}"),
             Err(LinkError::TooMuch { asked, most }) => {
-                assert_eq!((asked, most), (184, 183));
+                assert_eq!((asked, most), (values, 183));
+                assert!(values > 183, "{values}");
             }
             Err(other) => panic!("{other}"),
         }

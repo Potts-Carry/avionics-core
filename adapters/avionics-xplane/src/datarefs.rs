@@ -43,6 +43,10 @@ pub(crate) const ALTITUDE: &str = "sim/cockpit2/gauges/indicators/altitude_ft_st
 pub(crate) const ALTITUDE_SETTING: &str =
     "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_stby";
 
+/// Degrees Celsius, by the thermometer in the cockpit.
+pub(crate) const OUTSIDE_TEMPERATURE: &str = "sim/cockpit2/temperature/outside_air_temp_degc";
+pub(crate) const THERMOMETER_FAILS: &str = "sim/operation/failures/rel_g_oat";
+
 pub(crate) const GROUND_SPEED: &str = "sim/flightmodel/position/groundspeed";
 pub(crate) const TRACK: &str = "sim/flightmodel/position/hpath";
 /// Where the aircraft is in X-Plane's world. It tells of no place that a receiver has found.
@@ -217,6 +221,9 @@ pub(crate) fn all(fitted: &Installation) -> Vec<String> {
             paths.extend(parts.map(|part| radio.of(part, index)));
         }
         paths.push(Radio::Com.of(Part::BoxFails, index));
+    }
+    if fitted.ranges.outside_temperature.is_some() {
+        paths.extend([OUTSIDE_TEMPERATURE, THERMOMETER_FAILS].map(ToOwned::to_owned));
     }
     paths.extend(fitted.pitch_trim.then(|| PITCH_TRIM.to_owned()));
     if fitted.transponder {
