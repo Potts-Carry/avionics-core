@@ -131,6 +131,20 @@ pub fn mach(impact_pa: f64, static_pa: f64) -> Option<Mach> {
     subsonic(impact_pa, static_pa).map(Mach)
 }
 
+/// How much warmer the still air `outside` is than the standard atmosphere at the pressure
+/// altitude `pressure`, degrees; colder below zero. None where [`static_pressure`] has none.
+#[must_use]
+pub fn above_standard(pressure: Feet, outside: Celsius) -> Option<Celsius> {
+    static_pressure(pressure)?;
+    let [least, greatest] = AIR_C;
+    if !(least..=greatest).contains(&outside.0) {
+        return None;
+    }
+    let metres = (pressure.0 / FEET_PER_METRE).min(TROPOPAUSE_M);
+    let standard_c = SEA_K - LAPSE_K_M * metres - FREEZING_K;
+    Some(Celsius(outside.0 - standard_c))
+}
+
 /// The speed through the air at the Mach number `mach`, up to one, in still air of the
 /// temperature `outside`: that of the air, not that at a probe which the flight warms.
 #[must_use]
