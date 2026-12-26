@@ -102,7 +102,7 @@ impl UnitPicture {
         film: &wgpu::Texture,
         draw: impl FnOnce(&mut wgpu::CommandEncoder) -> Result<(), GlassViewError>,
     ) -> Result<Self, GlassViewError> {
-        watched(device, || {
+        watched((device, queue), || {
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("host's unit picture"),
             });
