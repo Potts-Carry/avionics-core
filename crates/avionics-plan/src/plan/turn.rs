@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! A plan flown the other way, and whether two plans are the same way.
 
-use super::{Inverting, Placed, Plan};
+use super::{Inverting, Placed, Plan, TurnedAirway};
 use crate::ends::PlanEnd;
-use crate::leg::{Part, PlanLeg};
+use crate::leg::Part;
 use crate::refusal::PlanRefusal;
 
 impl<const LEGS: usize> Plan<LEGS> {
@@ -47,8 +47,15 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.approach = None;
         let places = 0..self.legs.len();
         let legs = self.legs.get_mut(places).unwrap_or_default();
-        legs.iter_mut().for_each(PlanLeg::join_enroute);
+        let keeps_airways = self.rules.turned_airway == TurnedAirway::StaysTogether;
+        for leg in legs.iter_mut() {
+            leg.join_enroute();
+            leg.turn_source(keeps_airways);
+        }
         legs.reverse();
+        if keeps_airways {
+            self.turn_airways();
+        }
         core::mem::swap(&mut self.origin, &mut self.destination);
         self.put_end(Part::Origin)?;
         self.put_end(Part::Destination)

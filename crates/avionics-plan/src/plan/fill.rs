@@ -278,8 +278,9 @@ impl<const LEGS: usize> Plan<LEGS> {
         let has_leg =
             part == Part::Origin || self.leads_to_destination(self.arrival.is_some(), approaches);
         let placed = self.end(part).as_ref().filter(|_| has_leg);
-        let leg = placed.map(|Placed { end, id }| {
-            let leg = PlanLeg::to(*id, part, end.point());
+        let leg = placed.map(|placed| {
+            let mut leg = PlanLeg::to(placed.id, part, placed.end.point());
+            leg.set_locked(placed.is_locked);
             if part == Part::Destination && approaches {
                 leg.flown_over()
             } else {
@@ -330,7 +331,11 @@ fn numbered(
 ) -> Result<Placed, PlanRefusal> {
     let id = kept_id(old, Some(&end)).or_else(|| numbers.next());
     let id = id.ok_or(PlanRefusal::NoNumber)?;
-    Ok(Placed { end, id })
+    Ok(Placed {
+        end,
+        id,
+        is_locked: false,
+    })
 }
 
 /// Whether `end` can take the place of `old`.

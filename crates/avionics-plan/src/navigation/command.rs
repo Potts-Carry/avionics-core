@@ -10,7 +10,7 @@ use super::underway::Sequence;
 use super::{ActiveLeg, Direct, Here, Navigation, Waits};
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
-use crate::plan::{Plan, Removal, Slot};
+use crate::plan::{Along, Plan, Removal, Slot};
 use crate::refusal::PlanRefusal;
 
 /// What the crew can ask of a plan that is flown.
@@ -28,7 +28,8 @@ pub enum PlanCommand {
         direct: Direct,
     },
     /// Flies direct to a point. If a leg of the plan ends there, that is the leg flown to, and
-    /// otherwise the plan does not go on from there.
+    /// otherwise the plan does not go on from there. Nor does it while a point of it is
+    /// [locked](Plan::is_locked), which is assumed.
     DirectToPoint {
         /// To what.
         point: NavPoint,
@@ -57,10 +58,21 @@ pub enum PlanCommand {
         /// The leg it comes behind.
         after: LegId,
     },
+    /// Puts a point on the way of the plan: see [`Plan::insert_along`]. On the leg that is flown it
+    /// has to lie ahead of the aircraft, and then it is flown to first, along the same line. An
+    /// altitude that was given with a direct course stays with the point behind it.
+    InsertAlong {
+        /// The leg at whose end it is measured.
+        of: LegId,
+        /// How far behind that it comes, nautical miles; below zero before it.
+        nm: f64,
+    },
     /// Takes a leg out: see [`Plan::remove`].
     Remove(LegId),
     /// Takes a part out: see [`Plan::remove_part`].
     RemovePart(Part),
+    /// Takes the airway of a leg out: see [`Plan::remove_airway`].
+    RemoveAirway(LegId),
     /// Turns the plan round: see [`Plan::invert`]. The point that is flown to stays the goal, and
     /// from there the flight goes on in the new order. That it stays is assumed. If it was in a
     /// procedure that is left out, [`ActiveRemoved`](crate::ActiveRemoved) decides, and the leg
@@ -103,6 +115,7 @@ enum Change<'a> {
     /// This point is.
     DirectToPoint(&'a NavPoint, Direct),
     Insert(Slot, &'a NavPoint),
+    InsertAlong(Along),
     Remove(Removal),
     Invert,
     Halt,
@@ -139,6 +152,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 if self.plan.places(Part::Origin).contains(&place) {
                     return Err(PlanRefusal::BeginsThere);
                 }
+                self.check_found()?;
                 Change::Fly(place)
             }
             PlanCommand::DirectTo { leg, direct } => {
@@ -146,6 +160,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 let leg = self.plan.legs().get(place);
                 let end = leg.and_then(PlanLeg::ends_at);
                 end.ok_or(PlanRefusal::NoPoint)?;
+                self.check_found()?;
                 check_direct(direct, given)?;
                 Change::DirectToLeg(place, *direct)
             }
@@ -159,6 +174,10 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             PlanCommand::InsertAfter { point, after } => {
                 Change::Insert(self.plan.slot_after(point, *after, &self.numbers)?, point)
             }
+            PlanCommand::InsertAlong { of, nm } => {
+                Change::InsertAlong(self.decide_along(*of, *nm, given)?)
+            }
+            PlanCommand::RemoveAirway(id) => Change::Remove(self.plan.removal_of_airway(*id)?),
             PlanCommand::Remove(id) => Change::Remove(self.plan.removal(*id)?),
             PlanCommand::RemovePart(part) => Change::Remove(self.plan.removal_of(*part)?),
             PlanCommand::Invert => {
@@ -216,6 +235,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 };
                 self.alter(here, fill).is_ok()
             }
+            Change::InsertAlong(along) => self.insert_along(along, here),
             Change::Remove(removal) => self.alter(here, |plan, _| plan.take_out(removal)).is_ok(),
             Change::Invert => self.turn_round(here),
             Change::Halt => {
@@ -263,6 +283,14 @@ impl<const LEGS: usize> Navigation<LEGS> {
             from: here.filter(|_| direct.course_deg.is_none()),
             direct: Some(direct),
         });
+    }
+
+    /// Without its points a plan is not flown.
+    fn check_found(&self) -> Result<(), PlanRefusal> {
+        if self.plan.is_locked() {
+            return Err(PlanRefusal::Locked);
+        }
+        Ok(())
     }
 
     fn decide_stop(&self) -> Result<Change<'static>, PlanRefusal> {
@@ -315,9 +343,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
         }
         check_direct(&direct, here)?;
         match self.place_ending_at(point) {
-            Some(place) => Ok(Change::DirectToLeg(place, direct)),
-            None if self.numbers.has(1) => Ok(Change::DirectToPoint(point, direct)),
-            None => Err(PlanRefusal::NoNumber),
+            Some(place) if !self.plan.is_locked() => Ok(Change::DirectToLeg(place, direct)),
+            _ if self.numbers.has(1) => Ok(Change::DirectToPoint(point, direct)),
+            _ => Err(PlanRefusal::NoNumber),
         }
     }
 
@@ -339,6 +367,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let active = self.active.as_ref();
         let active = active.filter(|active| active.direct.is_some());
         active.ok_or(PlanRefusal::NoDirect)?;
+        self.check_found()?;
         if !self.plan.ends_are_bound() && !self.plan.has_way() {
             return Ok(Change::Stop);
         }

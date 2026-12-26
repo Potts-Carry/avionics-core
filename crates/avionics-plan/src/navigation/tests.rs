@@ -14,6 +14,7 @@ use crate::{
 
 mod direct;
 mod edits;
+mod locked;
 mod replaced;
 mod underway;
 mod whole;

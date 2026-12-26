@@ -2,8 +2,11 @@
 // Copyright (C) 2026 Fang Luo
 //! The plan itself.
 
+mod airway;
+mod along;
 mod edit;
 mod fill;
+mod look_up;
 mod row;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -12,7 +15,7 @@ mod turn;
 use core::ops::Range;
 
 use avionics_base::memory::List;
-use avionics_base::navdata::ProcedureKind;
+use avionics_base::navdata::{AltitudeLimit, ProcedureKind};
 
 use super::ends::PlanEnd;
 use super::figures::{Before, Distance, LegFigures, along_row};
@@ -20,6 +23,8 @@ use super::leg::{Part, PlanLeg};
 use super::numbers::LegId;
 use super::procedure::LoadedProcedure;
 
+pub use airway::PlanAirway;
+pub(crate) use along::{Along, WayBack};
 pub(crate) use edit::{Removal, Slot};
 
 /// What becomes of the leg to the destination when an approach is loaded.
@@ -51,6 +56,17 @@ pub enum Inverting {
     NoApproach,
     /// They are left out.
     LeavesThemOut,
+}
+
+/// What becomes of the airways of a plan that is turned round. Whether they may be flown that way
+/// only the database knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TurnedAirway {
+    /// Its points stand for themselves.
+    BecomesPoints,
+    /// It stays one, and is entered where it was left, which is assumed. Not all of it does where it was entered at
+    /// the origin or in a procedure.
+    StaysTogether,
 }
 
 /// To what the airport of a procedure belongs.
@@ -88,6 +104,8 @@ pub struct PlanRules {
     pub active_removed: ActiveRemoved,
     /// What the procedures of a plan do when it is turned round.
     pub inverting: Inverting,
+    /// What becomes of the airways of a plan that is turned round.
+    pub turned_airway: TurnedAirway,
     /// To what the airport of a procedure belongs.
     pub procedure_airport: ProcedureAirport,
     /// What becomes of the missed approach that is flown when another approach is loaded.
@@ -100,6 +118,8 @@ pub struct PlanRules {
 struct Placed {
     end: PlanEnd,
     id: LegId,
+    /// Its airport was not found when it was looked up.
+    is_locked: bool,
 }
 
 /// A flight plan of up to `LEGS` legs, those to its two ends among them.
@@ -211,6 +231,15 @@ impl<const LEGS: usize> Plan<LEGS> {
     pub fn to_landing(&self) -> Range<usize> {
         let last = self.legs.iter().rposition(|leg| !leg.is_missed());
         0..last.map_or(0, |last| last.saturating_add(1))
+    }
+
+    /// Gives the leg at `place` an altitude of the crew.
+    pub(crate) fn set_altitude(&mut self, place: usize, limit: AltitudeLimit) {
+        let leg = self.legs.get_mut(place..place.saturating_add(1));
+        let leg = leg.and_then(<[PlanLeg]>::first_mut);
+        if let Some(leg) = leg {
+            leg.set_altitude(limit);
+        }
     }
 
     /// Where the missed approach ends in which the leg `id` lies. None: it is no such leg.
