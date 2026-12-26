@@ -95,3 +95,27 @@ quantity! {
         (-1.0..=1.0).contains(&value)
     }
 }
+quantity! {
+    /// A speed of rotation, revolutions a minute.
+    RevolutionsPerMinute
+}
+quantity! {
+    /// A part of what something is made for, per cent. It can be more than all of it.
+    Percent
+}
+quantity! {
+    /// A pressure, inches of mercury.
+    InchesOfMercury
+}
+quantity! {
+    /// A pressure, pounds per square inch.
+    PoundsPerSquareInch
+}
+quantity! {
+    /// A weight, pounds.
+    Pounds
+}
+quantity! {
+    /// What flows by weight, pounds an hour.
+    PoundsPerHour
+}

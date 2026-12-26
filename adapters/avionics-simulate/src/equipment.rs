@@ -19,6 +19,8 @@ pub(crate) fn airframe(at: Time, now: &AirframeArticulation) -> Message<Airframe
         on_ground: Reading::told(now.gear_wow.contains(&true)),
         gear_down: Reading::told((0..3).all(|leg| now.gear_leg_pos(leg) >= LOCKED)),
         flaps: within(now.flap_deg, 0.0, 90.0),
+        // The simulator tells the angle of the tab, and not of how much way that is.
+        pitch_trim: Reading::no_data(),
     };
     Message::measured(at, UnitKind::Airframe, 1, body)
 }
