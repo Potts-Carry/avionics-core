@@ -241,3 +241,24 @@ fn a_point_that_is_left_beside_itself_is_passed_over() {
     assert_eq!(flown.next_place(), Some(3));
     assert_eq!(flown.plan().figures().nth(2).unwrap().nm, Some(0.0));
 }
+
+#[test]
+fn a_point_is_put_behind_a_leg_or_refused_beforehand() {
+    let mut flown = small();
+    activate(&mut flown, 2, NOWHERE);
+    let mut behind = |place: usize| {
+        let command = PlanCommand::InsertAfter {
+            point: fix("NEW", 2.5),
+            after: id(&flown, place),
+        };
+        let may = can(&flown, &command, &NOWHERE);
+        let done = carry_out(&mut flown, &command, &NOWHERE);
+        assert_eq!(may, done.map(drop));
+        done
+    };
+    assert_eq!(behind(3), Err(PlanRefusal::EndsThere));
+    let outcome = behind(2).unwrap();
+    assert!(outcome.plan_changed && !outcome.active_changed);
+    let next = flown.next_place().unwrap();
+    assert_eq!(&*flown.plan().legs()[next].point().unwrap().ident, "NEW");
+}

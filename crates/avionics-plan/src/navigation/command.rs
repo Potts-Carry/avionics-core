@@ -50,6 +50,13 @@ pub enum PlanCommand {
         /// The leg it comes before. None: at the end of the enroute part.
         before: Option<LegId>,
     },
+    /// Puts a point into the plan behind a leg: see [`Plan::insert_after`].
+    InsertAfter {
+        /// The point.
+        point: NavPoint,
+        /// The leg it comes behind.
+        after: LegId,
+    },
     /// Takes a leg out: see [`Plan::remove`].
     Remove(LegId),
     /// Takes a part out: see [`Plan::remove_part`].
@@ -148,6 +155,9 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             PlanCommand::CancelDirect => self.decide_cancel(*given)?,
             PlanCommand::Insert { point, before } => {
                 Change::Insert(self.plan.slot(point, *before, &self.numbers)?, point)
+            }
+            PlanCommand::InsertAfter { point, after } => {
+                Change::Insert(self.plan.slot_after(point, *after, &self.numbers)?, point)
             }
             PlanCommand::Remove(id) => Change::Remove(self.plan.removal(*id)?),
             PlanCommand::RemovePart(part) => Change::Remove(self.plan.removal_of(*part)?),

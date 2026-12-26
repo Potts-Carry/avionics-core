@@ -55,6 +55,25 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.fill(slot, point, numbers)
     }
 
+    /// Puts `point` behind the leg `after`. Within a departure, and anywhere behind a leg of an
+    /// arrival, it becomes a leg of the procedure, which is a changed one then. Behind the last
+    /// leg of a departure it begins the enroute part.
+    ///
+    /// # Errors
+    ///
+    /// The plan has no such leg or its destination is there, it is a leg of an approach, the point
+    /// would stand beside itself, it is not on the Earth, or there is no room or no number for its
+    /// leg.
+    pub fn insert_after(
+        &mut self,
+        point: NavPoint,
+        after: LegId,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let slot = self.slot_after(&point, after, numbers)?;
+        self.fill(slot, point, numbers)
+    }
+
     /// Takes the leg `id` out. The last leg of a procedure takes the procedure along, and the leg
     /// at an end of the plan that end.
     ///
@@ -91,6 +110,30 @@ impl<const LEGS: usize> Plan<LEGS> {
             Some(id) => self.slot_before(id)?,
             None => self.slot_behind(Part::Enroute),
         };
+        self.check_slot(slot, point, numbers)?;
+        Ok(slot)
+    }
+
+    /// Where `point` would go behind the leg `after`.
+    pub(crate) fn slot_after(
+        &self,
+        point: &NavPoint,
+        after: LegId,
+        numbers: &Numbers,
+    ) -> Result<Slot, PlanRefusal> {
+        let place = self.place_of(after).ok_or(PlanRefusal::NoSuchLeg)?;
+        let leg = self.legs.get(place).ok_or(PlanRefusal::NoSuchLeg)?;
+        let place = place.saturating_add(1);
+        let is_last = self.places(leg.part()).end == place;
+        let part = match leg.part() {
+            Part::Origin if self.departure.is_some() => Part::BeforeDeparture,
+            Part::Origin => Part::Enroute,
+            Part::Departure if is_last => Part::Enroute,
+            Part::Destination if self.destination.is_some() => return Err(PlanRefusal::EndsThere),
+            Part::Approach => return Err(PlanRefusal::PartOfApproach),
+            part => part,
+        };
+        let slot = Slot { place, part };
         self.check_slot(slot, point, numbers)?;
         Ok(slot)
     }
@@ -144,6 +187,7 @@ impl<const LEGS: usize> Plan<LEGS> {
             Part::Approach if !is_first => return Err(PlanRefusal::PartOfApproach),
             Part::Arrival | Part::Destination | Part::Approach => match behind.map(PlanLeg::part) {
                 Some(Part::Arrival) => Part::Arrival,
+                Some(Part::Destination) if self.has_airport_behind() => Part::Destination,
                 Some(Part::Destination) => return Err(PlanRefusal::PartOfApproach),
                 _ => Part::Enroute,
             },

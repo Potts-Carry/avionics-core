@@ -193,7 +193,8 @@ impl<const LEGS: usize> Plan<LEGS> {
             return Err(PlanRefusal::NoNumber);
         }
         let placed = end.map(|end| numbered(old, end, numbers)).transpose()?;
-        if kind == ProcedureKind::Arrival || (keeps_airport && placed.is_some()) {
+        let is_other = kind == ProcedureKind::Arrival && !self.has_behind(procedure.airport);
+        if is_other || (placed.is_some() && at_end == Part::Destination) {
             self.put_airport_back();
         }
         if placed.is_some() {
