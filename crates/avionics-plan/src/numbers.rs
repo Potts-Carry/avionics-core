@@ -2,12 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! The numbers that legs are known by.
 
-/// The number of a display unit among those that share a plan.
+/// The number of whoever makes legs of a plan that others may get: a navigation of this display
+/// unit or of another one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct UnitNumber(u8);
 
 impl UnitNumber {
-    /// For a plan that no other unit has a copy of.
+    /// For the only one there is.
     pub const ONLY: Self = Self(0);
 
     /// The unit `number`, up to 15.
@@ -31,7 +32,8 @@ impl LegId {
     pub(crate) const SPARE: Self = Self(0);
 }
 
-/// Gives the numbers for all plans of a unit, each of them once as long as the unit has power.
+/// Gives the numbers of a navigation or of a plan that is worked on beside it, each of them once
+/// as long as the unit has power.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Numbers {
     unit: UnitNumber,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 //! The flight plan: where it begins and ends, the procedures in it, and its legs in the order
-//! they are flown.
+//! they are flown. A [`Navigation`] holds one and says which leg of it is flown.
 //!
 //! It reads no sensor, file or clock, asks no database, knows no display and has no words for
 //! one, and needs neither an operating system nor a memory allocator.
@@ -15,6 +15,7 @@ extern crate std;
 mod ends;
 mod figures;
 mod leg;
+mod navigation;
 mod numbers;
 mod plan;
 mod procedure;
@@ -23,6 +24,7 @@ mod refusal;
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
+pub use navigation::{ActiveLeg, Here, Navigation, PlanChange, PlanCommand, Progress};
 pub use numbers::{LegId, Numbers, UnitNumber};
 pub use plan::{DestinationLeg, Plan, PlanRules};
 pub use procedure::{LoadedProcedure, ProcedureName};

@@ -4,7 +4,7 @@
 
 mod fill;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use core::ops::Range;
 

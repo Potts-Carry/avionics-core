@@ -39,6 +39,18 @@ impl Distance {
         is_whole: true,
     };
 
+    /// Straight from `here` to `to`, as far as both are known.
+    pub(crate) fn straight(here: Option<LatLon>, to: Option<LatLon>) -> LegFigures {
+        let ends = here.zip(to);
+        let nm = ends.map(|(from, to)| from.distance_nm(to));
+        let apart = ends.filter(|_| nm.is_some_and(|nm| nm > SAME_NM));
+        LegFigures {
+            course_deg: apart.map(|(from, to)| from.course_deg(to)),
+            nm,
+            is_gap: nm.is_none(),
+        }
+    }
+
     pub(crate) fn along(legs: impl Iterator<Item = LegFigures>) -> Self {
         legs.fold(Self::NONE, |way, leg| Self {
             nm: way.nm + leg.nm.unwrap_or(0.0),
