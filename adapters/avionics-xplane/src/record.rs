@@ -6,6 +6,7 @@ use std::num::NonZeroU64;
 
 use crate::datarefs::{CLOCK, PAUSED, REPLAY, RUN, all};
 use crate::error::RecordError;
+use crate::installation::Installation;
 use crate::wire;
 
 /// How many records a second X-Plane is asked for. It sends one with the first frame that is
@@ -18,22 +19,27 @@ const GREATEST_RUN: f64 = 16_777_215.0;
 /// What X-Plane writes for a failure that is there. The numbers below it say how it may come.
 const HAS_FAILED: f64 = 6.0;
 
-/// The datagrams that ask X-Plane for a record a frame, in the order of their numbers. It is
+/// The most values that X-Plane 12.4.4 sends in one datagram. It sends the rest in another, and
+/// nothing says that the two are of the same frame.
+pub(crate) const MOST: usize = 183;
+
+/// The datagrams that ask X-Plane for a record a frame of what is `fitted`, in the order of
+/// their numbers. It is
 /// to be given some of them at a time: it takes about 140 a frame, and loses what comes faster
 /// than it reads.
 #[must_use]
-pub fn requests() -> Vec<Vec<u8>> {
-    ask(PER_S)
+pub fn requests(fitted: &Installation) -> Vec<Vec<u8>> {
+    ask(PER_S, fitted)
 }
 
 /// The datagrams that end it.
 #[must_use]
-pub fn silences() -> Vec<Vec<u8>> {
-    ask(0)
+pub fn silences(fitted: &Installation) -> Vec<Vec<u8>> {
+    ask(0, fitted)
 }
 
-fn ask(per_s: u32) -> Vec<Vec<u8>> {
-    let numbered = all().into_iter().enumerate();
+fn ask(per_s: u32, fitted: &Installation) -> Vec<Vec<u8>> {
+    let numbered = all(fitted).into_iter().enumerate();
     numbered
         .map(|(index, path)| wire::ask(&path, index, per_s))
         .collect()
@@ -47,16 +53,16 @@ pub struct Record {
 }
 
 impl Record {
-    /// Reads the `datagram` X-Plane sent.
+    /// Reads the `datagram` that X-Plane sent of what is `fitted`.
     ///
     /// # Errors
     ///
     /// Returns [`RecordError`] when it is not all that was asked for. Nothing of it can be used
     /// then, since the rest would be of another moment.
-    pub fn read(datagram: &[u8]) -> Result<Self, RecordError> {
+    pub fn read(datagram: &[u8], fitted: &Installation) -> Result<Self, RecordError> {
         let length = datagram.len();
         let sent = wire::values(datagram).ok_or(RecordError::Foreign { length })?;
-        let paths = all();
+        let paths = all(fitted);
         let mut found: Vec<Option<f32>> = vec![None; paths.len()];
         for (index, value) in sent {
             if let Some(place) = found.get_mut(index) {

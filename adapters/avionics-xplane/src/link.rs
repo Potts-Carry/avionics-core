@@ -10,7 +10,8 @@ use std::time::{Duration, Instant};
 use tracing::{debug, info, warn};
 
 use crate::error::{LinkError, RecordError};
-use crate::record::{Record, requests, silences};
+use crate::installation::Installation;
+use crate::record::{MOST, Record, requests, silences};
 
 /// The longest wait for a record.
 pub const PATIENCE: Duration = Duration::from_millis(20);
@@ -29,6 +30,8 @@ const DEAF: Duration = Duration::from_secs(1);
 pub(crate) struct Link {
     socket: UdpSocket,
     xplane: SocketAddr,
+    /// What is asked for goes by it.
+    fitted: Installation,
     buffer: Vec<u8>,
     /// Requests that are still to be sent.
     asking: VecDeque<Vec<u8>>,
@@ -41,7 +44,7 @@ pub(crate) struct Link {
 }
 
 impl Link {
-    pub(crate) fn open(xplane: SocketAddr) -> Result<Self, LinkError> {
+    pub(crate) fn open(xplane: SocketAddr, fitted: Installation) -> Result<Self, LinkError> {
         let failed = |source| LinkError::Connect {
             address: xplane,
             source,
@@ -50,12 +53,17 @@ impl Link {
         if !xplane.ip().is_loopback() {
             return Err(LinkError::Elsewhere { address: xplane });
         }
+        let asked = requests(&fitted).len();
+        if asked > MOST {
+            return Err(LinkError::TooMuch { asked, most: MOST });
+        }
         let socket = UdpSocket::bind((xplane.ip(), 0)).map_err(failed)?;
         socket.set_read_timeout(Some(PATIENCE)).map_err(failed)?;
         info!(address = %xplane, "asking X-Plane for its datarefs");
         Ok(Self {
             socket,
             xplane,
+            fitted,
             buffer: vec![0; DATAGRAM],
             asking: VecDeque::new(),
             asked: None,
@@ -69,7 +77,7 @@ impl Link {
     fn ask(&mut self, now: Instant, deaf: bool) {
         let since = self.asked.map(|asked| now.saturating_duration_since(asked));
         if deaf && self.asking.is_empty() && since.is_none_or(|since| since >= ASK_AGAIN) {
-            self.asking = requests().into();
+            self.asking = requests(&self.fitted).into();
             self.asked = Some(now);
         }
         let some = self.asking.len().min(AT_A_TIME);
@@ -119,7 +127,7 @@ impl Link {
             return Ok(None);
         }
         let datagram = self.buffer.get(..length).unwrap_or_default();
-        match Record::read(datagram) {
+        match Record::read(datagram, &self.fitted) {
             Ok(record) => Ok(Some(record)),
             // Some of the requests are still on their way, or were lost. Without a whole record
             // everything is asked for again.
@@ -146,7 +154,7 @@ impl Link {
 /// X-Plane is told that nobody listens any more.
 impl Drop for Link {
     fn drop(&mut self) {
-        for some in silences().chunks(AT_A_TIME) {
+        for some in silences(&self.fitted).chunks(AT_A_TIME) {
             self.send(some);
             std::thread::sleep(PATIENCE);
         }

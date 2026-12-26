@@ -4,6 +4,10 @@
 //! `DataRefs.txt`; where that says nothing, or the wrong thing, they were measured on
 //! X-Plane 12.4.4 in a light single.
 
+pub(crate) mod powerplant;
+
+use crate::installation::Installation;
+
 /// How long this flight has lasted, seconds. It stands still in a pause and begins anew with
 /// every flight.
 pub(crate) const CLOCK: &str = "sim/time/total_flight_time_sec";
@@ -37,6 +41,8 @@ pub(crate) const HEIGHT: &str = "sim/flightmodel/position/elevation";
 pub(crate) const CLIMB: &str = "sim/flightmodel/position/local_vy";
 
 pub(crate) const ON_GROUND: &str = "sim/flightmodel/failures/onground_any";
+/// Above zero for nose up, as a share of its way.
+pub(crate) const PITCH_TRIM: &str = "sim/cockpit2/controls/elevator_trim";
 
 /// What magnetic variation is reckoned of: the true and the magnetic heading of the aircraft in
 /// X-Plane's own world. Both have a sign that is sure; the sign of its variation is told nowhere.
@@ -183,8 +189,8 @@ impl Radio {
     }
 }
 
-/// All that are read, in the order of their numbers.
-pub(crate) fn all() -> Vec<String> {
+/// All that are read of what is `fitted`, in the order of their numbers.
+pub(crate) fn all(fitted: &Installation) -> Vec<String> {
     let mut paths: Vec<String> = SINGLE.iter().map(ToString::to_string).collect();
     paths.extend((0..BUSES).flat_map(|n| [Bus::Volts, Bus::Load].map(|what| what.of(n))));
     for index in 0..RADIOS {
@@ -194,5 +200,7 @@ pub(crate) fn all() -> Vec<String> {
         }
         paths.push(Radio::Com.of(Part::BoxFails, index));
     }
+    paths.extend(fitted.pitch_trim.then(|| PITCH_TRIM.to_owned()));
+    paths.extend(powerplant::all(&fitted.powerplant));
     paths
 }
