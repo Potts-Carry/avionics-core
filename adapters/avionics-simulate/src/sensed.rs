@@ -3,7 +3,7 @@
 //! What the units said last.
 
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Heading, Message, Position, Readings, Servo, Track,
+    AirData, Airframe, Attitude, Heading, Message, Position, Readings, Servo, Track, Variation,
 };
 
 use crate::powerplant::Heard;
@@ -17,6 +17,7 @@ pub struct Sensed {
     pub(crate) air: Vec<Message<AirData>>,
     pub(crate) position: Vec<Message<Position>>,
     pub(crate) track: Vec<Message<Track>>,
+    pub(crate) variation: Option<Message<Variation>>,
     pub(crate) airframe: Option<Message<Airframe>>,
     pub(crate) servos: Vec<Message<Servo>>,
     pub(crate) powerplant: Heard,
@@ -32,6 +33,7 @@ impl Sensed {
             air: &self.air,
             position: &self.position,
             track: &self.track,
+            variation: self.variation,
             airframe: self.airframe,
             servos: &self.servos,
             engines: &self.powerplant.engines,

@@ -23,6 +23,7 @@ mod equipment;
 mod flight;
 mod powerplant;
 mod satellites;
+mod variation;
 
 fn range<Q: Quantity>(least: f64, greatest: f64) -> Range<Q> {
     Range::new(least, greatest).expect("a range")

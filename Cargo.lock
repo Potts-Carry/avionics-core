@@ -172,8 +172,11 @@ dependencies = [
  "sim-core",
  "sim-geo",
  "sim-gnss",
+ "sim-indicate",
  "sim-navaids",
  "sim-rf",
+ "world-core",
+ "world-geomag",
 ]
 
 [[package]]
