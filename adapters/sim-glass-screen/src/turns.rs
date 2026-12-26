@@ -37,7 +37,7 @@ impl Turns {
             found.map(|(place, _)| place)
         };
         // First come those behind the last one, then it begins again at the front.
-        let in_turn = |place: &usize| (self.last.is_some_and(|last| *place <= last), *place);
+        let in_turn = |place: &usize| (self.last.is_some_and(|last| *place < last), *place);
         let next = if due.contains(&Due::Now) {
             None
         } else {
