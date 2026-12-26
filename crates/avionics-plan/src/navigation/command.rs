@@ -188,6 +188,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 if let Some(leg) = self.plan.legs().get(place) {
                     let leg = leg.flown(Some(direct));
                     self.fly_direct(leg, direct, here.at);
+                    self.joined_inside = self.is_inside_final(place);
                 }
                 false
             }

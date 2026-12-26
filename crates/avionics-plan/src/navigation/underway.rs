@@ -92,9 +92,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
             let Some(next) = next.filter(|_| self.sequence == Sequence::Running) else {
                 break;
             };
-            let goes_missed = self.goes_missed;
+            let (goes_missed, joined_inside) = (self.goes_missed, self.joined_inside);
             self.fly(next, Some(moving.at));
             self.goes_missed = goes_missed && self.has_missed_ahead();
+            self.joined_inside = joined_inside && self.is_on_approach();
             self.take_up(&begin, moving);
         }
         let active_changed = was.0 != self.active_place();
@@ -242,7 +243,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
     }
 
     /// The leg the line leads into behind the active one, as it is flown.
-    fn goes_on_to(&self) -> Option<PlanLeg> {
+    pub(super) fn goes_on_to(&self) -> Option<PlanLeg> {
         if self.is_at_missed_point() || self.sequence != Sequence::Running {
             return None;
         }

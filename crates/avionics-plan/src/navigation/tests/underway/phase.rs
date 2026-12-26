@@ -1,129 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The phases of a flight, and the turn that comes next.
+//! The turn that comes next, and the missed approach.
 
 use avionics_base::legs::{Side, turn_bank_deg};
 
+use super::reach::REACH;
 use super::*;
-use crate::{FlightPhase, MissedApproach, PhaseReach, ProcedureAirport};
-
-const REACH: PhaseReach = PhaseReach {
-    terminal_nm: 30.0,
-    approach_nm: 2.0,
-};
+use crate::{FlightPhase, MissedApproach};
 
 /// `nm` south of a latitude.
-fn before(lat_deg: f64, nm: f64) -> LatLon {
+pub(super) fn before(lat_deg: f64, nm: f64) -> LatLon {
     LatLon::new(lat_deg, 0.0).moved(180.0, nm)
 }
 
 /// With the approach to BBBB: IAFIX, FAFIX, RW36, HOLDS and the hold there.
-fn with_approach(rules: PlanRules) -> Small {
+pub(super) fn with_approach(rules: PlanRules) -> Small {
     let mut plan = small_by(rules);
     let approach = procedure(ProcedureKind::Approach, "BBBB", "R36");
     plan.load(NOWHERE, approach, None, &approach_legs())
         .unwrap();
     plan
-}
-
-#[test]
-fn the_phase_follows_the_distance_to_the_airports_and_the_leg() {
-    use FlightPhase::{Approach, Enroute, MissedApproach, Terminal};
-    let mut plan = with_approach(RULES);
-    assert_eq!(plan.phase(before(1.0, 0.0), &REACH), None);
-    let near = LatLon::new(0.0, 0.0).moved(0.0, 29.9);
-    let away = LatLon::new(0.0, 0.0).moved(0.0, 30.1);
-    for (place, at, phase) in [
-        (1, near, Terminal),
-        (1, away, Enroute),
-        (2, before(4.0, 30.1), Enroute),
-        (2, before(4.0, 29.9), Terminal),
-        // An approach is no leg between airports, however far it begins.
-        (3, before(2.0, 0.0), Terminal),
-        (4, before(3.9, 2.1), Terminal),
-        (4, before(3.9, 1.9), Approach),
-        // Behind the final fix, however long the way is.
-        (5, before(3.9, 0.0), Approach),
-        (6, before(4.1, 0.0), MissedApproach),
-        (7, before(4.3, 0.0), MissedApproach),
-    ] {
-        activate(&mut plan, place, Here { at: Some(at) });
-        assert_eq!(plan.phase(at, &REACH), Some(phase), "{place}");
-    }
-}
-
-#[test]
-fn a_runway_flown_direct_to_from_afar_is_no_approach_yet() {
-    let mut plan = with_approach(RULES);
-    let far = before(4.0, 20.0);
-    let command = PlanCommand::DirectTo {
-        leg: id(&plan, 5),
-        direct: Direct::default(),
-    };
-    assert!(carry_out(&mut plan, &command, &Here { at: Some(far) }).is_ok());
-    assert_eq!(plan.phase(far, &REACH), Some(FlightPhase::Terminal));
-    let near = before(4.0, 1.9);
-    assert_eq!(plan.phase(near, &REACH), Some(FlightPhase::Approach));
-    // Beyond it, where the plan waits for the crew.
-    let mut flight = Flight::new(plan, 3.99, 0.0, 0.0);
-    assert!(flight.fly(5.0).is_empty());
-    assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
-    let phase = flight.plan.phase(flight.at, &REACH);
-    assert_eq!(phase, Some(FlightPhase::Approach));
-}
-
-#[test]
-fn an_airport_outside_the_plan_has_a_terminal_area_too() {
-    let mut plan = small();
-    let command = PlanCommand::DirectToPoint {
-        point: airport("CCCC", 2.0).airport,
-        direct: Direct::default(),
-    };
-    let far = before(2.0, 40.0);
-    assert!(carry_out(&mut plan, &command, &Here { at: Some(far) }).is_ok());
-    assert_eq!(plan.phase(far, &REACH), Some(FlightPhase::Enroute));
-    let near = before(2.0, 20.0);
-    assert_eq!(plan.phase(near, &REACH), Some(FlightPhase::Terminal));
-}
-
-#[test]
-fn an_approach_without_a_final_fix_begins_near_its_runway() {
-    let mut plan = Small::new(ROW, UnitNumber::ONLY);
-    let legs = [
-        ProcedureLeg::to(fix("IAFIX", 3.0), FixRole::Initial),
-        ProcedureLeg::to(fix("RW36", 4.0), FixRole::MissedApproachPoint),
-    ];
-    let approach = procedure(ProcedureKind::Approach, "BBBB", "R36");
-    let filled = plan.change(NOWHERE, |plan, numbers| {
-        plan.add(fix("ONE", 3.2), numbers)?;
-        plan.load(approach, &legs, numbers)
-    });
-    filled.unwrap();
-    // The plan has no point for the airport. Its missed approach point tells where that is.
-    let at = before(3.2, 0.0);
-    let reach = PhaseReach {
-        terminal_nm: 50.0,
-        ..REACH
-    };
-    activate(&mut plan, 0, Here { at: Some(at) });
-    assert_eq!(plan.phase(at, &reach), Some(FlightPhase::Terminal));
-    assert_eq!(plan.phase(at, &REACH), Some(FlightPhase::Enroute));
-    for (nm, phase) in [(2.1, FlightPhase::Terminal), (1.9, FlightPhase::Approach)] {
-        let at = before(4.0, nm);
-        activate(&mut plan, 2, Here { at: Some(at) });
-        assert_eq!(plan.phase(at, &REACH), Some(phase));
-    }
-}
-
-#[test]
-fn a_destination_behind_an_approach_has_its_terminal_area() {
-    let mut plan = small();
-    let legs = [ProcedureLeg::to(fix("VISUAL", 3.0), FixRole::Initial)];
-    let approach = procedure(ProcedureKind::Approach, "BBBB", "VIS");
-    plan.load(NOWHERE, approach, None, &legs).unwrap();
-    let at = before(4.0, 20.0);
-    activate(&mut plan, 2, Here { at: Some(at) });
-    assert_eq!(plan.phase(at, &REACH), Some(FlightPhase::Terminal));
 }
 
 /// From AAAA to the north, and at ONE to the east.
@@ -175,12 +71,47 @@ fn the_turn_ahead_is_told_with_the_bank_it_takes() {
 }
 
 #[test]
+fn a_turn_behind_a_point_that_is_flown_over_is_ahead_too() {
+    let mut plan = Small::new(RULES, UnitNumber::ONLY);
+    let mut over = leg("OUT", 0.5);
+    over.leg.overfly = true;
+    let away = ProcedureLeg::to(point("AWAY", PointKind::Fix, 0.5, 0.5), FixRole::Enroute);
+    let filled = plan.change(NOWHERE, |plan, numbers| {
+        plan.set_origin(Some(airport("AAAA", 0.0)), numbers)?;
+        let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT");
+        plan.load(departure, &[over, away], numbers)
+    });
+    filled.unwrap();
+    activate(&mut plan, 1, NOWHERE);
+    let mut flight = Flight::new(plan, 0.2, 0.0, 0.0);
+    flight.look();
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert_eq!(turn.side, Side::Right);
+    // It is flown back to the line, so more than the right angle.
+    assert!(turn.by_deg > 60.0);
+    let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
+    close(turn.to_go_nm, to_fix);
+    flight.command(&PlanCommand::Stop);
+    assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
+}
+
+#[test]
 fn a_hold_has_no_turn_ahead() {
     let mut plan = with_approach(RULES);
     activate(&mut plan, 7, NOWHERE);
     let mut flight = Flight::new(plan, 4.2, 0.0, 0.0);
     flight.look();
     assert!(flight.plan.flown().unwrap().row().segments.len() > 1);
+    assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
+    // Nor has the way to its fix, which it begins at.
+    let mut plan = small();
+    let mut legs = approach_legs();
+    legs[3].leg.overfly = true;
+    let approach = procedure(ProcedureKind::Approach, "BBBB", "R36");
+    plan.load(NOWHERE, approach, None, &legs).unwrap();
+    activate(&mut plan, 6, NOWHERE);
+    let mut flight = Flight::new(plan, 4.2, 0.0, 0.0);
+    flight.look();
     assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
 }
 
@@ -263,12 +194,7 @@ fn an_approach_without_a_missed_approach_has_none_to_choose() {
     assert!(!flight.plan.goes_missed());
 }
 
-const ROW: PlanRules = PlanRules {
-    procedure_airport: ProcedureAirport::ItsOwn,
-    ..RULES
-};
-
-const STAYS: PlanRules = PlanRules {
+pub(super) const STAYS: PlanRules = PlanRules {
     missed_approach: MissedApproach::StaysWhileFlown,
     ..RULES
 };
@@ -281,7 +207,7 @@ fn other_legs() -> [ProcedureLeg; 3] {
     ]
 }
 
-fn load_other(plan: &mut Small, here: Here) {
+pub(super) fn load_other(plan: &mut Small, here: Here) {
     let other = procedure(ProcedureKind::Approach, "BBBB", "R18");
     plan.load(here, other, None, &other_legs()).unwrap();
 }
