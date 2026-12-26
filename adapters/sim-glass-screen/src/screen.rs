@@ -133,7 +133,7 @@ impl<E: Error + 'static> Screen<E> {
             && lit.frame == *frame
         {
             lit.steps = steps;
-            return lit.is_due(now);
+            return false;
         }
         !self.failed.as_ref().is_some_and(|failed| {
             let waited = now.checked_sub(failed.at);
