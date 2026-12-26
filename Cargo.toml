@@ -6,6 +6,8 @@ members = [
     "adapters/avionics-record",
     "adapters/avionics-xplane",
     "adapters/cockpit-screen",
+    "adapters/cockpit-xplane",
+    "adapters/cockpit-xplane-plugin",
     "adapters/sim-glass-link",
     "adapters/sim-glass-maps",
     "adapters/sim-glass-screen",
