@@ -180,6 +180,11 @@ impl StandIn {
                 format!("{gauges}/heading_AHARS_deg_mag_pilot"),
                 (self.heading_deg - VARIATION_DEG).rem_euclid(360.0),
             ),
+            (format!("{position}/true_psi"), self.heading_deg),
+            (
+                format!("{position}/mag_psi"),
+                (self.heading_deg - VARIATION_DEG).rem_euclid(360.0),
+            ),
             (format!("{position}/Q"), turn * roll.sin()),
             (format!("{position}/R"), turn * roll.cos()),
             ("sim/flightmodel/forces/g_nrml".to_owned(), 1.0 / roll.cos()),

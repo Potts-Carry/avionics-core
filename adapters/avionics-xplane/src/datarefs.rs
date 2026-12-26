@@ -30,15 +30,46 @@ pub(crate) const GROUND_SPEED: &str = "sim/flightmodel/position/groundspeed";
 pub(crate) const TRACK: &str = "sim/flightmodel/position/hpath";
 
 pub(crate) const ON_GROUND: &str = "sim/flightmodel/failures/onground_any";
-/// Either bus feeds the screen in X-Plane's cockpit. In an aircraft with one, the other has 0.
-pub(crate) const BUSES: [&str; 2] = [
-    "sim/cockpit2/electrical/bus_volts[0]",
-    "sim/cockpit2/electrical/bus_volts[1]",
+
+/// What magnetic variation is reckoned of: the true and the magnetic heading of the aircraft in
+/// X-Plane's own world. Both have a sign that is sure; the sign of its variation is told nowhere.
+pub(crate) const TRUE_HEADING: &str = "sim/flightmodel/position/true_psi";
+pub(crate) const MAGNETIC_HEADING: &str = "sim/flightmodel/position/mag_psi";
+
+/// Buses that X-Plane has in every aircraft, whether they are wired or not.
+pub(crate) const BUSES: usize = 6;
+/// Radios of a kind.
+pub(crate) const RADIOS: usize = 2;
+
+/// Failures of the units of a glass cockpit. The instruments with a vacuum pump and a needle
+/// have others, `rel_ss_...`, which are not meant here.
+pub(crate) const ATTITUDE_FAILS: &str = "sim/operation/failures/rel_g_arthorz";
+pub(crate) const MAGNETOMETER_FAILS: &str = "sim/operation/failures/rel_g_magmtr";
+pub(crate) const AIR_DATA_FAILS: &str = "sim/operation/failures/rel_adc_comp";
+pub(crate) const AIRSPEED_FAILS: &str = "sim/operation/failures/rel_g_asi";
+pub(crate) const ALTITUDE_FAILS: &str = "sim/operation/failures/rel_g_alt";
+pub(crate) const CLIMB_FAILS: &str = "sim/operation/failures/rel_g_vvi";
+pub(crate) const RECEIVER_FAILS: &str = "sim/operation/failures/rel_gps";
+
+/// A number for this run of X-Plane, which the plugin of the cockpit makes. Without the plugin
+/// it is not there, and so zero.
+pub(crate) const RUN: &str = "avionics/cockpit/run";
+
+/// What the crew turns in the cockpit.
+pub(crate) const PILOTS_SETTING: &str =
+    "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_pilot";
+pub(crate) const HEADING_DIAL: &str = "sim/cockpit2/autopilot/heading_dial_deg_mag_pilot";
+pub(crate) const ALTITUDE_DIAL: &str = "sim/cockpit2/autopilot/altitude_dial_ft";
+pub(crate) const COURSES: [&str; RADIOS] = [
+    "sim/cockpit2/radios/actuators/nav1_obs_deg_mag_pilot",
+    "sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot",
 ];
-const SINGLE: [&str; 17] = [
+
+const SINGLE: [&str; 30] = [
     CLOCK,
     PAUSED,
     REPLAY,
+    RUN,
     PITCH,
     ROLL,
     HEADING,
@@ -51,11 +82,100 @@ const SINGLE: [&str; 17] = [
     GROUND_SPEED,
     TRACK,
     ON_GROUND,
-    BUSES[0],
-    BUSES[1],
+    TRUE_HEADING,
+    MAGNETIC_HEADING,
+    ATTITUDE_FAILS,
+    MAGNETOMETER_FAILS,
+    AIR_DATA_FAILS,
+    AIRSPEED_FAILS,
+    ALTITUDE_FAILS,
+    CLIMB_FAILS,
+    RECEIVER_FAILS,
+    PILOTS_SETTING,
+    HEADING_DIAL,
+    ALTITUDE_DIAL,
+    COURSES[0],
+    COURSES[1],
 ];
+
+/// What is read of a bus.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Bus {
+    Volts,
+    Load,
+}
+
+impl Bus {
+    /// Its dataref for bus `index`, counted from none.
+    pub(crate) fn of(self, index: usize) -> String {
+        let name = match self {
+            Self::Volts => "bus_volts",
+            Self::Load => "bus_load_amps",
+        };
+        format!("sim/cockpit2/electrical/{name}[{index}]")
+    }
+}
+
+/// The two kinds of radio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Radio {
+    Com,
+    Nav,
+}
+
+/// What is read of a radio.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Part {
+    /// The frequency it is tuned to, in the unit of its kind.
+    Active,
+    /// The one that waits.
+    Standby,
+    /// Whether it is switched on.
+    Power,
+    /// Its failure, and that of the box it shares with the other kind.
+    Fails,
+    BoxFails,
+}
+
+impl Radio {
+    const ALL: [Self; 2] = [Self::Com, Self::Nav];
+
+    /// Kilohertz in the unit of its frequencies.
+    pub(crate) const fn khz(self) -> f64 {
+        match self {
+            Self::Com => 1.0,
+            Self::Nav => 10.0,
+        }
+    }
+
+    /// The dataref of its `part` for radio `index`, counted from none.
+    pub(crate) fn of(self, part: Part, index: usize) -> String {
+        let number = index + 1;
+        let (kind, ending) = match self {
+            Self::Com => ("com", "frequency_hz_833"),
+            Self::Nav => ("nav", "frequency_hz"),
+        };
+        let actuators = format!("sim/cockpit2/radios/actuators/{kind}{number}");
+        match part {
+            Part::Active => format!("{actuators}_{ending}"),
+            Part::Standby => format!("{actuators}_standby_{ending}"),
+            Part::Power => format!("{actuators}_power"),
+            Part::Fails => format!("sim/operation/failures/rel_{kind}{number}"),
+            Part::BoxFails => format!("sim/operation/failures/rel_navcom{number}"),
+        }
+    }
+}
 
 /// All that are read, in the order of their numbers.
 pub(crate) fn all() -> Vec<String> {
-    SINGLE.iter().map(ToString::to_string).collect()
+    let mut paths: Vec<String> = SINGLE.iter().map(ToString::to_string).collect();
+    paths.extend((0..BUSES).flat_map(|n| [Bus::Volts, Bus::Load].map(|what| what.of(n))));
+    for index in 0..RADIOS {
+        for radio in Radio::ALL {
+            let parts = [Part::Active, Part::Standby, Part::Power, Part::Fails];
+            paths.extend(parts.map(|part| radio.of(part, index)));
+        }
+        paths.push(Radio::Com.of(Part::BoxFails, index));
+    }
+    paths
 }

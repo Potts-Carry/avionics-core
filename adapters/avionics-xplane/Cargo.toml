@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Fang Luo
 [package]
 name = "avionics-xplane"
-description = "Hears what X-Plane tells of the aircraft it flies"
+description = "Makes the readings of an aircraft's units of what X-Plane tells of the aircraft it flies"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,5 +12,6 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
 thiserror = { workspace = true }
 tracing = { workspace = true }

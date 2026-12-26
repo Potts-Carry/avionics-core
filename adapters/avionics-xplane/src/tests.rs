@@ -1,45 +1,132 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! Datagrams as X-Plane sends and takes them.
+//! Datagrams as X-Plane sends them, and an X-Plane that is a stand-in.
 
-use crate::datarefs::all;
-use crate::{Record, RecordError, requests, silences};
+mod dials;
+mod listening;
+mod reading;
+mod record;
+mod units;
 
-/// The datagram that X-Plane sends when it has taken all the requests.
-fn datagram() -> Vec<u8> {
-    let mut datagram = b"RREF,".to_vec();
-    for request in requests() {
-        assert!(request.starts_with(b"RREF\0") && request.len() == 413);
-        datagram.extend(&request[9..13]);
-        datagram.extend(1.5_f32.to_le_bytes());
+use std::collections::BTreeMap;
+
+use avionics_base::readings::{Knots, Quantity, Range, Reading, State};
+
+use crate::record::requests;
+use crate::{Installation, Ranges, Record};
+
+/// X-Plane's datarefs. It reads those that it does not have as zero.
+#[derive(Debug, Clone, Default)]
+struct Datarefs(BTreeMap<String, f32>);
+
+impl Datarefs {
+    /// A light single on its way north-east over Delaware, as X-Plane 12.4.4 told of it, with
+    /// the radios and buses that it did not tell of made up.
+    fn flying() -> Self {
+        let mut datarefs = Self::default();
+        let gauges = "sim/cockpit2/gauges/indicators";
+        let radios = "sim/cockpit2/radios/actuators";
+        for (path, value) in [
+            ("sim/time/total_flight_time_sec", 81.25),
+            (&format!("{gauges}/pitch_AHARS_deg_pilot"), 2.5),
+            (&format!("{gauges}/roll_AHARS_deg_pilot"), -10.0),
+            (&format!("{gauges}/heading_AHARS_deg_mag_pilot"), 57.0),
+            ("sim/flightmodel/position/Q", 0.4),
+            ("sim/flightmodel/position/R", -3.0),
+            ("sim/flightmodel/forces/g_side", 0.098),
+            (&format!("{gauges}/airspeed_kts_pilot"), 104.0),
+            (&format!("{gauges}/altitude_ft_stby"), 3_450.0),
+            (
+                "sim/cockpit2/gauges/actuators/barometer_setting_in_hg_stby",
+                29.921_26,
+            ),
+            ("sim/flightmodel/position/groundspeed", 50.0),
+            ("sim/flightmodel/position/hpath", -319.0),
+            ("sim/flightmodel/position/true_psi", 45.5),
+            ("sim/flightmodel/position/mag_psi", 57.0),
+            (&format!("{radios}/com1_frequency_hz_833"), 118_005.0),
+            (
+                &format!("{radios}/com1_standby_frequency_hz_833"),
+                121_500.0,
+            ),
+            (&format!("{radios}/com1_power"), 1.0),
+            (&format!("{radios}/com2_frequency_hz_833"), 124_350.0),
+            (&format!("{radios}/com2_power"), 1.0),
+            (&format!("{radios}/nav1_frequency_hz"), 11_395.0),
+            (&format!("{radios}/nav1_power"), 1.0),
+            (&format!("{radios}/nav2_frequency_hz"), 10_995.0),
+            (&format!("{radios}/nav2_power"), 1.0),
+            ("sim/cockpit2/electrical/bus_volts[0]", 28.0),
+            ("sim/cockpit2/electrical/bus_load_amps[0]", 17.5),
+        ] {
+            datarefs.set(path, value);
+        }
+        datarefs
     }
-    datagram
+
+    fn set(&mut self, path: &str, value: f32) {
+        self.0.insert(path.to_owned(), value);
+    }
+
+    fn get(&self, path: &str) -> f32 {
+        self.0.get(path).copied().unwrap_or_default()
+    }
+
+    /// The datagram that X-Plane sends when it has taken all the requests.
+    fn datagram(&self) -> Vec<u8> {
+        let mut datagram = b"RREF,".to_vec();
+        for request in requests() {
+            assert!(request.starts_with(b"RREF\0") && request.len() == 413);
+            datagram.extend(&request[9..13]);
+            datagram.extend(self.get(&text(&request[13..])).to_le_bytes());
+        }
+        datagram
+    }
+
+    fn record(&self) -> Record {
+        Record::read(&self.datagram()).unwrap()
+    }
 }
 
-#[test]
-fn all_is_asked_for_once_and_fits_one_datagram() {
-    let paths = all();
-    // X-Plane 12.4.4 sends up to 183 in one, and the rest in another.
-    assert!(paths.len() <= 183, "{}", paths.len());
-    let mut once = paths.clone();
-    once.sort();
-    once.dedup();
-    assert_eq!(once.len(), paths.len());
-    let [asked, ended] = [requests(), silences()].map(|all| all.concat());
-    assert_eq!(asked.len(), paths.len() * 413);
-    assert_eq!(asked[5..9], 150_u32.to_le_bytes());
-    assert_eq!(ended[5..9], 0_u32.to_le_bytes());
+/// The text up to the first zero.
+fn text(bytes: &[u8]) -> String {
+    let end = bytes.iter().position(|byte| *byte == 0).unwrap();
+    String::from_utf8(bytes[..end].to_vec()).unwrap()
 }
 
-#[test]
-fn a_datagram_that_is_not_whole_or_not_ours_is_refused() {
-    let whole = datagram();
-    let without = [&whole[..5], &whole[21..]].concat();
-    let refused = Record::read(&without);
-    let missing = vec![0, 1];
-    assert_eq!(refused, Err(RecordError::Incomplete { missing }));
-    for foreign in [&b"BECN\0"[..], b"RREF,", &whole[..whole.len() - 3]] {
-        let refused = Record::read(foreign);
-        assert!(matches!(refused, Err(RecordError::Foreign { .. })));
+/// Units of no aircraft there is: two radios of each kind and one bus.
+fn installation() -> Installation {
+    Installation {
+        ranges: Ranges {
+            pitch: to(90.0),
+            bank: to(180.0),
+            side_force: to(2.0),
+            turn: to(100.0),
+            bearing: Range::new(0.0, 360.0).unwrap(),
+            airspeed: Range::new(0.0, 400.0).unwrap(),
+            pressure_altitude: Range::new(-1_500.0, 50_000.0).unwrap(),
+            vertical_speed: to(10_000.0),
+            ground_speed: Range::new(0.0, 1_000.0).unwrap(),
+            variation: to(180.0),
+            com: Range::new(118_000.0, 137_000.0).unwrap(),
+            nav: Range::new(108_000.0, 118_000.0).unwrap(),
+            volts: Range::new(0.0, 40.0).unwrap(),
+            load: to(200.0),
+        },
+        coms: 2,
+        navs: 2,
+        buses: 1,
+        least_speed_for_track: Knots(5.0),
     }
+}
+
+/// As much to both sides.
+fn to<Q: Quantity>(greatest: f64) -> Range<Q> {
+    Range::new(-greatest, greatest).unwrap()
+}
+
+fn close<Q: Quantity>(reading: Reading<Q>, expected: f64) {
+    assert_eq!(reading.state(), State::Valid, "not {expected}");
+    let is = reading.valid().unwrap().value();
+    assert!((is - expected).abs() < 2e-3, "{is}, not {expected}");
 }

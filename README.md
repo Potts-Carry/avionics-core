@@ -25,7 +25,7 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `adapters/avionics-record` | Writes down what a deck is given and what it answers, and flies it again to find the first difference |
 | `adapters/cockpit-screen` | Both ends of the way between a display unit and its screen in the cockpit: pictures one way, hands the other |
-| `adapters/avionics-xplane` | What X-Plane tells of the aircraft it flies |
+| `adapters/avionics-xplane` | Readings of an aircraft that X-Plane flies on the same computer |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
 | `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |
 | `tools/no-allocator` | Builds only when no core crate allocates |

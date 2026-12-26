@@ -17,7 +17,7 @@ pub enum RecordError {
     /// one was lost.
     #[error("{} of the datarefs asked for are missing", missing.len())]
     Incomplete {
-        /// The numbers of those that are missing, by which [`requests`](crate::requests) asks.
+        /// The numbers of those that are missing, by which they were asked for.
         missing: Vec<usize>,
     },
 }
@@ -25,6 +25,12 @@ pub enum RecordError {
 /// Why X-Plane cannot be heard.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {
+    /// X-Plane is to be on this computer: nothing here listens to the network.
+    #[error("{address} is not on this computer")]
+    Elsewhere {
+        /// Where it was to be.
+        address: SocketAddr,
+    },
     /// There is no way to X-Plane.
     #[error("cannot speak to X-Plane at {address}")]
     Connect {
