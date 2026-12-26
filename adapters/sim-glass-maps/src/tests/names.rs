@@ -152,6 +152,21 @@ fn a_numbered_road_has_the_shield_of_its_network() {
     assert!(national[2] >= state[2] + 6, "{seen:?}");
 }
 
+/// The screens of 190-02472-00 Rev. F, section 5.4, have a dark rim round a deep blue.
+#[test]
+fn the_shield_of_an_interstate_is_deep_blue_with_a_dark_rim() {
+    let (picture, places) = drawn("interstate", |index| {
+        (index == 0).then(|| numbered("us-interstate", "95"))
+    });
+    let deep = |[r, g, b]: [f64; 3]| r < 15.0 && g < 15.0 && (b - 160.0).abs() < 12.0;
+    let dark = |[r, g, b]: [f64; 3]| r < 45.0 && g < 45.0 && b < 45.0;
+    let seen = [
+        count(&picture, places[0], [14.0, 12.0], deep),
+        count(&picture, places[0], [14.0, 12.0], dark),
+    ];
+    assert!(seen[0] > 120 && seen[1] > 20, "{seen:?}");
+}
+
 /// A town has a dot, larger for a larger one.
 #[test]
 fn a_town_has_a_dot_by_its_size() {

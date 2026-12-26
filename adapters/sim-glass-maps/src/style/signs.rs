@@ -13,7 +13,8 @@ const SAMPLES: u32 = 4;
 
 const WHITE: [u8; 3] = [255, 255, 255];
 const BLACK: [u8; 3] = [20, 20, 22];
-const BLUE: [u8; 3] = [18, 72, 176];
+/// The deep blue of an interstate.
+const BLUE: [u8; 3] = [0, 0, 160];
 const BAND: [u8; 3] = [128, 136, 144];
 const DOT: [u8; 3] = [84, 84, 86];
 
@@ -147,8 +148,8 @@ fn shield(road: Road, wide: bool) -> StyleImage {
             return None;
         }
         let (edge, body) = match road {
-            Road::Interstate if y < -half[1] * 0.42 => (WHITE, BAND),
-            Road::Interstate => (WHITE, BLUE),
+            Road::Interstate if y < -half[1] * 0.42 => (BLACK, BAND),
+            Road::Interstate => (BLACK, BLUE),
             Road::Us | Road::State | Road::National => (BLACK, WHITE),
         };
         Some(if inside(inner) { body } else { edge })
