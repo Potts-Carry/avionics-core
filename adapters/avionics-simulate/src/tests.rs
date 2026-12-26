@@ -230,3 +230,56 @@ fn what_was_said_before_a_rewind_is_forgotten_when_the_event_comes() {
     let said = silent.step(&mut sensors);
     assert!(said.air.is_empty() && said.attitude.is_empty() && said.heading.is_empty());
 }
+
+#[test]
+fn a_run_after_a_rewind_equals_one_that_begins_there() {
+    let (mut events, start) = (Events::new(), World::new().sensors());
+    let run = |sensors: &mut Sensors| {
+        for millis in [100, 120, 140] {
+            sound(millis, [true; 2]).step(sensors);
+        }
+    };
+    let (mut first, mut again) = (start.clone(), start);
+    run(&mut first);
+    sound(9_000, [true; 2]).step(&mut again);
+    assert_ne!(again, first);
+    again.hear(&events.happen(ours(100), Of::Deck, Happening::Rewind));
+    run(&mut again);
+    assert_eq!(again, first);
+
+    let (mut other, mut same) = (first.clone(), first.clone());
+    let mut lower = sound(160, [true, false]);
+    for air in lower.air.iter_mut().flatten() {
+        air.value.static_pa = Some(90_010.0);
+    }
+    lower.step(&mut other);
+    sound(160, [true, false]).step(&mut same);
+    assert_ne!(other, same);
+}
+
+/// No value that is no number is kept, or sensors would not equal themselves.
+#[test]
+fn sensors_equal_their_copy_after_a_value_that_is_no_number() {
+    let mut sensors = World::new().sensors();
+    let mut world = sound(100, [true; 2]);
+    let mut broken = |millis| {
+        world.now = millis;
+        for air in world.air.iter_mut().flatten() {
+            air.timestamp = sim(millis);
+            air.value = Air {
+                static_pa: Some(f64::NAN),
+                impact_pa: Some(f64::NAN),
+                temperature_k: Some(f64::NAN),
+            };
+        }
+        for lie in world.attitudes.iter_mut().flatten() {
+            lie.timestamp = sim(millis);
+            lie.value.body_to_level = DQuat::from_xyzw(f64::NAN, 0.0, 0.0, 1.0);
+            lie.value.specific_force_m_s2 = Some(DVec3::NAN);
+        }
+        world.step(&mut sensors);
+        assert_eq!(sensors, sensors.clone());
+    };
+    broken(100);
+    broken(120);
+}
