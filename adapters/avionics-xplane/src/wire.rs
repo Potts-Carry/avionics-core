@@ -30,6 +30,14 @@ pub(crate) fn write(path: &str, value: f32) -> Vec<u8> {
     datagram
 }
 
+/// Runs the `command`. This datagram is not filled up to a length, unlike the others.
+pub(crate) fn command(command: &str) -> Vec<u8> {
+    let mut datagram = b"CMND\0".to_vec();
+    datagram.extend(command.as_bytes());
+    datagram.push(0);
+    datagram
+}
+
 fn pad(datagram: &mut Vec<u8>, path: &str, length: usize) {
     let end = datagram.len() + length;
     datagram.extend(path.as_bytes());

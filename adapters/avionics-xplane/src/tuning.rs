@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What is written to X-Plane: the frequencies of its radios, and nothing else.
+//! What is asked of the radios of X-Plane: their frequencies are written.
 
 use avionics_base::readings::{Kilohertz, Range, Reading, UnitKind};
 use avionics_base::tuning::Tune;

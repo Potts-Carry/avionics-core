@@ -3,12 +3,15 @@
 //! A stand-in for X-Plane: its UDP interface, as X-Plane 12.4.4 was seen to behave, with a
 //! simple aircraft in it.
 
+mod change;
+
 use std::collections::BTreeMap;
 use std::ffi::CStr;
 use std::io::{Error, ErrorKind};
 use std::net::{SocketAddr, UdpSocket};
 use std::time::Duration;
 
+use self::change::Change;
 use crate::datarefs::powerplant::Gauge;
 use crate::datarefs::{self, Part, Radio};
 
@@ -73,10 +76,10 @@ pub enum StandInError {
         /// Its length.
         length: usize,
     },
-    /// Somebody writes what no deck is to write.
+    /// Somebody writes what no deck is to write, or runs such a command.
     #[error("{path} is not to be written")]
     NotWritten {
-        /// The dataref.
+        /// The dataref, or the command.
         path: String,
     },
 }
@@ -119,6 +122,8 @@ pub struct StandIn {
     from: Option<SocketAddr>,
     /// What was written to it, in the order in which it came.
     pub written: Vec<(String, f32)>,
+    /// The commands it was to run, in the order in which they came. They change nothing in it.
+    pub commands: Vec<String>,
     /// Requests it is still to lose.
     pub loses: usize,
     /// How long the flight has lasted, seconds.
@@ -159,6 +164,7 @@ impl StandIn {
             asked: BTreeMap::new(),
             from: None,
             written: Vec::new(),
+            commands: Vec::new(),
             loses: 0,
             clock_s: 40.0,
             altitude_ft: 3_000.0,
@@ -239,11 +245,11 @@ impl StandIn {
             if datagram == LAST {
                 return refused.map_or(Ok(()), Err);
             }
-            if let Some((path, value)) = written(datagram) {
-                if is_a_frequency(&path) {
-                    self.written.push((path.clone(), value));
-                    self.set(&path, value);
+            if let Some(change) = Change::read(datagram) {
+                if change.is_let() {
+                    self.change(change);
                 } else {
+                    let path = change.path();
                     refused = Some(StandInError::NotWritten { path });
                 }
                 continue;
@@ -262,6 +268,16 @@ impl StandIn {
             } else {
                 self.asked.insert(request.index, request.path);
             }
+        }
+    }
+
+    fn change(&mut self, change: Change) {
+        match change {
+            Change::Value(path, value) => {
+                self.set(&path, value);
+                self.written.push((path, value));
+            }
+            Change::Command(command) => self.commands.push(command),
         }
     }
 
@@ -409,22 +425,6 @@ impl Request {
             path: path.to_owned(),
         })
     }
-}
-
-/// The dataref that is written, and its value. None when X-Plane would not take it for that.
-fn written(datagram: &[u8]) -> Option<(String, f32)> {
-    let rest = datagram.strip_prefix(b"DREF\0")?;
-    let (value, path) = rest.split_first_chunk()?;
-    let path = CStr::from_bytes_until_nul(path).ok()?.to_str().ok()?;
-    (datagram.len() == 509).then(|| (path.to_owned(), f32::from_le_bytes(*value)))
-}
-
-/// Whether the dataref at `path` is a frequency of one of the radios. Only they are written.
-fn is_a_frequency(path: &str) -> bool {
-    let mut parts = RADIOS.iter().flat_map(|(radio, index, _)| {
-        [Part::Active, Part::Standby].map(|part| radio.of(part, *index))
-    });
-    parts.any(|its| its == path)
 }
 
 fn received(socket: &UdpSocket, buffer: &mut [u8]) -> Result<(usize, SocketAddr), Error> {

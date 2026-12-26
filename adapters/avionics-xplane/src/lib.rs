@@ -9,10 +9,11 @@
 //! [`Readings`](avionics_base::readings::Readings) of a record, by what the deck says of its
 //! [`Installation`].
 //!
-//! One thing is written to X-Plane, and only when a deck asks for it by [`XPlane::tune`]: the
-//! frequencies in use and waiting of the two radios of each kind. Nothing is written by itself,
-//! nothing while X-Plane is silent or shows what is past, and nothing is written twice. The other
-//! settings of the deck and its servos are to come beside it.
+//! X-Plane is changed only when a deck asks for it. [`XPlane::tune`] writes the frequencies in
+//! use and waiting of the two radios of each kind. [`XPlane::squawk`] writes the code and the mode
+//! of the transponder, and runs the one command that has it identify the aircraft. Nothing is
+//! written by itself, nothing while X-Plane is silent or shows what is past, and nothing is
+//! written twice. The other settings of the deck and its servos are to come beside them.
 //!
 //! ```no_run
 //! # use std::time::Instant;
@@ -50,6 +51,7 @@ mod link;
 mod moments;
 mod record;
 mod sensing;
+mod squawk;
 #[cfg(any(test, feature = "stand-in"))]
 mod stand_in;
 mod temperature;
@@ -60,7 +62,7 @@ mod wire;
 mod xplane;
 
 pub use dials::Change;
-pub use error::{LinkError, RecordError, TuneError};
+pub use error::{LinkError, RecordError, SquawkError, TuneError};
 pub use installation::{EngineSensors, Installation, Powerplant, Ranges, Supplies, Supply};
 pub use link::PATIENCE;
 pub use record::Record;
