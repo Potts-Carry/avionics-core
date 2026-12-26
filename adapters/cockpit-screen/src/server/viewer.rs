@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! One link to the cockpit.
 
+mod changes;
 mod known;
 mod lending;
 #[cfg(test)]
@@ -25,6 +26,10 @@ use known::Known;
 use lending::Lending;
 pub use lending::Turn;
 
+/// So many bytes of a picture are written at once. On a busy computer Windows takes more than twice as
+/// long for a large picture if it is given all of it in one piece.
+const PIECE: usize = 64 * 1_024;
+
 /// What is said of the display next.
 #[derive(Debug, Clone)]
 pub(super) enum Next {
@@ -43,7 +48,7 @@ struct Outbox {
     /// The deck's number of a picture and the texture it is in, all older than `next`.
     lent: VecDeque<(u64, u8)>,
     next: Option<Next>,
-    /// The last picture is wanted once more.
+    /// The cockpit lacks the last picture or the one it builds on. What it gets next has to be whole.
     again: bool,
     closing: Option<Reason>,
     over: bool,
@@ -54,7 +59,15 @@ struct Outbox {
 enum Job {
     Offer(Offer),
     Lent(u64, u8),
-    Say(Next),
+    /// A new picture. It is sent whole if the cockpit wants that.
+    Picture {
+        deck: u64,
+        rgba: Arc<Vec<u8>>,
+        is_whole: bool,
+    },
+    Dark,
+    Same,
+    Paused,
     Again,
     Close(Reason),
     Stop,
@@ -259,9 +272,17 @@ impl Viewer {
                 return Job::Lent(number, texture);
             }
             if let Some(next) = outbox.next.take() {
-                // Whoever wants the last one again has the next instead.
-                outbox.again &= !matches!(next, Next::Picture(..));
-                return Job::Say(next);
+                return match next {
+                    Next::Dark => Job::Dark,
+                    Next::Same => Job::Same,
+                    Next::Paused => Job::Paused,
+                    // Whoever wants the last one again has this instead, and it stands on none.
+                    Next::Picture(deck, rgba) => Job::Picture {
+                        deck,
+                        rgba,
+                        is_whole: std::mem::take(&mut outbox.again),
+                    },
+                };
             }
             if std::mem::take(&mut outbox.again) {
                 return Job::Again;
@@ -275,12 +296,16 @@ impl Viewer {
         let mut number = NonZeroU64::MIN;
         let mut last: Sent = None;
         loop {
-            let (deck, rgba) = match self.job() {
+            let (deck, rgba, is_whole) = match self.job() {
                 Job::Stop => return Ok(()),
                 Job::Close(reason) => return Ok(self.say_farewell(reason)?),
-                Job::Say(Next::Picture(deck, rgba)) => (deck, rgba),
+                Job::Picture {
+                    deck,
+                    rgba,
+                    is_whole,
+                } => (deck, rgba, is_whole),
                 Job::Again => match &last {
-                    Some((_, deck, Some(rgba))) => (*deck, Arc::clone(rgba)),
+                    Some((_, deck, Some(rgba))) => (*deck, Arc::clone(rgba), true),
                     // One in a texture is there whole.
                     _ => continue,
                 },
@@ -295,26 +320,29 @@ impl Viewer {
                     number = number.saturating_add(1);
                     continue;
                 }
-                Job::Say(Next::Dark) => {
+                Job::Dark => {
                     last = None;
                     locked(&self.known).go_dark();
                     self.say(&FromDeck::Dark)?;
                     continue;
                 }
-                Job::Say(Next::Same) => {
+                Job::Same => {
                     if let Some((number, ..)) = last {
                         self.say(&FromDeck::Same(number))?;
                     }
                     continue;
                 }
-                Job::Say(Next::Paused) => {
+                Job::Paused => {
                     if let Some((number, ..)) = last {
                         self.say(&FromDeck::Paused(number))?;
                     }
                     continue;
                 }
             };
-            self.paint(number, deck, &rgba)?;
+            let before = last.as_ref().filter(|_| !is_whole);
+            let before =
+                before.and_then(|(number, _, rgba)| Some((*number, rgba.as_ref()?.as_slice())));
+            self.paint((number, &rgba), deck, before)?;
             last = Some((number, deck, Some(rgba)));
             number = number.saturating_add(1);
         }
@@ -324,13 +352,27 @@ impl Viewer {
         (&self.stream).write_all(message.packet().as_bytes())
     }
 
-    /// Sends a whole picture.
-    fn paint(&self, number: NonZeroU64, deck: u64, rgba: &[u8]) -> Result<(), CockpitError> {
-        let size = self.cockpit().wants;
-        let picture = size.and_then(|size| Picture::whole(number, size));
-        let picture = picture.ok_or(Fault::Wrong("there is no such picture"))?;
+    /// Sends a picture: what has changed since the one `before`, or without one the whole of it.
+    fn paint(
+        &self,
+        (number, rgba): (NonZeroU64, &[u8]),
+        deck: u64,
+        before: Option<(NonZeroU64, &[u8])>,
+    ) -> Result<(), CockpitError> {
+        const NONE: Fault = Fault::Wrong("there is no such picture");
+        let size = self.cockpit().wants.ok_or(NONE)?;
+        let changes = before.and_then(|before| changes::message((number, rgba), before, size));
         locked(&self.known).send(number, deck);
+        if let Some(changes) = changes {
+            return Ok(self.pour(&changes)?);
+        }
+        let picture = Picture::whole(number, size).ok_or(NONE)?;
         self.say(&FromDeck::Picture(picture))?;
-        Ok((&self.stream).write_all(rgba)?)
+        Ok(self.pour(rgba)?)
+    }
+
+    fn pour(&self, bytes: &[u8]) -> std::io::Result<()> {
+        let mut pieces = bytes.chunks(PIECE);
+        pieces.try_for_each(|piece| (&self.stream).write_all(piece))
     }
 }
