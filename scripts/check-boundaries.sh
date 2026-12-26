@@ -42,7 +42,8 @@ check avionics-base none none
 check avionics-plan avionics-base none
 check avionics-record avionics-base none
 check avionics-scales none none
-check avionics-simulate avionics-base 'sim.*|world.*|flightbag.*'
+check avionics-simulate 'avionics-(base|variation)' 'sim.*|world.*|flightbag.*'
+check avionics-variation avionics-base 'world-(core|geomag)'
 check avionics-xplane avionics-base none
 check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none

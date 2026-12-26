@@ -173,6 +173,7 @@ name = "avionics-simulate"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "avionics-variation",
  "glam 0.33.12",
  "sim-atmosphere",
  "sim-avionics-bay",
@@ -185,8 +186,6 @@ dependencies = [
  "sim-scenery",
  "sim-transponder",
  "thiserror 2.0.21",
- "world-core",
- "world-geomag",
 ]
 
 [[package]]
@@ -195,6 +194,15 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "serde",
+]
+
+[[package]]
+name = "avionics-variation"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "world-core",
+ "world-geomag",
 ]
 
 [[package]]

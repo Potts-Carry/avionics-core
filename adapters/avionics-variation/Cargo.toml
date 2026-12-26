@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "avionics-variation"
+description = "How far magnetic north lies from true north at any place, by the published model of the field"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
+world-core = { workspace = true }
+world-geomag = { workspace = true }
+
+[lints]
+workspace = true
