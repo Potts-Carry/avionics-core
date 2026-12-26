@@ -23,6 +23,8 @@ pub enum SurfaceKind {
     InstrumentHoldLine,
     /// The letters of a taxiway: a place.
     TaxiwayName,
+    /// A building: an area.
+    Building,
 }
 
 /// A part of an airport's ground.
@@ -30,8 +32,8 @@ pub enum SurfaceKind {
 pub struct SurfacePart<'a> {
     /// What it is.
     pub kind: SurfaceKind,
-    /// Its name: the letters of a taxiway, `HS1` for a hot spot, or the runway a line
-    /// holds short of. Empty when it has none.
+    /// Its name: the letters of a taxiway, `HS1` for a hot spot, what a building is called,
+    /// or the runway a line holds short of. Empty when it has none.
     pub name: &'a str,
     /// What pilots are told of it. Empty when there is nothing.
     pub note: &'a str,

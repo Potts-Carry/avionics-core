@@ -243,7 +243,7 @@ pub trait NavDb {
     ) -> Result<Found, NavDbError> {
         Err(NavDbError::Missing)
     }
-    /// The taxiways, ramps, hot spots and hold lines between two corners.
+    /// The taxiways, ramps, buildings, hot spots and hold lines between two corners.
     fn airport_surface(
         &self,
         _corners: [LatLon; 2],
