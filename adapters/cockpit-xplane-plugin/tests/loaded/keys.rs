@@ -33,3 +33,64 @@ pub(crate) fn taken(xplane: &XPlane, deck: &mut Deck) {
     let red = |movement| (Place::LEFT, hand(Place::AUDIO, Key::Backup, movement));
     assert_eq!(deck.said(2), [red(Movement::Press), red(Movement::Release)]);
 }
+
+/// The log tells when a key was pressed and when the picture after it was drawn, in the order in which
+/// that has happened.
+pub(crate) fn instants(xplane: &XPlane, deck: &mut Deck) {
+    xplane.disable();
+    nobody_there(deck);
+    xplane.set("instants = yes");
+    xplane.enable();
+    both(xplane, deck);
+    let told = || {
+        let log = xplane.log();
+        let lines = log
+            .lines()
+            .filter_map(|line| line.split_once("A deck: instant "));
+        let told = lines.filter_map(|(_, told)| told.split_once(' '));
+        told.map(|(at, what)| (at.parse::<f64>().unwrap(), what.to_owned()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(told(), [], "no key was pressed yet");
+    assert!(!xplane.command(Bezel::Left, "menu", 0));
+    assert!(!xplane.command(Bezel::Left, "menu", 1));
+    assert!(!xplane.command(Bezel::Left, "menu", 2));
+    until("the picture after the key", || {
+        deck.show(Some(95), Some(125));
+        // It comes in this time, so before the frame that draws it.
+        std::thread::sleep(Duration::from_millis(20));
+        xplane.frame();
+        told()
+            .iter()
+            .any(|(_, what)| what.ends_with("drawn on the left display"))
+    });
+    // Drawn again it is the same one.
+    for _ in 0..3 {
+        xplane.frame();
+    }
+    let told = told();
+    let at = |what: &str| {
+        let mut found = told.iter().filter(|(_, told)| told.contains(what));
+        let (at, _) = found.next().unwrap_or_else(|| panic!("{what}: {told:?}"));
+        assert!(found.next().is_none(), "{what} is told twice: {told:?}");
+        *at
+    };
+    let order = [
+        at("menu seen"),
+        at("menu passed on"),
+        at("came for the left display"),
+        at("drawn on the left display"),
+    ];
+    assert!(order.is_sorted(), "{told:?}");
+    assert!(order[2] < order[3], "it came before it was drawn: {told:?}");
+    // A picture long after the key has nothing to do with it.
+    std::thread::sleep(Duration::from_millis(1_100));
+    // What follows begins with the usual picture.
+    until("the usual picture", || {
+        deck.show(Some(90), Some(120));
+        xplane.frame();
+        known(deck, Place::LEFT).shown == Some(90)
+    });
+    let later = xplane.log().matches("A deck: instant ").count();
+    assert_eq!(later, told.len(), "{}", xplane.log());
+}

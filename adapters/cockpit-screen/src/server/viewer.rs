@@ -21,7 +21,7 @@ use cockpit_link::{
 };
 
 use super::{Cockpit, QUIET};
-use crate::{CockpitError, locked, message};
+use crate::{CockpitError, Stamp, locked, message};
 use known::Known;
 use lending::Lending;
 pub use lending::Turn;
@@ -186,17 +186,19 @@ impl Viewer {
     }
 
     /// Writes what is posted and gives `hear` what the crew does, until the link ends. When the
-    /// cockpit says something of itself `ring` is called.
+    /// cockpit says something of itself `ring` is called, and `sent` after each picture, with its number of the deck, the
+    /// one of the link and when it was begun.
     pub(super) fn serve(
         &self,
         hear: impl Fn(FromCockpit),
         ring: impl Fn(),
+        sent: impl Fn(u64, NonZeroU64, Stamp) + Send,
     ) -> Result<(), CockpitError> {
         std::thread::scope(|scope| {
             let writing = std::thread::Builder::new()
                 .name("cockpit pictures".to_owned())
-                .spawn_scoped(scope, || {
-                    if self.write().is_err() {
+                .spawn_scoped(scope, move || {
+                    if self.write(sent).is_err() {
                         self.hang_up();
                     }
                 })
@@ -292,7 +294,7 @@ impl Viewer {
         }
     }
 
-    fn write(&self) -> Result<(), CockpitError> {
+    fn write(&self, sent: impl Fn(u64, NonZeroU64, Stamp)) -> Result<(), CockpitError> {
         let mut number = NonZeroU64::MIN;
         let mut last: Sent = None;
         loop {
@@ -315,7 +317,9 @@ impl Viewer {
                 }
                 Job::Lent(deck, texture) => {
                     locked(&self.known).send(number, deck);
+                    let began = Stamp::now();
                     self.say(&FromDeck::Ready { texture, number })?;
+                    sent(deck, number, began);
                     last = Some((number, deck, None));
                     number = number.saturating_add(1);
                     continue;
@@ -339,10 +343,12 @@ impl Viewer {
                     continue;
                 }
             };
+            let began = Stamp::now();
             let before = last.as_ref().filter(|_| !is_whole);
             let before =
                 before.and_then(|(number, _, rgba)| Some((*number, rgba.as_ref()?.as_slice())));
             self.paint((number, &rgba), deck, before)?;
+            sent(deck, number, began);
             last = Some((number, deck, Some(rgba)));
             number = number.saturating_add(1);
         }

@@ -102,7 +102,9 @@ impl Link<'_> {
                         Brought::Whole(number) => {
                             lent = None;
                             next.become_copy(number, canvas.size(), canvas.rgba());
-                            next = self.shared.handover.put(next, Instant::now());
+                            let now = Instant::now();
+                            next.came = Some(now);
+                            next = self.shared.handover.put(next, now);
                         }
                         Brought::Lacks => self.answer(FromCockpit::WantsWhole),
                     }

@@ -4,6 +4,7 @@
 
 mod accept;
 mod links;
+mod sent;
 mod viewer;
 
 use std::collections::BTreeMap;
@@ -21,6 +22,7 @@ use cockpit_link::{
 use crate::{CockpitError, locked};
 use accept::accept;
 use links::Links;
+pub use sent::Sent;
 pub use viewer::Turn;
 use viewer::{Next, Viewer};
 
@@ -94,6 +96,7 @@ struct Shared {
     bell: Box<dyn Fn() + Send + Sync>,
     links: Mutex<Links>,
     heard: Mutex<Vec<Heard>>,
+    sent: sent::Log,
 }
 
 impl Shared {
@@ -173,6 +176,7 @@ impl Server {
             bell: Box::new(bell),
             links: Mutex::default(),
             heard: Mutex::default(),
+            sent: sent::Log::default(),
         });
         let theirs = Arc::clone(&shared);
         let accepting = std::thread::Builder::new()
@@ -204,6 +208,13 @@ impl Server {
     #[must_use]
     pub fn heard(&self) -> Vec<Heard> {
         std::mem::take(&mut locked(&self.shared.heard))
+    }
+
+    /// The pictures that were sent since this was last called, for whoever measures. They are noted
+    /// from the first call on. One in a texture counts as sent when the cockpit was told of it.
+    #[must_use]
+    pub fn sent(&self) -> Vec<Sent> {
+        self.shared.sent.take()
     }
 
     /// Shows the display at `place`, or with `None` a dark one. A picture that is not of the size

@@ -8,10 +8,12 @@ use std::num::NonZeroU64;
 use std::rc::Rc;
 
 use cockpit_link::{FromCockpit, Hand};
+use cockpit_screen::Stamp;
 use cockpit_xplane::{Bezel, Commands, Held, LARGEST_RUN, RUN, Settings, Taken};
 
 use crate::display::Display;
 use crate::entry;
+use crate::instants::Instants;
 use crate::raw::{COMMAND_BEGIN, COMMAND_END};
 use crate::servos::Servos;
 use crate::sim::{DataRef, EveryFrame, Offered, Sim, TakenCommands, Window};
@@ -63,6 +65,7 @@ pub(crate) struct Plugin {
     window_shown: bool,
     paused: Option<DataRef>,
     told_paused: Option<bool>,
+    instants: Rc<Instants>,
 }
 
 impl Plugin {
@@ -76,9 +79,10 @@ impl Plugin {
         };
         let (run, offered) = offer(sim, run);
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, settings.port));
+        let instants = Rc::new(Instants::new(log.clone(), settings.instants));
         let displays = settings.displays.iter();
         let displays = displays
-            .map(|shown| Display::open(&log, address, *shown, run))
+            .map(|shown| Display::open(&log, &instants, address, (*shown, run)))
             .collect::<Option<Vec<_>>>()?;
         let window = sim.open_window(entry::window())?;
         let names = settings.commands.all().iter();
@@ -99,6 +103,7 @@ impl Plugin {
             window_shown: false,
             paused: sim.dataref(PAUSED),
             told_paused: None,
+            instants,
             log,
         })
     }
@@ -171,6 +176,7 @@ impl Plugin {
 
     /// Takes a phase of the command at `index`, and says whether X-Plane is to have it.
     pub(crate) fn command(&mut self, index: usize, phase: c_int) -> bool {
+        let seen = Stamp::now();
         let Some(command) = self.commands.all().get(index) else {
             return true;
         };
@@ -187,6 +193,9 @@ impl Plugin {
         };
         if let Taken::Yes(Some(hand)) = taken {
             self.tell_hand(hand);
+            if phase == COMMAND_BEGIN {
+                self.instants.key(&command.name, seen);
+            }
         }
         taken == Taken::No
     }

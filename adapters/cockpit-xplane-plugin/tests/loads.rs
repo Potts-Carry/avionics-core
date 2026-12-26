@@ -150,6 +150,10 @@ mod loaded {
         mouse::clicks(&xplane, &mut deck);
         mouse::in_the_cockpit(&xplane, &mut deck);
         keys::taken(&xplane, &mut deck);
+        assert!(
+            !xplane.log().contains(" instant "),
+            "nobody has asked for them"
+        );
         power(&xplane, &mut deck);
         pause(&xplane, &mut deck);
         let deck = end_and_new_start(&xplane, deck);
@@ -157,7 +161,8 @@ mod loaded {
         xplane.disable();
         assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());
         assert_eq!(xplane.frame(), [false; 2]);
-        let deck = once_more(&xplane, deck);
+        let mut deck = once_more(&xplane, deck);
+        keys::instants(&xplane, &mut deck);
         // It said so, and drew all the same.
         let offer = "has GL_EXT_memory_object_win32; lacks GL_EXT_semaphore; \
             lacks GL_EXT_semaphore_win32; device 000102030405060708090a0b0c0d0e0f";

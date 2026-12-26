@@ -23,12 +23,15 @@ const LONGEST_NAME: usize = 32;
 /// takes = softkey* baro_*
 /// leaves = softkey12
 /// autopilot = yes
+/// instants = yes
 /// ```
 ///
 /// `display` names the side and the size of the picture in pixels. `takes` names the keys that the
 /// deck takes, all where it is missing, and `leaves` those of them that stay X-Plane's after all.
 /// Both name them as [`Commands::chosen`] says. `autopilot` says whether the deck moves the servos,
 /// `no` where it is missing: only then does the plugin let go of servos that it left engaged.
+/// `instants` says whether the log tells when a key was pressed and when the pictures after it came,
+/// `no` where it is missing. It is for measuring.
 ///
 /// The port is best one below 49152: a system gives those from there on to any program that asks
 /// for one.
@@ -44,6 +47,8 @@ pub struct Settings {
     pub commands: Commands,
     /// Whether it moves the servos of the autopilot.
     pub flies: bool,
+    /// Whether the log tells of the instants of keys and pictures.
+    pub instants: bool,
 }
 
 /// A display of a deck.
@@ -89,6 +94,7 @@ struct Lines<'a> {
     takes: Option<&'a str>,
     leaves: Option<&'a str>,
     flies: Option<bool>,
+    instants: Option<bool>,
 }
 
 impl<'a> Lines<'a> {
@@ -119,12 +125,12 @@ impl<'a> Lines<'a> {
             "takes" => self.takes.replace(value).is_some(),
             "leaves" => self.leaves.replace(value).is_some(),
             "autopilot" => {
-                let flies = match value {
-                    "yes" => true,
-                    "no" => false,
-                    _ => return Err(wrong("autopilot")),
-                };
+                let flies = yes(value).ok_or_else(|| wrong("autopilot"))?;
                 self.flies.replace(flies).is_some()
+            }
+            "instants" => {
+                let instants = yes(value).ok_or_else(|| wrong("instants"))?;
+                self.instants.replace(instants).is_some()
             }
             _ => return Err(SettingsError::Unknown(line)),
         })
@@ -157,8 +163,17 @@ impl Settings {
             port: lines.port.ok_or(SettingsError::Missing("port"))?,
             displays: lines.displays,
             flies: lines.flies.unwrap_or_default(),
+            instants: lines.instants.unwrap_or_default(),
             commands: commands.map_err(|word| SettingsError::NoKey(word.to_owned()))?,
         })
+    }
+}
+
+fn yes(value: &str) -> Option<bool> {
+    match value {
+        "yes" => Some(true),
+        "no" => Some(false),
+        _ => None,
     }
 }
 

@@ -5,6 +5,7 @@
 use std::ffi::c_int;
 use std::net::SocketAddr;
 use std::num::NonZeroU64;
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use cockpit_link::{CockpitGreeting, Form, FromCockpit, Label, Phase, Place, Power};
@@ -14,6 +15,7 @@ use cockpit_xplane::{Bezel, Shown, on_picture};
 use crate::aim::Aim;
 use crate::entry;
 use crate::gl::{self, Texture};
+use crate::instants::{Fresh, Instants};
 use crate::plugin::Log;
 use crate::raw::{MOUSE_DOWN, MOUSE_DRAG, MOUSE_UP};
 use crate::shared::Shared;
@@ -65,6 +67,9 @@ pub(crate) struct Display {
     /// When a picture was asked for again.
     asked_again: Option<Instant>,
     log: Log,
+    instants: Rc<Instants>,
+    /// The newest picture, until it is drawn.
+    fresh: Option<Fresh>,
     shown: Shown,
     mouse: Mouse,
     aim: Option<Aim>,
@@ -86,9 +91,9 @@ impl Display {
     /// Takes the display from X-Plane, and looks for the deck at `address`.
     pub(crate) fn open(
         log: &Log,
+        instants: &Rc<Instants>,
         address: SocketAddr,
-        shown: Shown,
-        run: NonZeroU64,
+        (shown, run): (Shown, NonZeroU64),
     ) -> Option<Self> {
         let bezel = shown.bezel;
         let greeting = CockpitGreeting {
@@ -118,6 +123,8 @@ impl Display {
             offered: false,
             asked_again: None,
             log: log.clone(),
+            instants: Rc::clone(instants),
+            fresh: None,
             shown,
             mouse: Mouse::new(bezel.texels()),
             aim: Aim::at(log, bezel),
@@ -169,6 +176,8 @@ impl Display {
                 let is_first = self.texture.is_none();
                 let texture = self.texture.get_or_insert_with(|| Texture::new(sim));
                 self.is_filled = texture.fill(&picture);
+                let came = picture.came();
+                self.fresh = picture.number().map(|number| Fresh { number, came });
                 self.is_shared = false;
                 self.was_dark = false;
                 if self.is_filled {
@@ -204,6 +213,9 @@ impl Display {
                 _ => {}
             }
             self.drawn.add(began.elapsed());
+            if let Some(fresh) = self.fresh.take() {
+                self.instants.drawn(self.bezel(), fresh);
+            }
         }
         !ours
     }
@@ -247,6 +259,10 @@ impl Display {
             self.is_filled = shared.take(&came.ready) == Some(newest.number);
             if self.is_filled {
                 self.screen.tell(FromCockpit::Shown(newest.number));
+                self.fresh = Some(Fresh {
+                    number: newest.number,
+                    came: None,
+                });
             }
             self.taken.add(began.elapsed());
         }
