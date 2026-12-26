@@ -9,7 +9,9 @@ fn found(text: &str) -> Vec<String> {
 }
 
 fn all(text: &str, logic: bool) -> Vec<String> {
-    check(Path::new("Cargo.toml"), text, WORKSPACE, logic)
+    let has_unsafe = false;
+    let kind = Kind { logic, has_unsafe };
+    check(Path::new("Cargo.toml"), text, WORKSPACE, kind)
         .into_iter()
         .map(|finding| finding.what)
         .collect()
@@ -35,6 +37,36 @@ fn a_crate_inherits_the_lints_or_repeats_them_all() {
         found(&format!("{package}{rust}{weaker}")),
         ["[lints.clippy] lacks `exit=\"forbid\"` of the workspace"]
     );
+}
+
+#[test]
+fn a_crate_with_unsafe_code_denies_it_and_is_careful() {
+    let kind = Kind {
+        has_unsafe: true,
+        ..Kind::default()
+    };
+    let found = |text: &str| {
+        let found = check(Path::new("Cargo.toml"), text, WORKSPACE, kind).into_iter();
+        found.map(|finding| finding.what).collect::<Vec<_>>()
+    };
+    let rust = "[lints.rust]\nunsafe_code = \"deny\"\nunsafe_op_in_unsafe_fn = \"deny\"\n";
+    let clippy = "[lints.clippy]\nexit = \"forbid\"\npanic = \"forbid\"\n\
+        undocumented_unsafe_blocks = \"deny\"\nmultiple_unsafe_ops_per_block = \"deny\"\n";
+    let whole = format!("[package]\n{rust}{clippy}");
+    assert_eq!(found(&whole), [""; 0]);
+    for line in whole.lines().filter(|line| line.contains(" = ")) {
+        let without = whole.replace(&format!("{line}\n"), "");
+        assert_eq!(found(&without).len(), 1, "{line}");
+    }
+    let allowed = whole.replace("unsafe_code = \"deny\"", "unsafe_code = \"allow\"");
+    assert_eq!(
+        found(&allowed),
+        ["[lints.rust] lacks `unsafe_code=\"deny\"` of the workspace"]
+    );
+    // It is stricter than it has to be.
+    assert_eq!(found("[package]\n[lints]\nworkspace = true\n"), [""; 0]);
+    // No other crate may do so.
+    assert_eq!(all(&whole, false).len(), 1);
 }
 
 #[test]

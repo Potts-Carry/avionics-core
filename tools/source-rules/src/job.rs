@@ -7,7 +7,7 @@ use crate::args::Args;
 use crate::code::{code, without_tests};
 use crate::error::Error;
 use crate::finding::Finding;
-use crate::{bounded, hidden, manifest, sizes, text};
+use crate::{bounded, hidden, manifest, sizes, text, unsafety};
 
 /// What was found and how much was looked at.
 #[derive(Debug, Default)]
@@ -43,6 +43,12 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
             return Err(Error::NothingThere { path });
         }
     }
+    for named in &args.unsafe_files {
+        if !files.contains(named) {
+            let path = args.root.join(named);
+            return Err(Error::NothingThere { path });
+        }
+    }
     let mut report = Report::default();
     report
         .findings
@@ -70,11 +76,18 @@ pub fn run_blocking(args: &Args, files: &[PathBuf]) -> Result<Report, Error> {
         report.findings.extend(text::licence(file, &text));
         if file.file_name().is_some_and(|name| name == "Cargo.toml") {
             let logic = args.logic.iter().any(|logic| file.starts_with(logic));
-            let found = manifest::check(file, &text, &workspace, logic);
+            let folder = file.parent().unwrap_or(Path::new(""));
+            let mut named = args.unsafe_files.iter();
+            let has_unsafe = named.any(|named| named.starts_with(folder));
+            let kind = manifest::Kind { logic, has_unsafe };
+            let found = manifest::check(file, &text, &workspace, kind);
             report.findings.extend(found);
         }
         if is_rust(file) {
             report.findings.extend(rust(file, &text, &args.logic));
+            if !args.unsafe_files.contains(file) {
+                report.findings.extend(unsafety::check(file, &code(&text)));
+            }
         }
     }
     Ok(report)

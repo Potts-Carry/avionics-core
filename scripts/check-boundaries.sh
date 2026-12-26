@@ -46,6 +46,8 @@ check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
 check cockpit-link avionics-base none
 check cockpit-screen 'avionics-base|cockpit-link' none
+check cockpit-xplane 'avionics-base|cockpit-link' none
+check cockpit-xplane-plugin 'avionics-base|cockpit-(link|screen|xplane)' none
 check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-screen sim-glass 'indicate-.*'
@@ -55,6 +57,18 @@ check frame-picture 'sim-glass|sim-glass-view' '.*'
 check no-allocator 'avionics-base|avionics-scales|avionics-systems|cockpit-link' none
 check rows none none
 check source-rules rows none
+
+# Crates with unsafe code. Nobody else may bring one along, not even for a test or behind a feature:
+# with it the unsafe code would be in the process of the avionics.
+for crate in cockpit-xplane-plugin; do
+    if ! users="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none \
+        --format '{p}' -i "$crate")" || ! grep -q "^$crate v" <<<"$users"; then
+        fail "who depends on $crate cannot be read"
+        continue
+    fi
+    users="$(cut -d' ' -f1 <<<"$users" | sort -u | { grep -vx "$crate" || true; })"
+    [ -z "$users" ] || fail "$(xargs <<<"$users") depends on $crate, which has unsafe code"
+done
 
 members="$(sed -n '/^members = \[/,/^\]/s/^ *"\(.*\)",*$/\1/p' Cargo.toml)"
 [ -n "$members" ] || fail "Cargo.toml names no crates"

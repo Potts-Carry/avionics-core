@@ -18,6 +18,7 @@ pub mod manifest;
 pub mod recursion;
 pub mod sizes;
 pub mod text;
+pub mod unsafety;
 
 pub use error::Error;
 pub use finding::Finding;

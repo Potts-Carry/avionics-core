@@ -10,6 +10,14 @@ cd "$(dirname "$0")/.."
 args=(--root . --words scripts/foreign-words.txt --logic crates/avionics-base
     --logic crates/avionics-scales --logic crates/avionics-systems
     --logic crates/cockpit-link)
+# X-Plane demands these names, and they hold a word of the list. Nothing else is in this file.
+args+=(--words-exempt adapters/cockpit-xplane/src/names.rs)
+# Unsafe code may stand in these files alone: what calls C, what C calls, and the stand-ins for it.
+plugin=adapters/cockpit-xplane-plugin
+for file in src/{entry,gl,sim}.rs tests/loads.rs tests/loaded/simulator.rs \
+    tests/stand_ins/opengl.rs tests/stand_ins/xplm/{main,numbers,user}.rs; do
+    args+=(--unsafe "$plugin/$file")
+done
 # Where links are turned off, git writes one as a file that holds its target, and nothing shows that
 # it is a link elsewhere.
 links="$(git -c core.quotePath=false ls-files -s | grep '^120000 ' || true)"

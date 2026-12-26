@@ -438,6 +438,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "cockpit-xplane"
+version = "0.1.0"
+dependencies = [
+ "cockpit-link",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cockpit-xplane-plugin"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "cockpit-link",
+ "cockpit-screen",
+ "cockpit-xplane",
+ "libloading",
+ "tempfile",
+]
+
+[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

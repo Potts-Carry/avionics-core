@@ -57,6 +57,7 @@ mod trees {
                 words: "words.txt".into(),
                 exempt: vec!["quoted".into()],
                 logic: vec!["logic".into()],
+                unsafe_files: Vec::new(),
             }
         }
 
@@ -116,6 +117,36 @@ mod trees {
         ] {
             Tree::new(name).breaks("Cargo.toml", format!("{MANIFEST}[workspace]\n{lints}"));
         }
+    }
+
+    #[test]
+    fn unsafe_code_stands_only_where_it_is_named() {
+        let tree = Tree::new("unsafe-files");
+        let own = "[package]\nname = \"tool\"\n[lints.rust]\nunsafe_code = \"deny\"\n\
+            unsafe_op_in_unsafe_fn = \"deny\"\n[lints.clippy]\n\
+            undocumented_unsafe_blocks = \"deny\"\nmultiple_unsafe_ops_per_block = \"deny\"\n";
+        tree.write("tool/Cargo.toml", format!("{MANIFEST}{own}"));
+        let calls = format!("{HEAD}#![allow(unsafe_code)]\n");
+        tree.write("tool/src/c.rs", &calls);
+        let mut args = tree.args();
+        args.unsafe_files = vec!["tool/src/c.rs".into()];
+        let found = |args: &Args| run_blocking(args, &tree.files()).unwrap().findings;
+        assert_eq!(found(&args), []);
+        // Another file of the same crate is not named, and neither is one of another crate.
+        for file in ["tool/src/c/d.rs", "logic/src/b.rs"] {
+            tree.write(file, &calls);
+            let findings = found(&args);
+            assert!(
+                matches!(findings.as_slice(), [one] if one.file == Path::new(file)),
+                "{findings:?}"
+            );
+            tree.1.borrow_mut().remove(Path::new(file));
+        }
+        // Without its name the file is refused, and so is the crate.
+        assert_eq!(found(&tree.args()).len(), 2);
+        args.unsafe_files.push("tool/src/gone.rs".into());
+        let error = run_blocking(&args, &tree.files()).unwrap_err();
+        assert!(matches!(error, Error::NothingThere { .. }), "{error}");
     }
 
     #[test]
