@@ -58,6 +58,8 @@ pub(super) struct Lending {
     state: State,
     /// Those that the cockpit does not have, the one it had longest ago first.
     free: VecDeque<u8>,
+    /// The one that is being drawn into.
+    drawn: Option<u8>,
     /// Since when the deck has waited for one.
     waits: Option<Instant>,
 }
@@ -81,17 +83,24 @@ impl Lending {
 
     /// The cockpit has done with a texture. Whether the deck waits for one.
     pub(super) fn freed(&mut self, texture: u8) -> bool {
-        if !self.has(texture) {
+        let is_there = matches!(self.state, State::Taken(count) if texture < count)
+            && self.drawn != Some(texture)
+            && !self.free.contains(&texture);
+        if !is_there {
             return false;
         }
         self.free.push_back(texture);
         self.waits.is_some()
     }
 
-    /// Whether the cockpit has this texture, or it is being drawn into.
-    pub(super) fn has(&self, texture: u8) -> bool {
-        matches!(self.state, State::Taken(count) if texture < count)
-            && !self.free.contains(&texture)
+    /// The picture in this texture is finished, and the cockpit has it. `false` if it was not the
+    /// turn of this one.
+    pub(super) fn finished(&mut self, texture: u8) -> bool {
+        let was_drawn = matches!(self.state, State::Taken(_)) && self.drawn == Some(texture);
+        if was_drawn {
+            self.drawn = None;
+        }
+        was_drawn
     }
 
     /// The way of the next picture at `now`, or none if textures are to be offered. `own` is the graphics processor that the deck draws
@@ -104,7 +113,9 @@ impl Lending {
             State::Begun | State::Offered(_) | State::Over => return Some(Turn::Memory),
             State::Taken(_) => {}
         }
-        if let Some(texture) = self.free.pop_front() {
+        // Whoever asks again has not drawn into the one before.
+        if let Some(texture) = self.drawn.or_else(|| self.free.pop_front()) {
+            self.drawn = Some(texture);
             self.waits = None;
             return Some(Turn::Into(texture));
         }

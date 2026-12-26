@@ -124,10 +124,10 @@ impl Viewer {
         self.post(|outbox| outbox.offer = offer);
     }
 
-    /// Says that the deck's picture `number` is in `texture`; `false` if that is not the deck's to
-    /// draw into.
+    /// Says that the deck's picture `number` is in `texture`; `false` if it was not the
+    /// turn of that one.
     pub(super) fn send_lent(&self, texture: u8, number: u64) -> bool {
-        let is_ours = locked(&self.lending).has(texture);
+        let is_ours = locked(&self.lending).finished(texture);
         if is_ours {
             self.post(|outbox| {
                 // What waits is older.

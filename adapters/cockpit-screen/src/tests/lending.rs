@@ -5,7 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use cockpit_link::{Device, FromCockpit, Offer, Texture};
+use cockpit_link::{Device, FromCockpit, Offer, Power, Texture};
 
 use super::*;
 use crate::{Came, Ready, STALE, Turn};
@@ -214,14 +214,22 @@ fn the_bell_rings_for_a_texture_only_if_a_picture_waits_for_it() {
     lend(&mut server, 0, 1);
     let before = rung.load(Ordering::Relaxed);
     screen.free(link, 0);
+    // The word after it is heard, and rings once.
+    screen.tell(FromCockpit::Power(Power::Share(1.0)));
+    wait("the power", || {
+        server.cockpit(LEFT).unwrap().power == Power::Share(1.0)
+    });
+    wait("the bell for the power", || {
+        rung.load(Ordering::Relaxed) > before
+    });
     lend(&mut server, 1, 2);
     lend(&mut server, 2, 3);
     lend(&mut server, 0, 4);
-    assert_eq!(rung.load(Ordering::Relaxed), before);
+    assert_eq!(rung.load(Ordering::Relaxed), before + 1);
     assert_eq!(server.turn(LEFT, Some(DEVICE)), Turn::Wait);
     screen.free(link, 1);
     wait("the bell for the texture", || {
-        rung.load(Ordering::Relaxed) == before + 1
+        rung.load(Ordering::Relaxed) == before + 2
     });
     lend(&mut server, 1, 5);
 }
