@@ -123,6 +123,11 @@ impl PlanLeg {
         self.part = Part::Enroute;
     }
 
+    /// It stands before the departure from now on.
+    pub(crate) const fn join_before_departure(&mut self) {
+        self.part = Part::BeforeDeparture;
+    }
+
     /// It goes round its fix.
     pub(crate) const fn is_hold(&self) -> bool {
         matches!(self.leg.path(), Path::Hold { .. })

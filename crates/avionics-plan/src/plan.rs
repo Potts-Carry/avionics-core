@@ -4,6 +4,7 @@
 
 mod edit;
 mod fill;
+mod row;
 #[cfg(test)]
 pub(crate) mod tests;
 mod turn;
@@ -52,6 +53,19 @@ pub enum Inverting {
     LeavesThemOut,
 }
 
+/// To what the airport of a procedure belongs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ProcedureAirport {
+    /// To that end of the plan. A procedure of another airport is refused, and so is a change of
+    /// the airport while the procedure is there.
+    AtTheEnd,
+    /// To the procedure alone, for a deck whose plan is a row of points without ends. An airport
+    /// in the row is a point like any other: it can go, and the procedure stays. A departure
+    /// comes behind its airport, where the row has it, and an arrival and an approach behind the
+    /// whole row.
+    ItsOwn,
+}
+
 /// The rules in which decks differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlanRules {
@@ -61,6 +75,8 @@ pub struct PlanRules {
     pub active_removed: ActiveRemoved,
     /// What the procedures of a plan do when it is turned round.
     pub inverting: Inverting,
+    /// To what the airport of a procedure belongs.
+    pub procedure_airport: ProcedureAirport,
 }
 
 /// An end of the plan, with the number of its leg. The number stays while an approach stands in

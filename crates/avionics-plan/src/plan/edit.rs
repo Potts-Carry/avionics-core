@@ -186,7 +186,7 @@ impl<const LEGS: usize> Plan<LEGS> {
             Part::Destination => self.arrival.is_some() || self.approach.is_some(),
             _ => false,
         };
-        if is_bound {
+        if is_bound && self.ends_are_bound() {
             return Err(PlanRefusal::HasProcedure);
         }
         if self.places(part).is_empty() {
