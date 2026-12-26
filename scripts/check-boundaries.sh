@@ -39,6 +39,7 @@ $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | 
 }
 
 check avionics-base none none
+check avionics-msfs none none
 check avionics-plan avionics-base none
 check avionics-record avionics-base none
 check avionics-scales none none
