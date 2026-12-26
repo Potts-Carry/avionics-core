@@ -151,6 +151,7 @@ pub(crate) fn shared(xplane: &XPlane, mut deck: Deck) {
     assert!(events.ends_with(LET_GO), "{events}");
     assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());
     xplane.enable();
+    way_ends(xplane, &mut deck, real);
     let port = ends(xplane, deck, real);
     twice(xplane, port, real);
 }
@@ -258,6 +259,82 @@ fn pause(xplane: &XPlane, deck: &mut Deck, on_screen: c_int) {
     let lent: Vec<_> = lent.chain([on_screen]).collect();
     assert_eq!(lent.len(), 3, "{events}");
     assert!(!lent.contains(&xplane.bound()), "an old picture is shown");
+}
+
+/// A picture through main memory follows the one in a texture. In between the one before is shown, and
+/// the display does not go dark.
+fn over_to_memory(xplane: &XPlane, deck: &mut Deck, shade: u8) {
+    let shared = xplane.bound();
+    until("the picture through main memory", || {
+        deck.show(Some(shade), None);
+        assert_eq!(xplane.frame(), [true, false], "it is dark in between");
+        let is_new = xplane.bound() != shared;
+        assert!(!is_new || xplane.shade() == c_int::from(shade));
+        is_new
+    });
+}
+
+/// The deck draws into textures no more, though the link goes on.
+fn way_ends(xplane: &XPlane, deck: &mut Deck, real: Texture) {
+    let next = |deck: &mut Deck, texture, number| {
+        lend(deck, texture, number);
+        frames(xplane, deck, "the shared picture", |_, drawn| {
+            let is_new = xplane.events().contains("wait");
+            assert!(!is_new || drawn[0]);
+            is_new
+        });
+    };
+    // The graphics processor is so slow that no texture comes back in a quarter of a second.
+    opened(xplane, deck, real);
+    xplane.shares(true, false);
+    for texture in 0..3 {
+        next(deck, texture, 230 + u64::from(texture));
+    }
+    frames(xplane, deck, "the end of the patience", |deck, drawn| {
+        assert!(drawn[0], "it is dark while the deck waits");
+        turn(deck) == Turn::Memory
+    });
+    over_to_memory(xplane, deck, 92);
+    // Once they are back it goes on in them, and again nothing is dark.
+    xplane.shares(true, true);
+    frames(
+        xplane,
+        deck,
+        "the texture that comes back",
+        |deck, drawn| {
+            assert!(drawn[0], "it is dark while the textures come back");
+            turn(deck) == Turn::Into(0)
+        },
+    );
+    let in_memory = xplane.bound();
+    lend(deck, 0, 233);
+    frames(xplane, deck, "the shared picture", |_, drawn| {
+        assert!(drawn[0], "it is dark on the way back");
+        xplane.bound() != in_memory
+    });
+    // The deck cannot draw into them any more.
+    deck.server.give_up(Place::LEFT);
+    assert_eq!(turn(deck), Turn::Memory);
+    over_to_memory(xplane, deck, 93);
+
+    // It gives up, and has no other picture for a while.
+    opened(xplane, deck, real);
+    next(deck, 0, 240);
+    deck.server.give_up(Place::LEFT);
+    let (said, shared) = (Instant::now(), xplane.bound());
+    until("the dark", || {
+        let drawn = xplane.frame()[0];
+        let is_young = said.elapsed() < STALE + Duration::from_millis(100);
+        assert!(!drawn || is_young, "it is shown past its age");
+        !drawn
+    });
+    until("the next picture", || {
+        deck.show(Some(94), None);
+        let drawn = xplane.frame()[0];
+        assert!(!drawn || xplane.bound() != shared, "the old one is back");
+        drawn
+    });
+    assert_eq!(xplane.shade(), 94);
 }
 
 /// How far the two ends have come when the deck goes.
