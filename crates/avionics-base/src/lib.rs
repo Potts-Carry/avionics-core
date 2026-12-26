@@ -2,8 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! What every part of the avionics builds on: places and courses over the ground, the calendar,
 //! the sun, Morse code, time, the step, lists and names of a fixed greatest size, what the units
-//! of an aircraft tell and the laws by which they work it out, what is asked of the radios, of
-//! the transponder and of a navigation database, and the legs of a flight plan.
+//! of an aircraft tell and the laws by which they work it out, how it lies to a selected course,
+//! what is asked of the radios, of the transponder and of a navigation database, and the legs of
+//! a flight plan.
 //!
 //! It reads no sensor, file or clock, knows no display, and needs neither an operating system
 //! nor a memory allocator.
@@ -17,6 +18,7 @@ extern crate std;
 pub mod calendar;
 pub mod cause;
 pub mod command;
+pub mod course;
 #[cfg(test)]
 mod demo;
 pub mod earth;
