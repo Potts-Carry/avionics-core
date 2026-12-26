@@ -8,8 +8,8 @@
 //! changed. While there is no present picture, X-Plane draws its own instrument there and has all of
 //! its keys.
 //!
-//! This is the only crate for a cockpit in which unsafe code is allowed, and nothing may depend on
-//! it. `raw` declares what is used of X-Plane's SDK, `sim` and `gl` make safe calls of it, `shared`
+//! Besides `glass-shared` this is the only crate in which unsafe code is allowed, and nothing may
+//! depend on it. `raw` declares what is used of X-Plane's SDK, `sim` and `gl` make safe calls of it, `shared`
 //! opens textures of the deck, `entry` is what X-Plane calls, and the rest has no unsafe code. A
 //! panic ends in `entry` and leaves the plugin idle.
 //!

@@ -16,7 +16,7 @@ run() {
     local body="$1" member
     shift
     # Who uses a crate, `-i`, is asked for apart: nobody but itself, or also $user.
-    printf '#!/usr/bin/env bash\nwhile [ "$#" -gt 0 ] && [ "$1" != -p ] && [ "$1" != -i ]; do shift; done\ncrate="${2:-}"\nif [ "${1:-}" = -i ]; then echo "$crate v0.1.0"; echo "%s v0.1.0"; exit; fi\n%s\n' "${user:-cockpit-xplane-plugin}" "$body" >"$root/bin/cargo"
+    printf '#!/usr/bin/env bash\nwhile [ "$#" -gt 0 ] && [ "$1" != -p ] && [ "$1" != -i ]; do shift; done\ncrate="${2:-}"\nif [ "${1:-}" = -i ]; then echo "$crate v0.1.0"; echo "%s v0.1.0"; exit; fi\n%s\n' "${user:-\$crate}" "$body" >"$root/bin/cargo"
     chmod +x "$root/bin/cargo"
     {
         echo 'members = ['

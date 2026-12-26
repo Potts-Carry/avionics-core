@@ -18,6 +18,10 @@ for file in src/{entry,gl,shared,sim}.rs tests/loads.rs tests/loaded/{sharing,si
     tests/stand_ins/opengl/{main,sharing}.rs tests/stand_ins/xplm/{main,numbers,user}.rs; do
     args+=(--unsafe "$plugin/$file")
 done
+# And these, which call Vulkan and Windows. The last is the other program of the test.
+for file in gpu gpu/tests textures/raw textures/tests/other; do
+    args+=(--unsafe "adapters/glass-shared/src/$file.rs")
+done
 # Where links are turned off, git writes one as a file that holds its target, and nothing shows that
 # it is a link elsewhere.
 links="$(git -c core.quotePath=false ls-files -s | grep '^120000 ' || true)"
