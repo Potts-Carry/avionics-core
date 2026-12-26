@@ -10,6 +10,7 @@ members = [
     "adapters/sim-glass-view",
     "crates/avionics-base",
     "crates/avionics-scales",
+    "crates/cockpit-link",
     "crates/glass-instruments",
     "crates/sim-glass",
     "tools/frame-picture",
