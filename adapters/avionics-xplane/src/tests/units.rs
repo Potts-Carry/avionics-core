@@ -16,7 +16,7 @@ const AT: Time = Time::from_micros(5_000_000);
 /// What the units say after they have measured for a while.
 fn sensed(datarefs: &Datarefs) -> Sensed {
     let mut sensors = Sensors::new(installation());
-    let frames = (0..5).map(|frame| Time::from_micros(4_920_000 + 20_000 * frame));
+    let frames = (0..=25).map(|frame| Time::from_micros(4_500_000 + 20_000 * frame));
     let last = frames
         .map(|at| sensors.sense_at(&datarefs.record(), at))
         .last();

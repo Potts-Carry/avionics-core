@@ -280,7 +280,7 @@ fn a_clock_that_goes_back_is_another_flight_and_the_time_goes_on() {
         let air = together.deck.readings().air[0].read_at(together.deck.now());
         air.vertical_speed.state()
     };
-    for _ in 0..5 {
+    for _ in 0..30 {
         together.frame();
     }
     assert_eq!(climb(&together), State::Valid);

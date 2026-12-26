@@ -51,10 +51,13 @@ fn air_data(said: &Sensed, millis: u64) -> [State; 5] {
     ]
 }
 
-/// Sensors that have measured at 980 and 1 000 milliseconds, so there is a vertical speed.
-fn after_two() -> (Sensors, Sensed) {
+/// Sensors that have measured for half a second up to 1 000 milliseconds, so there is a vertical
+/// speed.
+fn after_the_start() -> (Sensors, Sensed) {
     let mut sensors = World::new().sensors();
-    units(980, 980, SourceValidity::Valid).step(&mut sensors);
+    for now in (500..1_000).step_by(20) {
+        units(now, now, SourceValidity::Valid).step(&mut sensors);
+    }
     let said = units(1_000, 1_000, SourceValidity::Valid).step(&mut sensors);
     (sensors, said)
 }
@@ -66,7 +69,7 @@ fn a_reference_without_a_value_says_so_and_gives_none() {
         (SourceValidity::Failed, TOLD),
         (SourceValidity::Missing, State::NoData),
     ] {
-        let (mut sensors, before) = after_two();
+        let (mut sensors, before) = after_the_start();
         assert_eq!(reference(&before, 1_000), [State::Valid; 6]);
         let said = units(1_020, 1_020, state).step(&mut sensors);
         assert_eq!(reference(&said, 1_020), [wanted; 6], "{state:?}");
@@ -79,14 +82,19 @@ fn an_air_data_unit_without_a_value_says_so_and_gives_none() {
         (SourceValidity::Failed, TOLD),
         (SourceValidity::Missing, State::NoData),
     ] {
-        let (mut sensors, before) = after_two();
+        let (mut sensors, before) = after_the_start();
         assert_eq!(air_data(&before, 1_000), [State::Valid; 5]);
         let said = units(1_020, 1_020, state).step(&mut sensors);
         assert_eq!(air_data(&said, 1_020), [wanted; 5], "{state:?}");
-        // The vertical speed begins anew with the unit.
-        let again = units(1_040, 1_040, SourceValidity::Valid).step(&mut sensors);
-        let [.., climb, _] = air_data(&again, 1_040);
-        assert_eq!(climb, State::NoData, "{state:?}");
+        // The vertical speed begins anew with the unit, and all else is there at once.
+        for now in (1_040..=1_540).step_by(20) {
+            let again = units(now, now, SourceValidity::Valid).step(&mut sensors);
+            let mut wanted = [State::Valid; 5];
+            if now < 1_540 {
+                wanted[3] = State::NoData;
+            }
+            assert_eq!(air_data(&again, now), wanted, "{state:?}, {now}");
+        }
     }
 }
 
@@ -101,7 +109,7 @@ fn a_unit_that_goes_on_having_no_value_has_not_failed() {
 #[test]
 fn a_stale_reference_grows_old() {
     for stamp in STAMPS {
-        let (mut sensors, before) = after_two();
+        let (mut sensors, before) = after_the_start();
         let mut said = before.clone();
         for now in (1_020..=1_600).step_by(20) {
             said = units(now, stamp(now), SourceValidity::Stale).step(&mut sensors);
@@ -117,7 +125,7 @@ fn a_stale_reference_grows_old() {
 #[test]
 fn a_stale_air_data_unit_grows_old() {
     for stamp in STAMPS {
-        let (mut sensors, before) = after_two();
+        let (mut sensors, before) = after_the_start();
         let mut said = before.clone();
         for now in (1_020..=2_100).step_by(20) {
             said = units(now, stamp(now), SourceValidity::Stale).step(&mut sensors);
@@ -129,6 +137,26 @@ fn a_stale_air_data_unit_grows_old() {
     }
 }
 
+/// The vertical speed goes on after 500 ms at most, and begins anew after longer.
+#[test]
+fn an_air_data_unit_goes_on_after_it_was_stale_for_a_short_time() {
+    for stamp in STAMPS {
+        for (back, climb) in [
+            (1_300, State::Valid),
+            (1_500, State::Valid),
+            (1_520, State::NoData),
+        ] {
+            let (mut sensors, _) = after_the_start();
+            for now in (1_020..back).step_by(20) {
+                units(now, stamp(now), SourceValidity::Stale).step(&mut sensors);
+            }
+            let said = units(back, back, SourceValidity::Valid).step(&mut sensors);
+            let valid = State::Valid;
+            assert_eq!(air_data(&said, back), [valid, valid, valid, climb, valid]);
+        }
+    }
+}
+
 #[test]
 fn a_stale_value_that_is_the_first_is_not_taken_at_all() {
     let said = units(1_000, 1_000, SourceValidity::Stale).said();
@@ -137,7 +165,7 @@ fn a_stale_value_that_is_the_first_is_not_taken_at_all() {
 
 #[test]
 fn the_value_of_a_degraded_unit_is_valid() {
-    let (mut sensors, _) = after_two();
+    let (mut sensors, _) = after_the_start();
     let said = units(1_020, 1_020, SourceValidity::Degraded).step(&mut sensors);
     assert_eq!(reference(&said, 1_020), [State::Valid; 6]);
     assert_eq!(air_data(&said, 1_020), [State::Valid; 5]);
@@ -147,7 +175,7 @@ fn the_value_of_a_degraded_unit_is_valid() {
 #[test]
 fn the_vertical_speed_does_not_feel_a_reference_that_is_not_to_be_used() {
     let climb = |state| {
-        let (mut sensors, _) = after_two();
+        let (mut sensors, _) = after_the_start();
         let mut world = units(1_020, 1_020, SourceValidity::Valid);
         for reading in world.attitudes.iter_mut().flatten() {
             reading.value.specific_force_m_s2 = Some(DVec3::new(0.0, 0.0, -30.0));
