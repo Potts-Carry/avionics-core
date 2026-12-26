@@ -14,6 +14,7 @@ use cockpit_xplane::{Bezel, Shown, on_picture};
 
 use crate::aim::Aim;
 use crate::entry;
+use crate::given_way::GivenWay;
 use crate::gl::{self, Texture};
 use crate::instants::{Fresh, Instants};
 use crate::plugin::Log;
@@ -74,6 +75,7 @@ pub(crate) struct Display {
     mouse: Mouse,
     aim: Option<Aim>,
     linked: bool,
+    given_way: GivenWay,
     /// The share of its voltage that the deck knows of.
     told_volts: Option<f32>,
     drawn: Tally,
@@ -129,6 +131,7 @@ impl Display {
             mouse: Mouse::new(bezel.texels()),
             aim: Aim::at(log, bezel),
             linked: false,
+            given_way: GivenWay::default(),
             told_volts: None,
             drawn: Tally::default(),
             filled: Tally::default(),
@@ -314,6 +317,8 @@ impl Display {
             self.lift(Phase::Cancelled);
         }
         self.log_link();
+        self.given_way
+            .step(&self.screen, &self.log, self.shown.bezel);
         self.log_state();
     }
 
