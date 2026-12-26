@@ -20,6 +20,9 @@ use crate::sim::Device;
 
 /// X-Plane asks for a display in every frame that needs it. After this long it does not.
 const ASKED: Duration = Duration::from_secs(1);
+/// A picture that cannot be taken is asked for again after this long, and not in every frame: it may
+/// be that none can be taken for good.
+const ASK_AGAIN: Duration = Duration::from_secs(1);
 /// The deck is told of the voltage when it has changed by this share.
 const CHANGE: f32 = 0.005;
 
@@ -50,6 +53,8 @@ pub(crate) struct Display {
     texture: Option<Texture>,
     /// Whether the newest picture that came is in the texture.
     is_filled: bool,
+    /// When a picture was asked for again.
+    asked_again: Option<Instant>,
     log: Log,
     shown: Shown,
     mouse: Mouse,
@@ -97,6 +102,7 @@ impl Display {
             screen,
             texture: None,
             is_filled: false,
+            asked_again: None,
             log: log.clone(),
             shown,
             mouse: Mouse::new(bezel.texels()),
@@ -127,7 +133,12 @@ impl Display {
         self.asked = Some(began);
         let is_present = match self.screen.look() {
             Glass::Dark => false,
-            Glass::Same => self.is_filled,
+            Glass::Same => {
+                if self.texture.is_some() && !self.is_filled {
+                    self.ask_again(began);
+                }
+                self.is_filled
+            }
             // The answer is just being changed. What was dark stays dark for one more frame.
             Glass::Busy => self.is_filled && self.shows != Shows::NoPicture,
             Glass::New(picture) => {
@@ -140,7 +151,7 @@ impl Display {
                     self.filled.add(began.elapsed());
                 } else {
                     // The one before must not pass for the present one.
-                    self.screen.tell(FromCockpit::WantsWhole);
+                    self.ask_again(began);
                 }
                 if is_first {
                     let [_, _, width, height] = gl::viewport();
@@ -165,6 +176,15 @@ impl Display {
             self.drawn.add(began.elapsed());
         }
         !ours
+    }
+
+    /// Asks for the picture that could not be taken, unless that was done just before.
+    fn ask_again(&mut self, now: Instant) {
+        let is_due = |at: Instant| now.saturating_duration_since(at) >= ASK_AGAIN;
+        if self.asked_again.is_none_or(is_due) {
+            self.asked_again = Some(now);
+            self.screen.tell(FromCockpit::WantsWhole);
+        }
     }
 
     /// Whether it has power. One that is not in the aircraft, but in a window, always has.

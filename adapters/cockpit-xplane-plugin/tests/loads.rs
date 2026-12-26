@@ -206,6 +206,16 @@ mod loaded {
             deck.show(Some(91), Some(121));
             xplane.frame() == [false; 2]
         });
+        // The deck sends it again and again, but not in every frame.
+        let before = xplane.pictures();
+        let end = Instant::now() + Duration::from_millis(2_500);
+        while Instant::now() < end {
+            deck.show(Some(91), Some(121));
+            assert_eq!(xplane.frame(), [false; 2]);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let tried = xplane.pictures() - before;
+        assert!((4..=6).contains(&tried), "{tried} in 2.5 s on two displays");
         xplane.buffer(false);
         until("the new picture", || {
             deck.show(Some(91), Some(121));
