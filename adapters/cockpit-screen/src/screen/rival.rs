@@ -25,8 +25,9 @@ impl Rival {
     /// Takes that a link has ended with `error`, `lasted` after its call. `true` when this screen is
     /// to leave the place to another one.
     ///
-    /// Once is not enough: when a busy deck answers two calls of one screen in the wrong order, the
-    /// older one, which nobody holds any more, takes the place of the newer.
+    /// The deck gives the place to the later call, so a screen that is alone never hears this. Once is
+    /// not enough all the same: a deck that knows only which call it attended to last can let an older
+    /// one in, which nobody holds any more.
     pub(super) fn has_won(&mut self, error: &CockpitError, lasted: Duration) -> bool {
         self.taken = match error {
             CockpitError::Closed(Reason::Replaced) if lasted < SHORT => {

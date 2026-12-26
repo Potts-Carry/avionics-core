@@ -12,6 +12,8 @@ use super::viewer::Viewer;
 #[derive(Debug)]
 struct Link {
     number: u32,
+    /// Which call it was of all that came.
+    call: u64,
     greeting: CockpitGreeting,
     viewer: Arc<Viewer>,
 }
@@ -29,11 +31,16 @@ impl Links {
     /// Gives the place of `greeting` to `viewer`: the number of the new link, and the viewer that
     /// had the place before.
     ///
+    /// Of two calls the later one has the place, whichever is attended to first. A screen that is not
+    /// answered gives up its call before it makes another, so a screen that is alone can never lose
+    /// its place to a call that nobody holds any more.
+    ///
     /// A run that is not known is let in, since nothing says that it is another. A link that has
     /// ended is not here any more, so whoever is here still speaks.
     pub(super) fn add(
         &mut self,
         greeting: &CockpitGreeting,
+        call: u64,
         viewer: &Arc<Viewer>,
     ) -> Result<(u32, Option<Arc<Viewer>>), Reason> {
         let mut runs = self.places.values().filter_map(|link| link.greeting.run);
@@ -43,10 +50,15 @@ impl Links {
         {
             return Err(Reason::OtherRun);
         }
+        let there = self.places.get(&greeting.place);
+        if there.is_some_and(|there| there.call > call) {
+            return Err(Reason::Replaced);
+        }
         self.last = self.last.wrapping_add(1);
         self.refused = None;
         let link = Link {
             number: self.last,
+            call,
             greeting: greeting.clone(),
             viewer: Arc::clone(viewer),
         };
