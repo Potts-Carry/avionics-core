@@ -59,7 +59,12 @@ const fn turns(control: Control) -> bool {
         control,
         Control::Knob(..)
             | Control::Key(
-                Key::NavVolume | Key::ComVolume | Key::Heading | Key::Stick | Key::NoseWheel
+                Key::NavVolume
+                    | Key::ComVolume
+                    | Key::Heading
+                    | Key::Stick
+                    | Key::Middle
+                    | Key::NoseWheel
             )
     )
 }

@@ -55,8 +55,8 @@ fn every_control_of_a_display_can_be_worked() {
     // Those from 128 on are of the audio panel, whose sound stays the simulator's.
     for key in Key::ALL.iter().filter(|key| (**key as u16) < 128) {
         let is_there = works(Control::Key(*key), Does::Press);
-        // These two are on displays of another kind.
-        let is_elsewhere = matches!(key, Key::Back | Key::NoseWheel);
+        // These are on units of another kind.
+        let is_elsewhere = matches!(key, Key::Back | Key::Middle | Key::NoseWheel);
         assert_eq!(is_there, !is_elsewhere, "{key:?}");
     }
     for side in Direction::ALL {

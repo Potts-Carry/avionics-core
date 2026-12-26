@@ -106,6 +106,8 @@ keys! {
     Clear = 43, "clear",
     /// Back to the page before.
     Back = 44, "back",
+    /// The middle knob of a touch controller, which has one ring and can be pressed.
+    Middle = 45, "middle",
     /// The autopilot.
     Autopilot = 96, "autopilot",
     /// The flight director.
