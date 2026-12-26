@@ -36,6 +36,12 @@ impl Vectors {
         self.url.is_some() && !self.ready
     }
 
+    /// How long after `now` it is asked for again, unless it has arrived.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn asks_in(&self, now: Duration) -> Option<Duration> {
+        self.awaited().then(|| self.ask_at.saturating_sub(now))
+    }
+
     /// Looks for the description at `now`, and asks for it when it is time to.
     pub(crate) fn poll(&mut self, runtime: &SharedMapRuntime, now: Duration) {
         let Some(url) = self.url.as_deref().filter(|_| !self.ready) else {
