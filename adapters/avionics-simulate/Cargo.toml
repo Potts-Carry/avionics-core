@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-variation = { path = "../avionics-variation" }
+glam = { workspace = true }
 sim-avionics-bay = { workspace = true }
 sim-core = { workspace = true }
 sim-geo = { workspace = true }
@@ -20,7 +21,6 @@ sim-transponder = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-glam = { workspace = true }
 sim-atmosphere = { workspace = true }
 sim-indicate = { workspace = true }
 sim-rf = { workspace = true }

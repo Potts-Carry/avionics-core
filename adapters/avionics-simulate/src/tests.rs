@@ -25,6 +25,7 @@ mod in_view;
 mod powerplant;
 mod radios;
 mod satellites;
+mod standby;
 mod state;
 mod transponder;
 mod variation;
