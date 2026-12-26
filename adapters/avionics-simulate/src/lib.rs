@@ -31,6 +31,7 @@
 
 mod equipment;
 mod flight;
+mod powerplant;
 mod ranges;
 mod satellites;
 mod sensed;
@@ -38,6 +39,7 @@ mod sensors;
 #[cfg(test)]
 mod tests;
 
+pub use powerplant::{EngineSensors, Powerplant};
 pub use ranges::Ranges;
 pub use sensed::Sensed;
 pub use sensors::{Sensors, instant};

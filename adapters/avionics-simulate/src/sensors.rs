@@ -9,12 +9,13 @@ use sim_avionics_bay::{Readings, Units};
 use sim_core::SimInstant;
 
 use crate::sensed::keep;
-use crate::{Ranges, Sensed, equipment, flight, satellites};
+use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites};
 
 /// The sensors of an aircraft, with what they said last. A copy goes on from the same moment.
 #[derive(Debug, Clone)]
 pub struct Sensors {
     ranges: Ranges,
+    powerplant: Powerplant,
     /// The climb by each air data unit, the first first.
     climbs: Vec<Climb>,
     sensed: Sensed,
@@ -27,9 +28,17 @@ impl Sensors {
     pub fn new(units: Units, ranges: Ranges) -> Self {
         Self {
             ranges,
+            powerplant: Powerplant::NONE,
             climbs: vec![Climb::default(); usize::from(units.air)],
             sensed: Sensed::default(),
         }
+    }
+
+    /// The same with a unit that listens to the engines and the tanks. Without it there is none.
+    #[must_use]
+    pub const fn with_powerplant(mut self, powerplant: Powerplant) -> Self {
+        self.powerplant = powerplant;
+        self
     }
 
     /// Takes what the units have at this step, and gives what each of them said last. A unit
@@ -63,6 +72,7 @@ impl Sensors {
         }
         let airframe_at = instant(readings.airframe_at);
         self.sensed.airframe = Some(equipment::airframe(airframe_at, readings.airframe));
+        self.sensed.powerplant = powerplant::hear(airframe_at, readings.airframe, &self.powerplant);
         // An aircraft with systems moves the servos with them.
         let servos_at = readings.signals_at.map_or(airframe_at, instant);
         for servo in equipment::servos(servos_at, &readings.servos) {
