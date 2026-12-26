@@ -78,6 +78,7 @@ fn silent(readings: Readings<'_>) -> Vec<&'static str> {
         ("air", readings.air.is_empty()),
         ("track", readings.track.is_empty()),
         ("position", readings.position.is_empty()),
+        ("utc", readings.utc.is_empty()),
         ("variation", readings.variation.is_none()),
         ("engines", engines == [true; 4]),
         ("com 1", radio(0) == State::NoData),
@@ -95,7 +96,7 @@ fn a_unit_whose_bus_is_dead_is_silent_and_no_other() {
     for (index, names) in [
         (0, &["attitude", "heading"][..]),
         (1, &["air"]),
-        (2, &["track", "position", "variation"]),
+        (2, &["track", "position", "utc", "variation"]),
         (3, &["engines"]),
         (4, &["com 1", "nav 2"]),
         (5, &["com 2", "nav 1"]),
@@ -127,7 +128,7 @@ fn there_is_no_power_from_a_bus_that_is_not_there() {
         let sensed = sensed(fitted, &[]);
         assert_eq!(
             silent(sensed.readings()),
-            ["track", "position", "variation"]
+            ["track", "position", "utc", "variation"]
         );
     }
 }
@@ -142,7 +143,10 @@ fn one_of_its_buses_is_enough_for_a_unit() {
     for (dead, names) in [
         (&[(1, 0.0)][..], &[][..]),
         (&[(2, 0.0)], &[]),
-        (&[(1, 0.0), (2, 0.0)], &["track", "position", "variation"]),
+        (
+            &[(1, 0.0), (2, 0.0)],
+            &["track", "position", "utc", "variation"],
+        ),
     ] {
         let sensed = sensed(fitted, dead);
         assert_eq!(silent(sensed.readings()), names, "{dead:?}");
@@ -159,7 +163,7 @@ fn a_unit_that_has_failed_and_has_no_power_is_silent() {
     let sensed = Sensors::new(fitted()).sense_at(&datarefs.record(), AT);
     assert_eq!(
         silent(sensed.readings()),
-        ["track", "position", "variation", "com 1", "nav 2"]
+        ["track", "position", "utc", "variation", "com 1", "nav 2"]
     );
 }
 
