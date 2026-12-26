@@ -9,7 +9,7 @@
 use crate::installation::{EngineSensors, Powerplant};
 use crate::names::ENGINE_INTERFACE_FAILS;
 
-/// Engines, their cylinders, tanks and batteries that X-Plane has in every aircraft.
+/// Engines, their cylinders, tanks and batteries that X-Plane has in every aircraft, as rel_g_gea.
 pub(crate) const ENGINES: usize = 16;
 pub(crate) const CYLINDERS: usize = 12;
 pub(crate) const TANKS: usize = 9;
