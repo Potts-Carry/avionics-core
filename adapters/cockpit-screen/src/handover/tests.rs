@@ -64,3 +64,14 @@ fn memory_goes_round() {
     handover.give_back(taken);
     assert_eq!(handover.put(image(2), now).rgba().as_ptr(), place);
 }
+
+#[test]
+fn a_picture_that_waits_is_passed_over_for_a_newer_one_in_a_texture() {
+    let (handover, now) = (Handover::default(), Instant::now());
+    handover.put(image(1), now);
+    let later = now + STALE;
+    handover.lend(later);
+    assert_eq!(handover.look(later + STALE), Glass::Same);
+    // Its memory is used again.
+    assert_eq!(handover.put(image(2), later), image(1));
+}

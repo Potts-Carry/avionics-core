@@ -4,20 +4,19 @@
 
 use std::io::{ErrorKind, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream};
-use std::num::NonZeroU64;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use cockpit_link::{
-    CockpitGreeting, DeckGreeting, End, Fault, FromCockpit, FromDeck, LONGEST_BODY, Reason,
+    CockpitGreeting, DeckGreeting, End, Fault, FromCockpit, FromDeck, LONGEST_BODY, Offer, Reason,
     Versions,
 };
 
 use super::standing::Standing;
-use super::{Order, Shared};
+use super::{Offered, Order, Ready, Shared};
 use crate::canvas::{Brought, Canvas};
-use crate::{CockpitError, Image, message};
+use crate::{CockpitError, Image, locked, message};
 
 /// How long the screen waits for the deck before it looks whether it is to end. The simulator
 /// waits this long at most when it ends.
@@ -54,6 +53,7 @@ impl Link<'_> {
         }
         greeted(&stream)?;
         stream.set_read_timeout(Some(QUIET))?;
+        self.shared.links.fetch_add(1, Ordering::Relaxed);
         self.shared.linked.store(true, Ordering::Relaxed);
         let over = AtomicBool::new(false);
         std::thread::scope(|scope| {
@@ -85,6 +85,8 @@ impl Link<'_> {
         const NONE: Fault = Fault::Wrong("a picture comes to a place that has none");
         let mut canvas = self.greeting.size.map(Canvas::new);
         let mut next = Image::default();
+        // How many textures there are, and the picture that is there if it is in one of them.
+        let (mut textures, mut lent) = (0, None);
         let mut body = [0; LONGEST_BODY];
         loop {
             let (head, fields) = message::next(&mut stream, End::Deck, &mut body)?;
@@ -98,6 +100,7 @@ impl Link<'_> {
                     match canvas.take(&picture, &mut stream)? {
                         Brought::Part => {}
                         Brought::Whole(number) => {
+                            lent = None;
                             next.become_copy(number, canvas.size(), canvas.rgba());
                             next = self.shared.handover.put(next, Instant::now());
                         }
@@ -105,25 +108,37 @@ impl Link<'_> {
                     }
                 }
                 FromDeck::Same(number) | FromDeck::Paused(number) => {
-                    self.vouch(canvas.as_ref(), number);
+                    let in_memory = || canvas.as_ref().is_some_and(|canvas| canvas.is(number));
+                    // One that was passed over is not on the screen.
+                    if lent.map_or_else(in_memory, |lent| lent == number) {
+                        self.shared.handover.vouch(Instant::now());
+                    }
                 }
                 FromDeck::Dark => self.shared.handover.darken(),
-                // Nothing here opens textures.
-                FromDeck::Offer(_) => self.answer(FromCockpit::Opened(false)),
-                FromDeck::Ready { .. } => {
-                    return Err(Fault::Wrong("a picture is in no texture of ours").into());
+                FromDeck::Offer(offer) => textures = self.offered(offer),
+                FromDeck::Ready { texture, number } => {
+                    if usize::from(texture) >= textures {
+                        return Err(Fault::Wrong("a picture is in no texture of ours").into());
+                    }
+                    locked(&self.shared.came).add(Ready { texture, number })?;
+                    self.shared.handover.lend(Instant::now());
+                    lent = Some(number);
                 }
                 FromDeck::Closing(reason) => return Err(CockpitError::Closed(reason)),
             }
         }
     }
 
-    /// Keeps the picture `number`, unless it is not the one that is here: one that was passed over
-    /// is not on the screen.
-    fn vouch(&self, canvas: Option<&Canvas>, number: NonZeroU64) {
-        if canvas.is_some_and(|canvas| canvas.is(number)) {
-            self.shared.handover.vouch(Instant::now());
+    /// Passes textures on, if somebody here can open them, and says how many there are.
+    fn offered(&self, offer: Offer) -> usize {
+        if !self.shared.can_open.load(Ordering::Relaxed) || self.greeting.size.is_none() {
+            self.answer(FromCockpit::Opened(false));
+            return 0;
         }
+        let textures = offer.textures.len();
+        let link = self.shared.links.load(Ordering::Relaxed);
+        locked(&self.shared.came).offer = Some(Offered { link, offer });
+        textures
     }
 
     fn answer(&self, message: FromCockpit) {

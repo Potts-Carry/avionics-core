@@ -8,7 +8,7 @@ use std::net::{TcpListener, TcpStream};
 use cockpit_link::{End, FromCockpit, FromDeck, LONGEST_BODY, Offer, Picture, Texture, Versions};
 
 use super::*;
-use crate::message;
+use crate::{Turn, message};
 
 fn n(number: u64) -> NonZeroU64 {
     NonZeroU64::new(number).unwrap()
@@ -16,12 +16,16 @@ fn n(number: u64) -> NonZeroU64 {
 
 /// Lets a screen in, and answers its greeting.
 fn let_in(listener: &TcpListener) -> TcpStream {
+    let_in_as(listener, &greeting(Place::LEFT, 7))
+}
+
+fn let_in_as(listener: &TcpListener, theirs: &CockpitGreeting) -> TcpStream {
     let (mut stream, _) = listener.accept().unwrap();
     let opening = message::opening(&mut stream).unwrap();
     let mut body = vec![0; opening.length()];
     stream.read_exact(&mut body).unwrap();
-    assert_eq!(CockpitGreeting::read(&body), Ok(greeting(Place::LEFT, 7)));
-    let ours = deck(&[Place::LEFT]).packet(Versions::OURS);
+    assert_eq!(CockpitGreeting::read(&body).as_ref(), Ok(theirs));
+    let ours = deck(&[theirs.place]).packet(Versions::OURS);
     stream.write_all(ours.as_bytes()).unwrap();
     // A screen that says nothing fails its test, and does not hold it.
     let patience = Duration::from_secs(20);
@@ -164,4 +168,100 @@ fn a_screen_goes_dark_at_once_when_the_deck_says_so_or_is_gone() {
         screen.take_news().is_some()
     });
     assert_eq!(screen.look(), Glass::Dark);
+}
+
+#[test]
+fn a_picture_in_a_texture_that_cannot_be_used_ends_the_link() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let screen = Screen::open(address, greeting(Place::LEFT, 7)).unwrap();
+    screen.tell(FromCockpit::Device([7; 16]));
+    let texture = Texture {
+        bytes: 32,
+        memory: 2,
+        semaphore: 3,
+    };
+    let offer = FromDeck::Offer(Offer {
+        process: 1,
+        textures: list(&[texture]),
+    });
+    let ready = |texture, number| FromDeck::Ready {
+        texture,
+        number: n(number),
+    };
+    // One that was not offered, and one that is not free yet.
+    for messages in [[ready(1, 1), ready(0, 2)], [ready(0, 1), ready(0, 2)]] {
+        let mut stream = let_in(&listener);
+        hears(&stream, FromCockpit::Device([7; 16]));
+        stream.write_all(offer.packet().as_bytes()).unwrap();
+        for message in &messages {
+            // The link may have ended by the second.
+            stream.write_all(message.packet().as_bytes()).ok();
+        }
+        wait("the fault", || {
+            matches!(screen.take_news(), Some(crate::CockpitError::Fault(_)))
+        });
+        assert_eq!(screen.look(), Glass::Dark);
+    }
+}
+
+#[test]
+fn a_place_without_a_screen_opens_no_textures() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let ours = CockpitGreeting {
+        size: None,
+        ..greeting(Place::AUDIO, 7)
+    };
+    let screen = Screen::open(address, ours.clone()).unwrap();
+    screen.tell(FromCockpit::Device([7; 16]));
+    let stream = let_in_as(&listener, &ours);
+    hears(&stream, FromCockpit::Device([7; 16]));
+    offer_a_texture(&stream);
+    assert_eq!(screen.came(), crate::Came::default());
+}
+
+#[test]
+fn a_texture_out_of_its_turn_changes_nothing() {
+    let mut server = server();
+    let (mut stream, _) = call(&server);
+    let patience = Duration::from_secs(20);
+    stream.set_read_timeout(Some(patience)).unwrap();
+    let device = [7; 16];
+    let mut tell = |message: FromCockpit| {
+        stream.write_all(message.packet().as_bytes()).unwrap();
+    };
+    tell(FromCockpit::Device(device));
+    let mut asked = None;
+    wait("the wish for textures", || {
+        if let Turn::Offer { link, .. } = server.turn(Place::LEFT, Some(device)) {
+            asked = Some(link);
+        }
+        asked.is_some()
+    });
+    let texture = Texture {
+        bytes: 32,
+        memory: 2,
+        semaphore: 3,
+    };
+    let offer = Offer {
+        process: 1,
+        textures: list(&[texture; 2]),
+    };
+    server.offer(Place::LEFT, asked.unwrap(), Some(offer));
+    tell(FromCockpit::Opened(true));
+    wait("the texture", || {
+        server.turn(Place::LEFT, Some(device)) == Turn::Into(0)
+    });
+    server.show_lent(Place::LEFT, 0, 5, 1);
+    server.show_lent(Place::LEFT, 1, 6, 50);
+    std::thread::sleep(crate::STALE / 2);
+    server.stay(Place::LEFT, 50, false);
+    assert!(matches!(said(&stream), Some(FromDeck::Offer(_))));
+    let ready = FromDeck::Ready {
+        texture: 0,
+        number: n(1),
+    };
+    assert_eq!(said(&stream), Some(ready));
+    assert_eq!(said(&stream), Some(FromDeck::Same(n(1))));
 }
