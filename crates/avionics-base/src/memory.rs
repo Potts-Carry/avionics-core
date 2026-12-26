@@ -26,3 +26,29 @@ impl core::fmt::Display for Full {
 }
 
 impl core::error::Error for Full {}
+
+/// Why a list was not edited in its middle. It is as it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum EditRefused {
+    /// It has no such place: that lies beyond its end, or the range begins behind its own end.
+    NoSuchPlace,
+    /// It does not fit.
+    Full,
+}
+
+impl From<Full> for EditRefused {
+    fn from(_: Full) -> Self {
+        Self::Full
+    }
+}
+
+impl core::fmt::Display for EditRefused {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NoSuchPlace => f.write_str("the list has no such place"),
+            Self::Full => core::fmt::Display::fmt(&Full, f),
+        }
+    }
+}
+
+impl core::error::Error for EditRefused {}
