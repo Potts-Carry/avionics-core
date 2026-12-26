@@ -16,6 +16,10 @@ pub struct Attitude {
     pub bank: Reading<Degrees>,
     /// Side force, to the right.
     pub side_force: Reading<Gravities>,
+    /// Load factor: what the accelerometers feel along the upward axis of the aircraft itself,
+    /// not along the vertical. It is one in level steady flight, and above zero while the crew is
+    /// pushed into the seats. A unit without accelerometers has no data here, never one.
+    pub load_factor: Reading<Gravities>,
     /// Rate of turn, to the right.
     pub turn: Reading<DegreesPerSecond>,
 }
@@ -61,6 +65,7 @@ impl Told for Attitude {
             pitch: self.pitch.outdated(state),
             bank: self.bank.outdated(state),
             side_force: self.side_force.outdated(state),
+            load_factor: self.load_factor.outdated(state),
             turn: self.turn.outdated(state),
         }
     }

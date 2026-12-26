@@ -143,14 +143,15 @@ fn every_reading_of_every_body_grows_old() {
         pitch: whole(),
         bank: whole(),
         side_force: whole(),
+        load_factor: whole(),
         turn: whole(),
     };
     grows_old(attitude, |told| {
-        let force = told.side_force.state();
         [
             told.pitch.state(),
             told.bank.state(),
-            force,
+            told.side_force.state(),
+            told.load_factor.state(),
             told.turn.state(),
         ]
     });

@@ -182,6 +182,8 @@ impl Sensors {
             pitch: reading(failed, value(datarefs::PITCH), ranges.pitch),
             bank: reading(failed, value(datarefs::ROLL), ranges.bank),
             side_force: reading(failed, value(datarefs::SIDE_G), ranges.side_force),
+            // It is not asked of X-Plane yet.
+            load_factor: Reading::no_data(),
             turn: reading(failed, turn(record), ranges.turn),
         }
     }

@@ -14,7 +14,7 @@ mod tests;
 
 pub use air::{airspeed, altitude, mach, pressure_altitude, static_pressure, true_airspeed};
 pub use climb::Climb;
-pub use lie::{Lie, side_force};
+pub use lie::{Lie, load_factor, side_force};
 
 /// Standard gravity, metres a second squared.
 const GRAVITY_M_S2: f64 = 9.806_65;

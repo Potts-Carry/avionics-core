@@ -49,6 +49,7 @@ fn each_reference_says_how_the_aircraft_lies_when_it_measured_it() {
         close(lie.bank.valid().map(|it| it.0), bank, 1e-6);
         close(lie.turn.valid().map(|it| it.0), turn, 1e-3);
         close(lie.side_force.valid().map(|it| it.0), 0.1, 1e-6);
+        close(lie.load_factor.valid().map(|it| it.0), 1.0, 1e-6);
         close(heading.magnetic.valid().map(|it| it.0), yaw, 1e-6);
     }
 }
@@ -76,6 +77,7 @@ fn what_is_no_rotation_has_failed_and_a_part_that_is_missing_has_no_data() {
     assert_eq!(upright.pitch.state(), State::Valid);
     assert_eq!(upright.turn.state(), State::NoData, "near the vertical");
     assert_eq!(upright.side_force.state(), State::NoData);
+    assert_eq!(upright.load_factor.state(), State::NoData, "never one");
 }
 
 #[test]
@@ -174,4 +176,23 @@ fn the_vertical_speed_feels_the_accelerometers_of_the_reference_beside_it() {
     // 40 ms of it are 0.04 m/s.
     close(*pushed, 7.87, 0.5);
     close(*still, 0.0, 1e-6);
+}
+
+#[test]
+fn the_load_factor_is_felt_along_the_axis_of_the_aircraft() {
+    // Two g toward the floor in a level turn, at 60 degrees of bank, and then more than a unit
+    // can measure.
+    let factor = |down_m_s2| {
+        let mut world = World::new();
+        let mut banked = turned(980, [0.0, 0.0, 60.0]);
+        if let Some(banked) = &mut banked {
+            banked.value.specific_force_m_s2 = Some(DVec3::new(0.0, 0.0, down_m_s2));
+        }
+        world.attitudes = vec![banked];
+        let said = world.said();
+        body(said.attitude.first().expect("one reference")).load_factor
+    };
+    close(factor(-19.613_3).valid().map(|it| it.0), 2.0, 1e-9);
+    close(factor(4.903_325).valid().map(|it| it.0), -0.5, 1e-9);
+    assert_eq!(factor(-200.0).state(), BEYOND);
 }

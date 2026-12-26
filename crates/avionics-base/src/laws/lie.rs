@@ -97,3 +97,12 @@ pub fn side_force(right_m_s2: f64) -> Option<Gravities> {
     let force = right_m_s2 / GRAVITY_M_S2;
     force.is_finite().then_some(Gravities(force))
 }
+
+/// The load factor, when the accelerometers feel `down_m_s2` along the axis of the aircraft that
+/// points down through its floor: one in level steady flight, and above zero while the crew is
+/// pushed into the seats.
+#[must_use]
+pub fn load_factor(down_m_s2: f64) -> Option<Gravities> {
+    let factor = -down_m_s2 / GRAVITY_M_S2;
+    factor.is_finite().then_some(Gravities(factor))
+}
