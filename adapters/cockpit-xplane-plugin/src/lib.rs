@@ -30,6 +30,8 @@ mod display;
 #[cfg(all(windows, feature = "plugin"))]
 mod entry;
 #[cfg(all(windows, feature = "plugin"))]
+mod given_way;
+#[cfg(all(windows, feature = "plugin"))]
 mod gl;
 #[cfg(all(windows, feature = "plugin"))]
 mod instants;

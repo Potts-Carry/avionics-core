@@ -39,6 +39,8 @@ struct Shared {
     linked: AtomicBool,
     /// How many links there were.
     links: AtomicU32,
+    /// Another screen has the place, and this one calls no more.
+    gave_way: AtomicBool,
     /// The cockpit has named its graphics processor, so it can open textures.
     can_open: AtomicBool,
     came: Mutex<Came>,
@@ -48,7 +50,8 @@ struct Shared {
 
 /// A screen in the cockpit. It looks for the deck for as long as it lives, unless another screen of
 /// the same run wants the same place: the one that is replaced twice within a short time stays dark
-/// and calls no more. Without that the two would throw each other out for ever.
+/// and calls no more, which [`has_given_way`](Self::has_given_way) tells. Without that the two would
+/// throw each other out for ever.
 #[derive(Debug)]
 pub struct Screen {
     shared: Arc<Shared>,
@@ -164,6 +167,13 @@ impl Screen {
         self.shared.linked.load(Ordering::Relaxed)
     }
 
+    /// Whether another screen has this place for good. Only a new screen can have it again, and what
+    /// this one is told from then on is forgotten.
+    #[must_use]
+    pub fn has_given_way(&self) -> bool {
+        self.shared.gave_way.load(Ordering::Relaxed)
+    }
+
     /// Why the last link or the last call failed, once for each time.
     #[must_use]
     pub fn take_news(&self) -> Option<CockpitError> {
@@ -196,6 +206,7 @@ fn run(link: &Link<'_>, orders: &Receiver<Order>) {
         let gives_way = rival.has_won(&error, called.elapsed());
         *locked(&link.shared.news) = Some(error);
         if gives_way {
+            link.shared.gave_way.store(true, Ordering::Relaxed);
             return;
         }
         let again = Instant::now() + CALL_AGAIN;

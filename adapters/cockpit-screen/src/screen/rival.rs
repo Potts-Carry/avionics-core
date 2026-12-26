@@ -41,6 +41,16 @@ impl Rival {
 
 #[cfg(test)]
 mod tests {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::time::Instant;
+
+    use avionics_base::memory::{List, Name};
+    use cockpit_link::{
+        CockpitGreeting, DeckGreeting, Form, FromCockpit, FromDeck, Place, Player, Versions,
+    };
+
+    use super::super::{Order, Screen};
     use super::*;
 
     const REPLACED: CockpitError = CockpitError::Closed(Reason::Replaced);
@@ -69,5 +79,57 @@ mod tests {
             assert!(!rival.has_won(&REPLACED, BRIEF));
             assert!(!rival.has_won(&CockpitError::Closed(Reason::Ends), BRIEF));
         }
+    }
+    /// A deck that lets the place be taken away at once, each time.
+    fn deck_takes_it(listener: &TcpListener) {
+        let mut places = List::new();
+        places.push(Place::LEFT).unwrap();
+        let greeting = DeckGreeting {
+            player: Player::Here,
+            deck: Name::new("a deck").unwrap(),
+            places,
+        };
+        let (mut link, _) = listener.accept().unwrap();
+        let greeting = greeting.packet(Versions::OURS);
+        link.write_all(greeting.as_bytes()).unwrap();
+        let closing = FromDeck::Closing(Reason::Replaced).packet();
+        link.write_all(closing.as_bytes()).unwrap();
+        // Until the screen has gone, so that nothing is lost on its way.
+        link.read_to_end(&mut Vec::new()).ok();
+    }
+
+    #[test]
+    fn a_screen_that_gave_way_calls_no_more_and_keeps_nothing() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let greeting = CockpitGreeting {
+            place: Place::LEFT,
+            size: Some([4, 2]),
+            form: Form::Pixels,
+            run: None,
+            plays_sound: false,
+            simulator: Name::new("a simulator").unwrap(),
+        };
+        let screen = Screen::open(listener.local_addr().unwrap(), greeting).unwrap();
+        deck_takes_it(&listener);
+        assert!(!screen.has_given_way());
+        deck_takes_it(&listener);
+        let end = Instant::now() + Duration::from_secs(20);
+        let ended = || {
+            screen
+                .thread
+                .as_ref()
+                .is_none_or(|thread| thread.is_finished())
+        };
+        while !ended() {
+            assert!(Instant::now() < end, "it goes on");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(screen.has_given_way());
+        // Nobody takes it, so it is not kept, and it does not wait.
+        screen.tell(FromCockpit::Brightness(0.5));
+        assert!(screen.orders.send(Order::Stop).is_err());
+        listener.set_nonblocking(true).unwrap();
+        std::thread::sleep(super::super::CALL_AGAIN + BRIEF);
+        assert!(listener.accept().is_err(), "it calls again");
     }
 }

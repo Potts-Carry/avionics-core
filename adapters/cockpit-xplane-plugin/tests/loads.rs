@@ -18,6 +18,7 @@
 mod loaded {
     mod keys;
     mod mouse;
+    mod rival;
     mod sharing;
     mod simulator;
     mod yoke;
@@ -165,7 +166,8 @@ mod loaded {
         );
         power(&xplane, &mut deck);
         pause(&xplane, &mut deck);
-        let deck = end_and_new_start(&xplane, deck);
+        let mut deck = end_and_new_start(&xplane, deck);
+        rival::wins(&xplane, &mut deck);
 
         xplane.disable();
         assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());

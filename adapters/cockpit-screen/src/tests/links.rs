@@ -79,6 +79,12 @@ fn two_screens_of_one_place_do_not_throw_each_other_out_for_ever() {
     assert!((2..=4).contains(&arrivals), "{arrivals}");
     let linked = screens.iter().filter(|screen| screen.is_linked()).count();
     assert_eq!(linked, 1);
+    // Only the one without a link says that it is for good.
+    assert!(
+        screens
+            .iter()
+            .all(|screen| screen.is_linked() != screen.has_given_way())
+    );
     assert!(server.cockpit(Place::LEFT).is_some());
 }
 

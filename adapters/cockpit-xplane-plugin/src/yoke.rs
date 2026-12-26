@@ -13,6 +13,7 @@ use cockpit_screen::{CockpitError, Screen};
 use cockpit_xplane::{OnYoke, YOKE_COMMANDS, listened};
 
 use crate::entry;
+use crate::given_way::GivenWay;
 use crate::instants::Instants;
 use crate::plugin::Log;
 use crate::raw::{COMMAND_BEGIN, COMMAND_END};
@@ -36,6 +37,7 @@ pub(crate) struct YokeLink {
     is_there: bool,
     /// The log has told that the deck has no yoke.
     is_refused: bool,
+    given_way: GivenWay,
 }
 
 impl YokeLink {
@@ -77,6 +79,7 @@ impl YokeLink {
             linked: None,
             is_there: false,
             is_refused: false,
+            given_way: GivenWay::default(),
         })
     }
 
@@ -107,6 +110,7 @@ impl YokeLink {
             self.screen.tell(FromCockpit::Yoke(said));
         }
         self.log_link();
+        self.given_way.step(&self.screen, &self.log, "yoke");
     }
 
     /// A new flight begins.
