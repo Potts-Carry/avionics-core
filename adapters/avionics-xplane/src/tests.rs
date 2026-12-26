@@ -9,6 +9,7 @@ mod power;
 mod powerplant;
 mod reading;
 mod record;
+mod squawk;
 mod transponder;
 mod tuning;
 mod units;

@@ -36,6 +36,17 @@ pub enum TuneError {
     NoFrequency,
 }
 
+/// Why nothing is asked of the transponder. Nothing was written then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum SquawkError {
+    /// X-Plane tells nothing now, or shows what is past again.
+    #[error("X-Plane does not fly")]
+    NoFlight,
+    /// The aircraft has no such transponder.
+    #[error("no such transponder is fitted")]
+    NoTransponder,
+}
+
 /// Why X-Plane cannot be heard.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {

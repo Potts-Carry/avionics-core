@@ -7,15 +7,16 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use avionics_base::step::{Event, Events, Pacer, Steps};
+use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
 use crate::dials::{Change, Dials};
-use crate::error::{LinkError, TuneError};
+use crate::error::{LinkError, SquawkError, TuneError};
 use crate::installation::Installation;
 use crate::link::Link;
 use crate::moments::{Moments, Went};
 use crate::record::Record;
-use crate::tuning;
+use crate::{squawk, tuning};
 
 /// X-Plane's time goes on with its frames alone. While it draws none, as when it loads scenery
 /// or the computer is busy, the simulation stands still, and no sensor has failed. This is how
@@ -149,13 +150,35 @@ impl XPlane {
     /// When X-Plane neither flies nor is paused, or there is no such radio or no such frequency.
     /// Nothing is written then, and nothing of it later either.
     pub fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), TuneError> {
-        let simulation = self.simulation(now);
-        if !matches!(simulation, Simulation::Flies | Simulation::Paused) {
+        if !self.listens(now) {
             return Err(TuneError::NoFlight);
         }
         self.link
             .write(&tuning::datagrams(tune, self.link.fitted())?);
         Ok(())
+    }
+
+    /// Asks the transponder for what `squawk` says, once: its code and its mode are written, and
+    /// for the identification a command is run. It is `now` as this begins. Whether X-Plane has
+    /// taken it the next records tell. An identification that was asked for is not to be asked
+    /// for again because it does not show at once: it may begin anew then.
+    ///
+    /// # Errors
+    ///
+    /// When X-Plane neither flies nor is paused, or there is no such transponder. Nothing is
+    /// written then, and nothing of it later either.
+    pub fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), SquawkError> {
+        if !self.listens(now) {
+            return Err(SquawkError::NoFlight);
+        }
+        self.link
+            .write(&squawk::datagrams(squawk, self.link.fitted())?);
+        Ok(())
+    }
+
+    /// Whether what is written now is for the flight that the deck sees.
+    fn listens(&self, now: Instant) -> bool {
+        matches!(self.simulation(now), Simulation::Flies | Simulation::Paused)
     }
 
     fn take(&mut self, record: Record, now: Instant, turn: &mut Turn) {

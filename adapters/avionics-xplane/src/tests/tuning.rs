@@ -26,14 +26,14 @@ fn tune(kind: UnitKind, number: u8, active: Option<f64>, standby: Option<f64>) -
     }
 }
 
-fn started(fitted: Installation) -> (StandIn, XPlane) {
+pub(super) fn started(fitted: Installation) -> (StandIn, XPlane) {
     let stand_in = StandIn::start().unwrap();
     let xplane = XPlane::open(stand_in.address(), fitted).unwrap();
     (stand_in, xplane)
 }
 
 /// Goes on until the simulation is as it is `wanted`.
-fn until(wanted: Simulation, (stand_in, xplane): &mut (StandIn, XPlane)) {
+pub(super) fn until(wanted: Simulation, (stand_in, xplane): &mut (StandIn, XPlane)) {
     for _ in 0..400 {
         stand_in.fly(0.02);
         stand_in.take().unwrap();
@@ -140,7 +140,7 @@ fn nothing_is_written_while_x_plane_does_not_fly() {
 
 /// So a program that writes anything else is found out by its tests.
 #[test]
-fn the_stand_in_lets_only_the_radios_be_written() {
+fn the_stand_in_lets_no_other_dataref_be_written() {
     let mut stand_in = StandIn::start().unwrap();
     let socket = UdpSocket::bind("127.0.0.1:0").unwrap();
     let brakes = "sim/cockpit2/controls/parking_brake_ratio";
