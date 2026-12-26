@@ -28,7 +28,7 @@ const GREATEST_PA: f64 = 127_774.5;
 const STANDARD_INHG: f64 = 29.92;
 const SETTING_FT: f64 = 145_366.45;
 const SETTING_EXPONENT: f64 = 0.190_284;
-const HPA_PER_INHG: f64 = 33.863_89;
+pub(crate) const HPA_PER_INHG: f64 = 33.863_89;
 /// The settings for which that law is in the lowest layer, inches of mercury.
 const SETTINGS_INHG: [f64; 2] = [6.69, 37.73];
 

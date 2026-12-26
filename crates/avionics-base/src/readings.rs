@@ -20,7 +20,7 @@ mod utc;
 
 pub use age::{Kind, Limits};
 pub use all::Readings;
-pub use altimeter::AltimeterSetting;
+pub use altimeter::{AltimeterSetting, PressureUnit};
 pub use engine::{Battery, Cylinder, Engine, Tank};
 pub use equipment::{
     Airframe, Bus, Display, Picture, Radio, Report, Servo, Transponder, TrimSwitch, TrimWay, Yoke,

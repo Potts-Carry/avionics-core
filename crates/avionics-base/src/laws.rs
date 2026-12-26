@@ -12,6 +12,7 @@ mod lie;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use air::HPA_PER_INHG;
 pub use air::{
     above_standard, airspeed, altitude, impact_pressure, mach, pressure_altitude, static_pressure,
     true_airspeed,
