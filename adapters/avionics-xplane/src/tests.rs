@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Datagrams as X-Plane sends them, and an X-Plane that is a stand-in.
 
+mod climb;
 mod dials;
 mod listening;
 mod powerplant;
@@ -49,6 +50,8 @@ impl Datarefs {
             ("sim/flightmodel/position/longitude", -75.5),
             ("sim/flightmodel/position/elevation", 1_000.0),
             ("sim/flightmodel/position/local_vy", -2.0),
+            ("sim/flightmodel/position/theta", 2.5),
+            ("sim/flightmodel/position/phi", -10.0),
             ("sim/flightmodel/position/true_psi", 45.5),
             ("sim/flightmodel/position/mag_psi", 57.0),
             (&format!("{radios}/com1_frequency_hz_833"), 118_005.0),
@@ -108,6 +111,7 @@ fn installation() -> Installation {
             pitch: to(90.0),
             bank: to(180.0),
             side_force: to(2.0),
+            load_factor: to(10.0),
             turn: to(100.0),
             bearing: Range::new(0.0, 360.0).unwrap(),
             airspeed: Range::new(0.0, 400.0).unwrap(),

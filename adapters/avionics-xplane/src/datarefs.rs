@@ -23,6 +23,17 @@ pub(crate) const YAW_RATE: &str = "sim/flightmodel/position/R";
 /// Positive while the seat pushes to the right, which displaces the ball to the left.
 pub(crate) const SIDE_G: &str = "sim/flightmodel/forces/g_side";
 
+/// How fast the aircraft gains speed to the east, up and to the south, metres a second squared,
+/// without gravity.
+pub(crate) const ACCELERATION: [&str; 3] = [
+    "sim/flightmodel/position/local_ax",
+    "sim/flightmodel/position/local_ay",
+    "sim/flightmodel/position/local_az",
+];
+/// How the aircraft lies in X-Plane's own world, by which it is reckoned what accelerometers feel.
+pub(crate) const TRUE_PITCH: &str = "sim/flightmodel/position/theta";
+pub(crate) const TRUE_ROLL: &str = "sim/flightmodel/position/phi";
+
 pub(crate) const AIRSPEED: &str = "sim/cockpit2/gauges/indicators/airspeed_kts_pilot";
 /// The standby altimeter and its own setting. The pilot's follows a new setting with a lag, so
 /// that the pressure altitude reckoned back from it would jump whenever the crew sets it.
@@ -83,7 +94,7 @@ pub(crate) const COURSES: [&str; RADIOS] = [
     "sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot",
 ];
 
-const SINGLE: [&str; 35] = [
+const SINGLE: [&str; 40] = [
     CLOCK,
     PAUSED,
     REPLAY,
@@ -94,6 +105,11 @@ const SINGLE: [&str; 35] = [
     PITCH_RATE,
     YAW_RATE,
     SIDE_G,
+    ACCELERATION[0],
+    ACCELERATION[1],
+    ACCELERATION[2],
+    TRUE_PITCH,
+    TRUE_ROLL,
     AIRSPEED,
     ALTITUDE,
     ALTITUDE_SETTING,

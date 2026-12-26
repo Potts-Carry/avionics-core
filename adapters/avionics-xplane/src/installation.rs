@@ -17,6 +17,8 @@ pub struct Ranges {
     pub bank: Range<Degrees>,
     /// Side force.
     pub side_force: Range<Gravities>,
+    /// The load factor: one in level flight.
+    pub load_factor: Range<Gravities>,
     /// Rate of turn.
     pub turn: Range<DegreesPerSecond>,
     /// The magnetic heading, and the true track.

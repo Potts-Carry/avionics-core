@@ -9,10 +9,10 @@
 //! |---|---|---|
 //! | pitch, bank, heading | attitude unit 1 | yes |
 //! | rate of turn | its gyroscopes, by [`Lie::turn`] | no |
-//! | side force | its accelerometer | no |
+//! | side force, load factor | its accelerometers | no |
 //! | airspeed | air data unit 1, a blocked or iced pitot probe in it | yes |
 //! | pressure altitude | air data unit 1, by the standby altimeter | yes |
-//! | vertical speed | air data unit 1, by [`Climb`] on that altitude, as a unit works it out | yes |
+//! | vertical speed | air data unit 1, by [`Climb`] on that altitude and on what the accelerometers of attitude unit 1 feel | no |
 //! | track, speed over the ground | satellite receiver 1 | no |
 //! | place, height and vertical speed over the sea | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
@@ -49,13 +49,16 @@
 //! receiver, `gps_power`, which is not read: an aircraft that has no such receiver may well have
 //! it off, and a deck with a receiver of its own would then lose its place. That was not measured.
 
+mod attitude;
+#[cfg(test)]
+pub(crate) use attitude::upward_m_s2;
 mod powerplant;
 
 use avionics_base::earth::{wrap_180, wrap_360};
-use avionics_base::laws::{Climb, Lie, static_pressure};
+use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Bus, Failure, Feet, Heading, Kilohertz, Message, Part, Position,
-    Quantity, Radio, Range, Reading, Readings, State, Track, Unit, UnitKind, Variation,
+    Quantity, Radio, Range, Reading, Readings, Track, Unit, UnitKind, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -144,9 +147,10 @@ impl Sensors {
 
     /// What the units say of the moment `at` that `record` tells of.
     pub(crate) fn sense_at(&mut self, record: &Record, at: Time) -> Sensed {
-        let attitude = self.attitude(record);
-        let heading = self.heading(record);
-        let air = self.air(record, at);
+        let ranges = &self.installation.ranges;
+        let attitude = attitude::attitude(record, ranges);
+        let heading = attitude::heading(record, ranges);
+        let air = self.air(record, at, attitude::upward_m_s2(record));
         let track = self.track(record);
         let position = self.position(record);
         let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
@@ -175,35 +179,7 @@ impl Sensors {
         }
     }
 
-    fn attitude(&self, record: &Record) -> Attitude {
-        let ranges = &self.installation.ranges;
-        let failed = attitude_has_failed(record);
-        let value = |path| record.value(path);
-        Attitude {
-            pitch: reading(failed, value(datarefs::PITCH), ranges.pitch),
-            bank: reading(failed, value(datarefs::ROLL), ranges.bank),
-            side_force: reading(failed, value(datarefs::SIDE_G), ranges.side_force),
-            // It is not asked of X-Plane yet.
-            load_factor: Reading::no_data(),
-            turn: reading(failed, turn(record), ranges.turn),
-        }
-    }
-
-    fn heading(&self, record: &Record) -> Heading {
-        let magnetometer = record.has_failed(datarefs::MAGNETOMETER_FAILS);
-        let failed = magnetometer || attitude_has_failed(record);
-        let degrees = record.value(datarefs::HEADING).map(wrap_360);
-        Heading {
-            magnetic: reading(failed, degrees, self.installation.ranges.bearing),
-            magnetometer: if magnetometer {
-                State::Failed(Failure::Told)
-            } else {
-                State::Valid
-            },
-        }
-    }
-
-    fn air(&mut self, record: &Record, at: Time) -> AirData {
+    fn air(&mut self, record: &Record, at: Time, upward_m_s2: Option<f64>) -> AirData {
         let ranges = &self.installation.ranges;
         let unit = record.has_failed(datarefs::AIR_DATA_FAILS);
         let failed = |path| unit || record.has_failed(path);
@@ -212,7 +188,8 @@ impl Sensors {
         let airspeed = airspeed.map(|knots| if knots < 0.0 { 0.0 } else { knots });
         let altitude_ft = pressure_altitude_ft(record);
         let static_pa = altitude_ft.and_then(|feet| static_pressure(Feet(feet)));
-        self.climb.measure(at, static_pa.filter(|_| !unit), None);
+        self.climb
+            .measure(at, static_pa.filter(|_| !unit), upward_m_s2);
         let climb = match altitude_ft {
             Some(feet) if !feet.is_finite() => Some(feet),
             _ => self.climb.vertical_speed().map(Quantity::value),
@@ -313,11 +290,6 @@ fn message<T>((at, kind, number): (Time, UnitKind, u8), body: T) -> Message<T> {
     Message::measured(at, kind, number, body)
 }
 
-fn attitude_has_failed(record: &Record) -> bool {
-    let mut failures = datarefs::ATTITUDE_FAILS.iter();
-    failures.any(|path| record.has_failed(path))
-}
-
 /// A unit that has failed says so; one that has no value has no data.
 fn reading<Q: Quantity>(failed: bool, value: Option<f64>, range: Range<Q>) -> Reading<Q> {
     if failed {
@@ -347,33 +319,6 @@ fn radio_of(
         active: tuned(Active),
         standby: tuned(Standby),
     }
-}
-
-/// The gyroscopes are fixed to the aircraft: in a bank part of the turn is felt as pitching.
-fn turn(record: &Record) -> Option<f64> {
-    let value = |path| record.value(path).map(f64::to_radians);
-    let (pitch, bank) = (value(datarefs::PITCH)?, value(datarefs::ROLL)?);
-    let rates = [
-        0.0,
-        value(datarefs::PITCH_RATE)?,
-        value(datarefs::YAW_RATE)?,
-    ];
-    if ![pitch, bank]
-        .iter()
-        .chain(&rates)
-        .all(|angle| angle.is_finite())
-    {
-        return Some(f64::NAN);
-    }
-    let ((pitch, level), (bank, upright)) = ((pitch / 2.0).sin_cos(), (bank / 2.0).sin_cos());
-    // The rotation to an aircraft that heads north.
-    let lie = Lie::of([
-        level * upright,
-        level * bank,
-        pitch * upright,
-        -pitch * bank,
-    ])?;
-    lie.turn(rates).map(Quantity::value)
 }
 
 /// The standby altimeter shows more than the pressure altitude by as much as its setting is
