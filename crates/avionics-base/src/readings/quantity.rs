@@ -76,3 +76,22 @@ quantity! {
     /// A temperature, degrees Celsius.
     Celsius
 }
+quantity! {
+    /// A radio frequency, kilohertz.
+    Kilohertz
+}
+quantity! {
+    /// A voltage, volts.
+    Volts
+}
+quantity! {
+    /// An electric current, amperes.
+    Amperes
+}
+quantity! {
+    /// A share of the greatest there is, from minus one to one.
+    Share
+    fn exists(value: f64) -> bool {
+        (-1.0..=1.0).contains(&value)
+    }
+}

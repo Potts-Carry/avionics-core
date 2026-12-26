@@ -212,6 +212,14 @@ name = "avionics-scales"
 version = "0.1.0"
 
 [[package]]
+name = "avionics-systems"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "serde",
+]
+
+[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2934,6 +2942,7 @@ version = "0.1.0"
 dependencies = [
  "avionics-base",
  "avionics-scales",
+ "avionics-systems",
 ]
 
 [[package]]

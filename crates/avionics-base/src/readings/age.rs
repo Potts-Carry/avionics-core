@@ -18,6 +18,12 @@ pub enum Kind {
     AirData,
     /// What a satellite receiver says.
     Position,
+    /// The servos of the autopilot, the buttons on the yoke, the wheels and the flaps.
+    Controls,
+    /// What is known of a display.
+    Display,
+    /// What a radio is tuned to and what a bus gives.
+    Equipment,
 }
 
 /// From which age on a message is not used.
@@ -33,15 +39,23 @@ pub struct Limits {
 
 impl Kind {
     /// Every kind.
-    pub const ALL: [Self; 4] = [Self::Attitude, Self::Heading, Self::AirData, Self::Position];
+    pub const ALL: [Self; 7] = [
+        Self::Attitude,
+        Self::Heading,
+        Self::AirData,
+        Self::Position,
+        Self::Controls,
+        Self::Display,
+        Self::Equipment,
+    ];
 
     /// How old a message of this kind may be. Basis: assumed; no unit is known to print it.
     #[must_use]
     pub const fn limits(self) -> Limits {
         let [new_after, no_data_after, failed_after] = match self {
             Self::Attitude | Self::Heading => [20, 250, 500],
-            Self::AirData => [20, 500, 1_000],
-            Self::Position => [1_000, 2_000, 4_000],
+            Self::AirData | Self::Controls | Self::Display => [20, 500, 1_000],
+            Self::Position | Self::Equipment => [1_000, 2_000, 4_000],
         };
         Limits {
             new_after: Duration::from_millis(new_after),

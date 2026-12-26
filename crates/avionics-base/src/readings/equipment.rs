@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the equipment of the aircraft says of itself.
+
+use super::{Amperes, Degrees, Fact, Kilohertz, Kind, Reading, Share, State, Told, Volts};
+use crate::cause::FaultKind;
+
+/// The contacts of a trim switch. It has two halves: one arms the trim, the other says which
+/// way. So a half that sticks can be told from a switch that is let go. A switch with a single
+/// contact each way closes the arming one together with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct TrimSwitch {
+    /// The half that arms the trim is held.
+    pub arm: bool,
+    /// The other half is held for nose up.
+    pub up: bool,
+    /// The other half is held for nose down.
+    pub down: bool,
+}
+
+/// Which way the pitch trim is to run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TrimWay {
+    /// The nose goes up.
+    NoseUp,
+    /// The nose goes down.
+    NoseDown,
+}
+
+impl TrimSwitch {
+    /// What it asks for: nothing unless both halves are held, and nothing when it is held both
+    /// ways at once.
+    #[must_use]
+    pub const fn asks(self) -> Option<TrimWay> {
+        match (self.arm, self.up, self.down) {
+            (true, true, false) => Some(TrimWay::NoseUp),
+            (true, false, true) => Some(TrimWay::NoseDown),
+            _ => None,
+        }
+    }
+}
+
+/// What a display reports of its screen. Whoever has no report does not know.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Picture {
+    /// It shows a picture.
+    Shown,
+    /// It shows nothing.
+    Dark,
+}
+
+impl Fact for TrimSwitch {}
+impl Fact for Picture {}
+impl Fact for FaultKind {}
+
+/// What the airframe says of itself.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Airframe {
+    /// The aircraft stands or rolls on its wheels.
+    pub on_ground: Reading<bool>,
+    /// Every leg of the landing gear is down and locked.
+    pub gear_down: Reading<bool>,
+    /// How far the flaps are down.
+    pub flaps: Reading<Degrees>,
+}
+
+/// What a servo says. Which axis it moves is in the kind of its unit.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Servo {
+    /// It has power, has tested itself and can engage.
+    pub is_ready: Reading<bool>,
+    /// Its steady effort, as a share of the greatest it can give. Above zero it pulls the nose
+    /// up (pitch and pitch trim), banks to the right (roll) or turns the nose to the right (yaw).
+    pub effort: Reading<Share>,
+}
+
+/// The buttons on the yoke that are wired to the servos.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Yoke {
+    /// The button that takes the servos away is held.
+    pub disconnect: Reading<bool>,
+    /// The button is held with which the pilot flies by hand while the autopilot stays engaged.
+    /// It is not known where there is none.
+    pub steering: Reading<bool>,
+    /// The switch of the pitch trim.
+    pub trim: Reading<TrimSwitch>,
+}
+
+/// What is known of a display. Another one takes over its part when it reports that it is dark,
+/// when it is known to have lost its supply, or when the crew wants it. Of one that is only
+/// silent nothing is known, and that is no reason.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Display {
+    /// What it reports of its screen.
+    pub picture: Reading<Picture>,
+    /// The voltage of its supply.
+    pub supply: Reading<Volts>,
+}
+
+/// What a radio says it is tuned to.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Radio {
+    /// What it receives.
+    pub active: Reading<Kilohertz>,
+    /// What it changes to next.
+    pub standby: Reading<Kilohertz>,
+}
+
+/// What a bus of the electric system gives.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Bus {
+    /// Its voltage.
+    pub volts: Reading<Volts>,
+    /// The current drawn from it.
+    pub load: Reading<Amperes>,
+}
+
+impl Told for Airframe {
+    const KIND: Kind = Kind::Controls;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            on_ground: self.on_ground.outdated(state),
+            gear_down: self.gear_down.outdated(state),
+            flaps: self.flaps.outdated(state),
+        }
+    }
+}
+
+impl Told for Servo {
+    const KIND: Kind = Kind::Controls;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            is_ready: self.is_ready.outdated(state),
+            effort: self.effort.outdated(state),
+        }
+    }
+}
+
+impl Told for Yoke {
+    const KIND: Kind = Kind::Controls;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            disconnect: self.disconnect.outdated(state),
+            steering: self.steering.outdated(state),
+            trim: self.trim.outdated(state),
+        }
+    }
+}
+
+impl Told for Display {
+    const KIND: Kind = Kind::Display;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            picture: self.picture.outdated(state),
+            supply: self.supply.outdated(state),
+        }
+    }
+}
+
+impl Told for Radio {
+    const KIND: Kind = Kind::Equipment;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            active: self.active.outdated(state),
+            standby: self.standby.outdated(state),
+        }
+    }
+}
+
+impl Told for Bus {
+    const KIND: Kind = Kind::Equipment;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            volts: self.volts.outdated(state),
+            load: self.load.outdated(state),
+        }
+    }
+}
+
+/// One fault that a unit reports of itself; one with several gives a message for each. That
+/// nothing is heard of a unit is no report: the age of its messages says so.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Report {
+    /// What is wrong with it.
+    pub fault: Reading<FaultKind>,
+}
+
+impl Told for Report {
+    const KIND: Kind = Kind::Equipment;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            fault: self.fault.outdated(state),
+        }
+    }
+}
