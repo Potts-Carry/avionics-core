@@ -18,6 +18,8 @@ mod questions;
 mod stations;
 mod surface;
 mod terminal;
+#[cfg(test)]
+mod tests;
 mod time_zone;
 
 pub use facts::{
@@ -48,8 +50,9 @@ pub use surface::{SurfaceKind, SurfacePart};
 pub use terminal::{ChartScale, TerminalChart, TerminalChartKind};
 pub use time_zone::{TimeZone, WrittenOffset};
 
-/// The name of a point. Basis: assumed; the longest in the tests of a deck has 28 bytes.
-pub type PlaceName = Name<64>;
+/// The name of a point. Basis: the longest of an airport in the public data of the world that the
+/// simulator carries has 95 bytes; the room above it is assumed.
+pub type PlaceName = Name<128>;
 
 /// The state or country of a point. Basis: assumed; those in the tests of a deck have 2 bytes.
 pub type Region = Name<16>;
