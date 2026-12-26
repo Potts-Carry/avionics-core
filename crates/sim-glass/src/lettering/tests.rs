@@ -77,6 +77,71 @@ fn a_name_too_long_for_the_narrowest_letters_loses_its_end() {
     assert!(wide[0] <= 90.0 && wide[1] > 90.0, "{wide:?}");
 }
 
+/// Whatever the room, the cut is where taking away one letter after another would end.
+#[test]
+fn a_name_is_cut_behind_the_last_letter_with_room() {
+    let name = "Saint Mary  of the Lakes, Île-aux-Grues";
+    canvas(|c| {
+        let style = row();
+        let whole = c.width(style, name) as i16;
+        for room in -2..whole + 4 {
+            let room = f32::from(room);
+            let mut left = Some(name);
+            while let Some(shown) = left.filter(|shown| c.width(style, shown) > room) {
+                let last = shown.char_indices().next_back();
+                left = last.and_then(|(last, _)| Some(shown.get(..last)?.trim_end()));
+            }
+            let cut = beginning(name, |shown| c.width(style, shown) <= room);
+            assert_eq!(cut, left, "{room}");
+        }
+    });
+}
+
+/// Each question measures a whole text. Once for each letter that is taken away, that would hold
+/// a display for hours.
+#[test]
+fn a_text_without_an_end_is_measured_a_few_times() {
+    let endless = "X".repeat(400_000);
+    for room in [0, 1, 12, 399_999] {
+        let mut asked = 0;
+        let cut = beginning(&endless, |shown| {
+            asked += 1;
+            shown.len() <= room
+        });
+        assert_eq!(cut.map(str::len), Some(room));
+        assert!(asked <= 21, "asked {asked} times for {room}");
+    }
+}
+
+/// The cut is found by halving, which needs that.
+#[test]
+fn no_letter_makes_a_text_of_any_face_narrower() {
+    let faces = Faces::load().unwrap();
+    for face in [
+        FaceId::Bold,
+        FaceId::Regular,
+        FaceId::Condensed,
+        FaceId::Flight,
+        FaceId::FlightBold,
+        FaceId::FlightEdge,
+    ] {
+        let known = ('\u{20}'..='\u{ffff}').filter(|ch| faces.has(face, *ch));
+        let known: Vec<char> = known.collect();
+        assert!(known.len() > 40, "{face:?}: {}", known.len());
+        for left in &known {
+            let mut text = left.to_string();
+            let alone = faces.width(face, 100.0, &text).unwrap();
+            assert!(alone >= 0.0, "{face:?} {left:?}");
+            for right in &known {
+                text.push(*right);
+                let both = faces.width(face, 100.0, &text).unwrap();
+                assert!(both >= alone, "{face:?} {text:?}: {both} and {alone}");
+                text.pop();
+            }
+        }
+    }
+}
+
 /// Letters lower than any name of the table can still be narrowed before a name is cut.
 #[test]
 fn a_name_in_small_letters_is_narrowed_before_it_is_cut() {
