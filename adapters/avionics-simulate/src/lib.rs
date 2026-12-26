@@ -7,6 +7,10 @@
 //! gives nothing keeps its last message, which grows old. A unit that lacks a part of what it
 //! measures has no data for that part. A value that cannot be true has failed.
 //!
+//! A unit that says that it has failed or has no value has neither a value here. One whose value
+//! is stale has said nothing new. That a unit is degraded is not passed on: its value counts as
+//! valid.
+//!
 //! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
 //! and buttons, and its standby instrument. For that one the simulator gives how the aircraft
 //! really moves, and the errors are the deck's to add.
@@ -36,6 +40,7 @@ mod ranges;
 mod satellites;
 mod sensed;
 mod sensors;
+mod state;
 #[cfg(test)]
 mod tests;
 mod variation;
