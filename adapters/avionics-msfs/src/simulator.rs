@@ -30,6 +30,9 @@
 //! before the frame. What it has not said yet, or what the way cannot know, is `None`. It is
 //! not guessed.
 //!
+//! Beside its frames the simulator tells its clock, about once a second, also while no frame comes:
+//! that is [`Heard::Clock`]. A way that cannot tell it leaves it out.
+//!
 //! # The connection
 //!
 //! 1. The simulator is on this computer. Another address is refused when the way is made, and what
@@ -145,6 +148,8 @@ pub enum Heard {
     Met,
     /// One of its frames.
     Frame(Frame),
+    /// How long it has run as its clock says, seconds, beside the frames.
+    Clock(f64),
     /// The simulator has ended, or the connection has.
     Gone,
 }

@@ -46,6 +46,7 @@ use avionics_base::readings::{
     AirData, Airframe, Attitude, Bus, Display, Failure, Heading, Kilohertz, Message, Part,
     Position, Quantity, Radio, Range, Reading, Readings, Track, Unit, UnitKind, Variation,
 };
+use avionics_base::step::Pacer;
 use avionics_base::time::Time;
 
 use crate::installation::Installation;
@@ -118,8 +119,20 @@ impl Sensors {
         }
     }
 
+    /// What the units say in `record`, at the instant that its flight had for `pacer`, which
+    /// [went on](crate::Turn::go_on) to it. In another flight they begin anew. None when that was
+    /// before the start.
+    pub fn sense(&mut self, record: &Record, pacer: &Pacer) -> Option<Sensed> {
+        let at = pacer.time_of(record.clock()?)?;
+        if record.begins() {
+            self.attitude = attitude::Unit::default();
+            self.lies = None;
+        }
+        Some(self.sense_at(record, at))
+    }
+
     /// What the units say of the moment `at` that `record` tells of.
-    pub fn sense(&mut self, record: &Record, at: Time) -> Sensed {
+    pub(crate) fn sense_at(&mut self, record: &Record, at: Time) -> Sensed {
         let Installation {
             ranges, powerplant, ..
         } = &self.installation;

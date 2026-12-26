@@ -94,7 +94,6 @@ impl Values {
     }
 
     /// The number `name` has, if the aircraft has the variable.
-    #[cfg(any(test, feature = "connection"))]
     #[must_use]
     pub fn number(&self, name: &str) -> Option<f64> {
         let number = self.numbers.get(name).copied();

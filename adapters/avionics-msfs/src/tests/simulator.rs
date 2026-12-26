@@ -70,7 +70,7 @@ fn the_simulator_knows_all_that_is_asked_for() {
 
 #[test]
 fn a_frame_that_is_too_short_lacks_the_rest() {
-    let sensed = Sensors::new(installation()).sense(
+    let sensed = Sensors::new(installation()).sense_at(
         &Record::read(&Frame::new(vec![Some(1.0)]), &installation()),
         AT,
     );

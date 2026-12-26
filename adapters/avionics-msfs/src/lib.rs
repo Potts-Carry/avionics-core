@@ -5,19 +5,10 @@
 //! # The readings
 //!
 //! A [`Simulator`] is the way to it, and its module says all that one has to do. It is asked for the
-//! simulator's variables by their names and tells all of them once a frame. [`Record`] takes such a
-//! frame, and [`Sensors`] make [`Readings`](avionics_base::readings::Readings) of it, by what the
-//! deck says of its [`Installation`].
-//!
-//! ```
-//! # use avionics_base::{readings::Readings, time::Time};
-//! # use avionics_msfs::{Installation, Record, Sensors, simulator::Frame};
-//! # fn step(_: Time, _: Readings<'_>) {}
-//! # fn hear(fitted: Installation, sensors: &mut Sensors, frame: &Frame, at: Time) {
-//! let sensed = sensors.sense(&Record::read(frame, &fitted), at);
-//! step(at, sensed.readings());
-//! # }
-//! ```
+//! simulator's variables by their names and tells all of them once a frame. [`Msfs`] makes a [`Turn`]
+//! of what came: what the simulation does, and a [`Record`] of a moment that was flown. [`Sensors`]
+//! make [`Readings`](avionics_base::readings::Readings) of it, by what the deck says of its
+//! [`Installation`].
 //!
 //! **No display shows how the aircraft really lies.** The simulator has no attitude and no magnetic
 //! heading that is known to be what an instrument shows. So this crate is the unit that measures
@@ -63,6 +54,8 @@ mod error;
 mod installation;
 mod line;
 mod list;
+mod moments;
+mod msfs;
 mod names;
 mod record;
 mod sensing;
@@ -84,6 +77,7 @@ pub use line::Broken;
 pub use line::{Line, call_blocking};
 #[cfg(any(test, feature = "connection"))]
 pub use list::{List, Values};
+pub use msfs::{Msfs, PATIENCE, Simulation, Turn};
 pub use record::Record;
 pub use sensing::{Sensed, Sensors};
 pub use simconnect::SimConnect;
