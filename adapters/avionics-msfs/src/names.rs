@@ -5,6 +5,8 @@
 //! The names and what they stand for are those of the public pages of the simulator's SDK for
 //! developers. The units are asked for here; the simulator converts into them.
 
+use avionics_base::readings::{Unit, UnitKind};
+
 use crate::installation::{Installation, Powerplant};
 use crate::simulator::Variable;
 
@@ -71,6 +73,19 @@ pub(crate) const COM_STATUS: Name = ("COM STATUS", "number");
 pub(crate) const NAV_ACTIVE: Name = ("NAV ACTIVE FREQUENCY", "kilohertz");
 pub(crate) const NAV_STANDBY: Name = ("NAV STANDBY FREQUENCY", "kilohertz");
 pub(crate) const NAV_FITTED: Name = ("NAV AVAILABLE", "bool");
+
+/// The only transponder that the simulator has.
+pub(crate) const TRANSPONDER: Unit = Unit {
+    kind: UnitKind::Transponder,
+    number: 1,
+};
+/// Whether there is one, and its fault, which is like the others.
+pub(crate) const SQUAWKS: Name = ("TRANSPONDER AVAILABLE", "bool");
+pub(crate) const SQUAWK_FAILS: Name = ("PARTIAL PANEL TRANSPONDER", "number");
+/// Its code has an index and the rest has none.
+pub(crate) const SQUAWK: Name = ("TRANSPONDER CODE:1", "Bco16");
+pub(crate) const SQUAWK_STATE: Name = ("TRANSPONDER STATE", "number");
+pub(crate) const IDENTIFIES: Name = ("TRANSPONDER IDENT", "bool");
 
 /// Of each bus and each battery, by its number.
 pub(crate) const BUS_VOLTS: Name = ("ELECTRICAL BUS VOLTAGE", "volts");
@@ -150,6 +165,11 @@ pub(crate) fn all(fitted: &Installation) -> Vec<Variable> {
     }
     if fitted.pitch_trim {
         for (name, unit) in [TRIM, TRIM_UP, TRIM_DOWN] {
+            ask(name.to_owned(), unit);
+        }
+    }
+    if fitted.transponder {
+        for (name, unit) in [SQUAWKS, SQUAWK_FAILS, SQUAWK, SQUAWK_STATE, IDENTIFIES] {
             ask(name.to_owned(), unit);
         }
     }

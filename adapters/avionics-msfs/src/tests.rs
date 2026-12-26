@@ -13,6 +13,7 @@ mod reading;
 mod simconnect;
 mod simulator;
 mod standstill;
+mod transponder;
 mod tuning;
 
 use std::time::Duration;
@@ -60,6 +61,7 @@ fn installation() -> Installation {
         },
         coms: 2,
         navs: 2,
+        transponder: true,
         buses: &[1],
         displays: 2,
         powerplant: Powerplant::NONE,

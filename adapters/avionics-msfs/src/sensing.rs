@@ -16,6 +16,7 @@
 //! | vertical speed over the sea | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
 //! | frequencies | the radio itself | yes |
+//! | code, mode and identification | transponder 1 | yes |
 //! | volts and load | the bus | yes |
 //! | on the ground | the switches on the wheels | yes |
 //! | pitch trim | its own sensor | yes |
@@ -44,7 +45,8 @@ mod powerplant;
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Bus, Display, Failure, Heading, Kilohertz, Message, Part,
-    Position, Quantity, Radio, Range, Reading, Readings, Track, Unit, UnitKind, Variation,
+    Position, Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit, UnitKind,
+    Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -52,6 +54,7 @@ use avionics_base::time::Time;
 use crate::installation::Installation;
 use crate::names::{self, Name, RADIOS, up_to};
 use crate::record::{Condition, Record};
+use crate::transponder;
 
 const RECEIVER: Unit = Unit {
     kind: UnitKind::SatelliteReceiver,
@@ -71,6 +74,7 @@ pub struct Sensed {
     airframe: Option<Message<Airframe>>,
     displays: Vec<Message<Display>>,
     radios: Vec<Message<Radio>>,
+    transponder: Option<Message<Transponder>>,
     buses: Vec<Message<Bus>>,
     powerplant: powerplant::Heard,
 }
@@ -89,6 +93,7 @@ impl Sensed {
             airframe: self.airframe,
             displays: &self.displays,
             radios: &self.radios,
+            transponders: self.transponder.as_slice(),
             buses: &self.buses,
             engines: &self.powerplant.engines,
             cylinders: &self.powerplant.cylinders,
@@ -154,6 +159,8 @@ impl Sensors {
                 .map(|number| message((at, UnitKind::Display, number), Display::default()))
                 .collect(),
             radios: self.radios(record, at),
+            transponder: (self.installation.transponder)
+                .then(|| message(one(UnitKind::Transponder), transponder::hear(record))),
             buses: self.buses(record, at),
             powerplant: powerplant::hear(record, at, powerplant, ranges),
         }
@@ -275,7 +282,7 @@ fn measured<Q: Quantity>(value: Option<f64>, range: Range<Q>) -> Reading<Q> {
 }
 
 /// Yes or no, where something is known.
-fn told(value: Option<f64>) -> Reading<bool> {
+pub(crate) fn told(value: Option<f64>) -> Reading<bool> {
     let value = value.filter(|value| value.is_finite());
     value.map_or_else(Reading::no_data, |value| Reading::told(value != 0.0))
 }
