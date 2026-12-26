@@ -3,12 +3,14 @@
 //! One step of all sensors.
 
 use avionics_base::laws::Climb;
+use avionics_base::readings::UnitKind;
 use avionics_base::step::{Event, Happening};
 use avionics_base::time::Time;
 use sim_avionics_bay::{Readings, Units};
 use sim_core::SimInstant;
 
 use crate::sensed::keep;
+use crate::state::{Says, measured, only, says};
 use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites, variation};
 
 /// The sensors of an aircraft, with what they said last. A copy goes on from the same moment.
@@ -44,23 +46,38 @@ impl Sensors {
     /// Takes what the units have at this step, and gives what each of them said last. A unit
     /// that has measured nothing new says the same again, with the same instant.
     pub fn sense(&mut self, readings: &Readings<'_>) -> &Sensed {
+        let now = instant(readings.now);
         for (number, reading) in (1..=u8::MAX).zip(readings.attitudes) {
-            if let Some(reading) = reading {
-                let (attitude, heading) = flight::lie(number, reading, &self.ranges);
-                keep(&mut self.sensed.attitude, attitude);
-                keep(&mut self.sensed.heading, heading);
-            }
+            let kind = UnitKind::Attitude;
+            let (attitude, heading) = match reading.as_ref().map(says) {
+                Some(Says::Measured(reading)) => flight::lie(number, reading, &self.ranges),
+                Some(Says::Only(state)) => (
+                    only(now, kind, number, state),
+                    only(now, kind, number, state),
+                ),
+                Some(Says::NothingNew) | None => continue,
+            };
+            keep(&mut self.sensed.attitude, attitude);
+            keep(&mut self.sensed.heading, heading);
         }
         // The reference of the same number is the one beside an air data unit.
-        let beside = readings.attitudes.iter().map(Option::as_ref);
+        let beside = readings.attitudes.iter();
+        let beside = beside.map(|reading| reading.as_ref().and_then(measured));
         let beside = beside.chain(std::iter::repeat(None));
         let units = (1..=u8::MAX).zip(readings.air).zip(beside);
         for (((number, reading), beside), climb) in units.zip(&mut self.climbs) {
-            if let Some(reading) = reading {
-                let upward = beside.and_then(flight::upward_m_s2);
-                let air = flight::air(number, reading, upward, climb, &self.ranges);
-                keep(&mut self.sensed.air, air);
-            }
+            let air = match reading.as_ref().map(says) {
+                Some(Says::Measured(reading)) => {
+                    let upward = beside.and_then(flight::upward_m_s2);
+                    flight::air(number, reading, upward, climb, &self.ranges)
+                }
+                Some(Says::Only(state)) => {
+                    *climb = Climb::default();
+                    only(now, UnitKind::AirData, number, state)
+                }
+                Some(Says::NothingNew) | None => continue,
+            };
+            keep(&mut self.sensed.air, air);
         }
         let mut variation = None;
         for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
