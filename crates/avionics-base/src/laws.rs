@@ -11,6 +11,7 @@ mod climb;
 mod lie;
 #[cfg(test)]
 mod tests;
+mod wind;
 
 pub(crate) use air::HPA_PER_INHG;
 pub use air::{
@@ -19,6 +20,7 @@ pub use air::{
 };
 pub use climb::Climb;
 pub use lie::{Lie, load_factor, side_force};
+pub use wind::{wind, wind_parts};
 
 /// Standard gravity, metres a second squared.
 const GRAVITY_M_S2: f64 = 9.806_65;

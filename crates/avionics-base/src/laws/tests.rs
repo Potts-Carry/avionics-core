@@ -3,7 +3,7 @@
 use core::time::Duration;
 
 use super::*;
-use crate::readings::{AltimeterSetting, Celsius, Feet, Mach};
+use crate::readings::{AltimeterSetting, Bearing, Celsius, Feet, Knots, Mach};
 use crate::time::Time;
 
 fn close(value: f64, wanted: f64, by: f64) {
@@ -13,3 +13,4 @@ fn close(value: f64, wanted: f64, by: f64) {
 mod air;
 mod climb;
 mod lie;
+mod wind;
