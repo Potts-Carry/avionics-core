@@ -42,19 +42,19 @@ sim-glass-view = { path = "adapters/sim-glass-view" }
 # Every crate of the simulator at one `rev`, and its siblings at the revisions it pins, so
 # that a type of theirs is one type in the whole build.
 # Without its flight model, which is under the LGPL; `check-boundaries.sh` refuses it.
-sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05", default-features = false }
-sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-indicate = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-maplibre = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-scenery = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
-sim-transponder = { git = "https://github.com/SokolySystems/Simulate", rev = "2392d74cc88952cfb1f76dd5010191b6131f5c05" }
+sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9", default-features = false }
+sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-indicate = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-maplibre = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-scenery = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
+sim-transponder = { git = "https://github.com/SokolySystems/Simulate", rev = "bc51bd9fff06da0d11ea2e33a7562f6290f5abe9" }
 # The revision that the simulator names, or there are two models of the field.
 world-core = { git = "https://github.com/SokolySystems/world", rev = "b7f18d2f09064624efe98d81517c636bdab50427" }
 world-geomag = { git = "https://github.com/SokolySystems/world", rev = "b7f18d2f09064624efe98d81517c636bdab50427" }
