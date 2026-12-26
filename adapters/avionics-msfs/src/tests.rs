@@ -13,6 +13,7 @@ mod reading;
 mod simconnect;
 mod simulator;
 mod standstill;
+mod tuning;
 
 use std::time::Duration;
 
