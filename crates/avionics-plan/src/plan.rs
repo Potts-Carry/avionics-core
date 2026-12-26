@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The plan itself.
 
+mod edit;
 mod fill;
 #[cfg(test)]
 pub(crate) mod tests;
@@ -12,10 +13,12 @@ use avionics_base::memory::List;
 use avionics_base::navdata::ProcedureKind;
 
 use super::ends::PlanEnd;
-use super::figures::{Before, Distance, LegFigures};
+use super::figures::{Before, Distance, LegFigures, along_row};
 use super::leg::{Part, PlanLeg};
 use super::numbers::LegId;
 use super::procedure::LoadedProcedure;
+
+pub(crate) use edit::{Removal, Slot};
 
 /// What becomes of the leg to the destination when an approach is loaded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -27,11 +30,22 @@ pub enum DestinationLeg {
     StaysBeforeApproach,
 }
 
+/// What is flown when a change of the plan takes the active leg out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ActiveRemoved {
+    /// Direct to the point where it ended, and then on along the plan.
+    DirectToIt,
+    /// The leg that follows it in the plan.
+    NextLeg,
+}
+
 /// The rules in which decks differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlanRules {
     /// What becomes of the leg to the destination when an approach is loaded.
     pub destination: DestinationLeg,
+    /// What is flown when a change of the plan takes the active leg out.
+    pub active_removed: ActiveRemoved,
 }
 
 /// An end of the plan, with the number of its leg. The number stays while an approach stands in
@@ -77,6 +91,12 @@ impl<const LEGS: usize> Plan<LEGS> {
             arrival: None,
             approach: None,
         }
+    }
+
+    /// The rules it is worked by.
+    #[must_use]
+    pub const fn rules(&self) -> &PlanRules {
+        &self.rules
     }
 
     /// Its legs in the order they are flown.
@@ -129,12 +149,7 @@ impl<const LEGS: usize> Plan<LEGS> {
 
     /// Course and distance of every leg, in their order.
     pub fn figures(&self) -> impl Iterator<Item = LegFigures> {
-        let mut before = Before::Nothing;
-        self.legs.iter().map(move |leg| {
-            let figures = leg.figures(before);
-            before = Before::behind(leg);
-            figures
-        })
+        along_row(&self.legs, Before::Nothing)
     }
 
     /// The way along the legs at `places`, each from the end of the one before it. Places the

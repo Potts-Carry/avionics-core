@@ -5,7 +5,9 @@
 use avionics_base::earth::LatLon;
 use avionics_base::legs::{End, Fix, Leg, Path};
 use avionics_base::memory::Ident;
-use avionics_base::navdata::{FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg};
+use avionics_base::navdata::{
+    AltitudeLimit, FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg,
+};
 
 use super::numbers::LegId;
 
@@ -97,6 +99,40 @@ impl PlanLeg {
     pub(crate) fn flown_over(mut self) -> Self {
         self.leg.overfly = true;
         self
+    }
+
+    /// Flown to its point from wherever the aircraft is, or along `course_deg`.
+    pub(crate) fn directly(&self, course_deg: Option<f64>) -> Self {
+        let leg = self.leg.clone().directly();
+        let leg = match course_deg {
+            Some(deg) => leg.on_course(deg),
+            None => leg,
+        };
+        Self {
+            leg,
+            ..self.clone()
+        }
+    }
+
+    pub(crate) const fn set_altitude(&mut self, limit: AltitudeLimit) {
+        self.leg.altitude = Some(limit);
+    }
+
+    /// It stands in the enroute part from now on.
+    pub(crate) const fn join_enroute(&mut self) {
+        self.part = Part::Enroute;
+    }
+
+    /// It goes round its fix.
+    pub(crate) const fn is_hold(&self) -> bool {
+        matches!(self.leg.path(), Path::Hold { .. })
+    }
+
+    /// It ends at the point where `other` does, and both go round it or neither.
+    pub(crate) fn ends_as(&self, other: &Self) -> bool {
+        let ends = self.ends_at().zip(other.ends_at());
+        let is_there = ends.is_some_and(|(a, b)| a.ident == b.ident && a.at == b.at);
+        is_there && self.is_hold() == other.is_hold()
     }
 
     /// The leg of a procedure. The hold that a missed approach ends in gets its role here, so that

@@ -24,8 +24,10 @@ mod refusal;
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
-pub use navigation::{ActiveLeg, Here, Navigation, PlanChange, PlanCommand, Progress};
+pub use navigation::{
+    ActiveLeg, Direct, Here, Navigation, PlanChange, PlanCommand, PlanOutcome, Progress,
+};
 pub use numbers::{LegId, Numbers, UnitNumber};
-pub use plan::{DestinationLeg, Plan, PlanRules};
+pub use plan::{ActiveRemoved, DestinationLeg, Plan, PlanRules};
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;

@@ -25,6 +25,8 @@ pub struct LoadedProcedure {
     pub transition: Option<ProcedureName>,
     /// The runway it serves, if one.
     pub runway: Option<Ident>,
+    /// The crew has put legs into it or taken some out.
+    pub is_changed: bool,
 }
 
 impl LoadedProcedure {
@@ -46,6 +48,7 @@ impl LoadedProcedure {
             guidance: head.guidance,
             transition: transition.map(Name::new).transpose()?,
             runway: head.runway.map(Name::new).transpose()?,
+            is_changed: false,
         })
     }
 }

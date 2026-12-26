@@ -303,6 +303,17 @@ impl Leg {
         }
     }
 
+    /// The same leg flown to its fix from wherever it begins.
+    #[must_use]
+    pub fn directly(self) -> Self {
+        Self {
+            path: Path::Direct,
+            end: End::Fix,
+            turn: None,
+            ..self
+        }
+    }
+
     /// The same leg with another fix.
     #[must_use]
     pub fn at_fix(self, fix: Fix) -> Self {
