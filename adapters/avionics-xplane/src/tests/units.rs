@@ -38,6 +38,7 @@ fn failed(sensed: &Sensed) -> Vec<&'static str> {
         ("pitch", attitude.pitch.state()),
         ("bank", attitude.bank.state()),
         ("side", attitude.side_force.state()),
+        ("load", attitude.load_factor.state()),
         ("turn", attitude.turn.state()),
         ("heading", heading.magnetic.state()),
         ("magnetometer", heading.magnetometer),
@@ -69,7 +70,7 @@ fn failed(sensed: &Sensed) -> Vec<&'static str> {
 
 #[test]
 fn a_unit_that_xplane_fails_fails_here_and_no_other() {
-    let of_attitude = ["pitch", "bank", "side", "turn", "heading"];
+    let of_attitude = ["pitch", "bank", "side", "load", "turn", "heading"];
     for (failure, names) in [
         ("rel_g_arthorz", &of_attitude[..]),
         // Of the horizon with a needle, and yet the attitude for glass displays stands still.

@@ -10,7 +10,7 @@ use std::net::{SocketAddr, UdpSocket};
 use std::time::Duration;
 
 use crate::datarefs::powerplant::Gauge;
-use crate::datarefs::{Part, Radio};
+use crate::datarefs::{self, Part, Radio};
 
 /// Far longer than a datagram takes on this computer.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -137,6 +137,9 @@ pub struct StandIn {
     pub volts: [f64; 2],
     /// Its rate of turn, degrees per second.
     turn: f64,
+    /// Its speed to the east, up and to the south, metres a second, and how fast that grows.
+    speed: [f64; 3],
+    gains: [f64; 3],
 }
 
 impl StandIn {
@@ -166,7 +169,10 @@ impl StandIn {
             pitch_deg: LEVEL_DEG,
             volts: [28.0; 2],
             turn: 0.0,
+            speed: [0.0; 3],
+            gains: [0.0; 3],
         };
+        stand_in.speed = stand_in.speed_now();
         for (radio, index, [active, standby]) in RADIOS {
             stand_in.set(&radio.of(Part::Active, index), active);
             stand_in.set(&radio.of(Part::Standby, index), standby);
@@ -286,6 +292,13 @@ impl StandIn {
         self.latitude_deg += north * miles / 60.0;
         self.longitude_deg += east * miles / 60.0 / self.latitude_deg.to_radians().cos();
         self.clock_s += dt_s;
+        let now = self.speed_now();
+        let before = std::mem::replace(&mut self.speed, now);
+        if dt_s > 0.0 {
+            let [east, up, south] = self.speed;
+            let [was_east, was_up, was_south] = before;
+            self.gains = [east - was_east, up - was_up, south - was_south].map(|by| by / dt_s);
+        }
         self.show();
     }
 
@@ -294,8 +307,28 @@ impl StandIn {
         along * (self.pitch_deg - LEVEL_DEG).to_radians().sin()
     }
 
+    /// To the east, up and to the south, metres a second.
+    fn speed_now(&self) -> [f64; 3] {
+        let along = TAS_KT * 1_852.0 / 3_600.0;
+        let (east, north) = self.heading_deg.to_radians().sin_cos();
+        [along * east, self.climb_ft_s() / FEET_PER_M, -along * north]
+    }
+
+    /// Writes down how it lies and gains speed in X-Plane's world.
+    fn show_motion(&mut self) {
+        let paths = datarefs::ACCELERATION.into_iter().zip(self.gains);
+        let lie = [
+            (datarefs::TRUE_PITCH, self.pitch_deg),
+            (datarefs::TRUE_ROLL, self.roll_deg),
+        ];
+        for (path, value) in paths.chain(lie) {
+            self.set(path, value as f32);
+        }
+    }
+
     /// Writes down what X-Plane would have of it.
     fn show(&mut self) {
+        self.show_motion();
         let (pitch, roll) = (self.pitch_deg.to_radians(), self.roll_deg.to_radians());
         let gauges = "sim/cockpit2/gauges/indicators";
         let position = "sim/flightmodel/position";
