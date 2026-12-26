@@ -3,8 +3,9 @@
 //! What the deck says of the aircraft it is in.
 
 use avionics_base::readings::{
-    Amperes, Bearing, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities, Kilohertz, Knots,
-    Range, Volts,
+    Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities,
+    InchesOfMercury, Kilohertz, Knots, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch, Range,
+    RevolutionsPerMinute, Volts,
 };
 
 /// What each unit can measure. These are figures of the units that the deck has, not of X-Plane.
@@ -40,10 +41,97 @@ pub struct Ranges {
     pub com: Range<Kilohertz>,
     /// What a radio to navigate by can be tuned to.
     pub nav: Range<Kilohertz>,
-    /// The voltage of a bus.
+    /// The voltage of a bus or a battery.
     pub volts: Range<Volts>,
-    /// The current drawn from a bus.
+    /// The current drawn from a bus, and that of a battery.
     pub load: Range<Amperes>,
+}
+
+/// What is measured of each engine. A sensor that is fitted has a range, which is what it can
+/// measure and not what a gauge shows: beyond the gauge a value is still a value. Of what is not
+/// fitted there is no data.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct EngineSensors {
+    /// The speed of the crankshaft.
+    pub speed: Option<Range<RevolutionsPerMinute>>,
+    /// The speed of the fan.
+    pub fan_speed: Option<Range<Percent>>,
+    /// The speed of the core.
+    pub core_speed: Option<Range<Percent>>,
+    /// The pressure in the intake.
+    pub manifold_pressure: Option<Range<InchesOfMercury>>,
+    /// The temperature between the stages of the turbine.
+    pub turbine_temperature: Option<Range<Celsius>>,
+    /// The pressure of the oil.
+    pub oil_pressure: Option<Range<PoundsPerSquareInch>>,
+    /// The temperature of the oil.
+    pub oil_temperature: Option<Range<Celsius>>,
+    /// The pressure of the fuel.
+    pub fuel_pressure: Option<Range<PoundsPerSquareInch>>,
+    /// The fuel that the engine takes.
+    pub fuel_flow: Option<Range<PoundsPerHour>>,
+    /// Whether the starter is told of.
+    pub starter: bool,
+    /// Whether the ignition is told of.
+    pub ignition: bool,
+    /// Whether there is a detector of fire.
+    pub fire: bool,
+    /// Cylinders with sensors, twelve at most.
+    pub cylinders: usize,
+    /// The temperature of the exhaust gas of each cylinder.
+    pub exhaust: Option<Range<Celsius>>,
+    /// The temperature of the head of each cylinder.
+    pub head: Option<Range<Celsius>>,
+}
+
+impl EngineSensors {
+    /// Nothing is measured.
+    pub const NONE: Self = Self {
+        speed: None,
+        fan_speed: None,
+        core_speed: None,
+        manifold_pressure: None,
+        turbine_temperature: None,
+        oil_pressure: None,
+        oil_temperature: None,
+        fuel_pressure: None,
+        fuel_flow: None,
+        starter: false,
+        ignition: false,
+        fire: false,
+        cylinders: 0,
+        exhaust: None,
+        head: None,
+    };
+}
+
+/// What the unit hears that listens to the engines, the tanks and the batteries.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Powerplant {
+    /// Engines, sixteen at most.
+    pub engines: usize,
+    /// What is measured of each of them.
+    pub each: EngineSensors,
+    /// Fuel tanks, nine at most.
+    pub tanks: usize,
+    /// The fuel in each of them.
+    pub fuel: Option<Range<Pounds>>,
+    /// The temperature of the fuel in each of them.
+    pub fuel_temperature: Option<Range<Celsius>>,
+    /// Batteries whose voltage and current are measured, eight at most.
+    pub batteries: usize,
+}
+
+impl Powerplant {
+    /// There is no such unit.
+    pub const NONE: Self = Self {
+        engines: 0,
+        each: EngineSensors::NONE,
+        tanks: 0,
+        fuel: None,
+        fuel_temperature: None,
+        batteries: 0,
+    };
 }
 
 /// What is fitted and what it can measure. X-Plane sends zero for what an aircraft does not
@@ -58,6 +146,10 @@ pub struct Installation {
     pub navs: usize,
     /// Buses of the electric system, six at most.
     pub buses: usize,
+    /// The engines, the tanks and the batteries.
+    pub powerplant: Powerplant,
+    /// Whether the airframe tells where the pitch trim stands.
+    pub pitch_trim: bool,
     /// Slower than this over the ground the satellite receiver tells no track.
     pub least_speed_for_track: Knots,
 }

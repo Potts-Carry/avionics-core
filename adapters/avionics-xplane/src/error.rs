@@ -31,6 +31,14 @@ pub enum LinkError {
         /// Where it was to be.
         address: SocketAddr,
     },
+    /// More is fitted than X-Plane tells in one datagram, and so of one moment.
+    #[error("{asked} datarefs are asked for, and X-Plane sends {most} together")]
+    TooMuch {
+        /// How many.
+        asked: usize,
+        /// The most that it sends together.
+        most: usize,
+    },
     /// There is no way to X-Plane.
     #[error("cannot speak to X-Plane at {address}")]
     Connect {

@@ -16,7 +16,7 @@
 //! # use avionics_xplane::{Installation, LinkError, Sensed, Sensors, XPlane};
 //! # fn step(_: Time, _: Readings<'_>) {}
 //! # fn fly(fitted: Installation) -> Result<(), LinkError> {
-//! let mut xplane = XPlane::open(([127, 0, 0, 1], 49_000).into())?;
+//! let mut xplane = XPlane::open(([127, 0, 0, 1], 49_000).into(), fitted)?;
 //! let (mut pacer, mut events) = (Pacer::new(0), Events::new());
 //! let (mut sensors, mut sensed) = (Sensors::new(fitted), Sensed::default());
 //! loop {
@@ -48,6 +48,7 @@ mod record;
 mod sensing;
 #[cfg(any(test, feature = "stand-in"))]
 mod stand_in;
+mod temperature;
 #[cfg(test)]
 mod tests;
 mod wire;
@@ -55,7 +56,7 @@ mod xplane;
 
 pub use dials::Change;
 pub use error::{LinkError, RecordError};
-pub use installation::{Installation, Ranges};
+pub use installation::{EngineSensors, Installation, Powerplant, Ranges};
 pub use link::PATIENCE;
 pub use record::Record;
 pub use sensing::{Sensed, Sensors};

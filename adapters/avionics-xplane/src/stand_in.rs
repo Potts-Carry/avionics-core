@@ -9,6 +9,7 @@ use std::io::{Error, ErrorKind};
 use std::net::{SocketAddr, UdpSocket};
 use std::time::Duration;
 
+use crate::datarefs::powerplant::Gauge;
 use crate::datarefs::{Part, Radio};
 
 /// Far longer than a datagram takes on this computer.
@@ -34,6 +35,32 @@ const RADIOS: [(Radio, usize, [f32; 2]); 4] = [
     (Radio::Nav, 1, [10_995.0, 11_170.0]),
 ];
 
+/// Its engine in cruise, its tanks and its batteries, in the units of X-Plane. The aircraft has
+/// gauges in Fahrenheit.
+const POWERPLANT: [(&str, f32); 14] = [
+    ("engine/indicators/engine_speed_rpm[0]", 2_300.0),
+    ("engine/indicators/MPR_in_hg[0]", 23.0),
+    ("engine/indicators/fuel_flow_kg_sec[0]", 0.007),
+    ("engine/indicators/fuel_pressure_psi[0]", 25.0),
+    ("engine/indicators/oil_pressure_psi[0]", 72.0),
+    ("engine/indicators/oil_temperature_deg_C[0]", 180.0),
+    ("fuel/fuel_quantity[0]", 49.0),
+    ("fuel/fuel_quantity[1]", 53.0),
+    ("fuel/fuel_temp_at_fuel_tank[0]", 12.0),
+    ("fuel/fuel_temp_at_fuel_tank[1]", 12.0),
+    ("electrical/battery_voltage_indicated_volts[0]", 28.0),
+    ("electrical/battery_voltage_indicated_volts[1]", 27.5),
+    ("electrical/battery_amps[0]", 2.0),
+    ("electrical/battery_amps[1]", 0.5),
+];
+/// The temperatures of its four cylinders: exhaust and head.
+const CYLINDERS: [[f32; 2]; 4] = [
+    [735.0, 180.0],
+    [748.0, 188.0],
+    [741.0, 192.0],
+    [729.0, 183.0],
+];
+
 /// Why the stand-in cannot go on.
 #[derive(Debug, thiserror::Error)]
 pub enum StandInError {
@@ -49,18 +76,19 @@ pub enum StandInError {
 }
 
 /// A stand-in for X-Plane, with an aircraft in it that keeps its pitch and its bank, over a
-/// windless country at sea level's pressure. Two radios of each kind and two buses work.
+/// windless country at sea level's pressure. Two radios of each kind, two buses, an engine with
+/// four cylinders, two tanks and two batteries work.
 ///
 /// It does nothing by itself: a test lets it fly, take what it was asked for, and send. So a
 /// test does not hang on the clock of the computer.
 ///
 /// ```
 /// use std::time::Instant;
-/// use avionics_xplane::{Simulation, StandIn, XPlane};
+/// use avionics_xplane::{Installation, Simulation, StandIn, XPlane};
 ///
-/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// # fn listen(fitted: Installation) -> Result<(), Box<dyn std::error::Error>> {
 /// let mut stand_in = StandIn::start()?;
-/// let mut xplane = XPlane::open(stand_in.address())?;
+/// let mut xplane = XPlane::open(stand_in.address(), fitted)?;
 /// let mut heard = Simulation::Silent;
 /// for _ in 0..400 {
 ///     stand_in.fly(0.02);
@@ -134,6 +162,13 @@ impl StandIn {
             stand_in.set(&radio.of(Part::Active, index), active);
             stand_in.set(&radio.of(Part::Standby, index), standby);
             stand_in.set(&radio.of(Part::Power, index), 1.0);
+        }
+        for (path, value) in POWERPLANT {
+            stand_in.set(&format!("sim/cockpit2/{path}"), value);
+        }
+        for (cylinder, [exhaust, head]) in CYLINDERS.into_iter().enumerate() {
+            stand_in.set(&Gauge::Exhaust.of_cylinder(0, cylinder), exhaust);
+            stand_in.set(&Gauge::Head.of_cylinder(0, cylinder), head);
         }
         stand_in.show();
         Ok(stand_in)
@@ -287,10 +322,6 @@ impl StandIn {
                 self.climb_ft_s() / FEET_PER_M,
             ),
             (
-                "sim/cockpit2/engine/indicators/engine_speed_rpm[0]".to_owned(),
-                2_300.0,
-            ),
-            (
                 "sim/cockpit2/electrical/bus_volts[0]".to_owned(),
                 self.volts[0],
             ),
@@ -298,8 +329,6 @@ impl StandIn {
                 "sim/cockpit2/electrical/bus_volts[1]".to_owned(),
                 self.volts[1],
             ),
-            ("sim/cockpit2/fuel/fuel_quantity[0]".to_owned(), 49.0),
-            ("sim/cockpit2/fuel/fuel_quantity[1]".to_owned(), 53.0),
         ] {
             self.datarefs.insert(path, value as f32);
         }

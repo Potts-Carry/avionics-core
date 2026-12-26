@@ -55,7 +55,7 @@ struct Together {
 impl Together {
     fn start() -> Self {
         let xplane = StandIn::start().unwrap();
-        let link = XPlane::open(xplane.address()).unwrap();
+        let link = XPlane::open(xplane.address(), installation()).unwrap();
         let deck = Deck {
             pacer: Pacer::new(0),
             events: Events::new(),
@@ -148,7 +148,7 @@ fn a_flight_is_read_as_it_is_flown() {
 #[test]
 fn a_simulator_on_another_computer_is_refused() {
     for address in ["192.0.2.1:49000", "0.0.0.0:49000", "[2001:db8::1]:49000"] {
-        let refused = XPlane::open(address.parse().unwrap());
+        let refused = XPlane::open(address.parse().unwrap(), installation());
         assert!(matches!(refused, Err(LinkError::Elsewhere { .. })));
     }
 }

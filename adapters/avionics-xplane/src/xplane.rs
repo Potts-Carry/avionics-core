@@ -10,6 +10,7 @@ use avionics_base::step::{Event, Events, Pacer, Steps};
 
 use crate::dials::{Change, Dials};
 use crate::error::LinkError;
+use crate::installation::Installation;
 use crate::link::Link;
 use crate::moments::{Moments, Went};
 use crate::record::Record;
@@ -86,14 +87,16 @@ pub struct XPlane {
 }
 
 impl XPlane {
-    /// Begins to listen for the X-Plane at `address`, which may be started later.
+    /// Begins to listen for the X-Plane at `address`, which may be started later. It is asked
+    /// only for what is `fitted`.
     ///
     /// # Errors
     ///
-    /// When the address is not on this computer, or there is no way to it.
-    pub fn open(address: SocketAddr) -> Result<Self, LinkError> {
+    /// When the address is not on this computer, there is no way to it, or more is fitted than
+    /// X-Plane tells at once.
+    pub fn open(address: SocketAddr, fitted: Installation) -> Result<Self, LinkError> {
         Ok(Self {
-            link: Link::open(address)?,
+            link: Link::open(address, fitted)?,
             dials: Dials::default(),
             moments: Moments::default(),
             told: None,

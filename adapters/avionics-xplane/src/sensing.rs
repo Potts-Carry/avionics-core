@@ -19,6 +19,8 @@
 //! | frequencies | the radio itself | yes |
 //! | volts and load | the bus | yes |
 //! | on the ground | the switches on the wheels | yes |
+//! | pitch trim | its own sensor | yes |
+//! | engines, tanks, batteries | engine interface 1 | yes |
 //!
 //! X-Plane's failure of a unit makes its values fail here. The attitude unit fails with either
 //! of two: the one that X-Plane's list calls the AHRS, and that of the pilot's horizon with a
@@ -32,6 +34,12 @@
 //! X-Plane sends latitude and longitude with 32 bits: the place moves in steps of about a metre,
 //! and of up to two near 180 degrees of longitude.
 //!
+//! The engine interface is never told as failed as a whole, since that one failure of X-Plane is
+//! not read (`datarefs::powerplant` says why). Its values go on then as X-Plane gives them.
+//!
+//! **In which unit X-Plane tells the temperatures of the engines is assumed**, in the module
+//! `temperature` alone, and so is the sign of the current of a battery.
+//!
 //! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure altitude
 //! would jump with every setting; the standby altimeter does not, but a static port that is
 //! blocked on the pilot's side alone is not seen by it. And a unit without power is not
@@ -39,6 +47,8 @@
 //! which bus is known to the deck, which has the volts here. X-Plane has a switch for its own
 //! receiver, `gps_power`, which is not read: an aircraft that has no such receiver may well have
 //! it off, and a deck with a receiver of its own would then lose its place. That was not measured.
+
+mod powerplant;
 
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, Lie, static_pressure};
@@ -74,6 +84,7 @@ pub struct Sensed {
     airframe: Option<Message<Airframe>>,
     radios: Vec<Message<Radio>>,
     buses: Vec<Message<Bus>>,
+    powerplant: powerplant::Heard,
 }
 
 impl Sensed {
@@ -90,6 +101,10 @@ impl Sensed {
             airframe: self.airframe,
             radios: &self.radios,
             buses: &self.buses,
+            engines: &self.powerplant.engines,
+            cylinders: &self.powerplant.cylinders,
+            tanks: &self.powerplant.tanks,
+            batteries: &self.powerplant.batteries,
             ..Readings::NONE
         }
     }
@@ -134,11 +149,17 @@ impl Sensors {
         let track = self.track(record);
         let position = self.position(record);
         let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
+        let trim = record.value(datarefs::PITCH_TRIM);
         let airframe = Airframe {
             on_ground: on_ground.map_or_else(Reading::no_data, Reading::told),
+            pitch_trim: Range::new(-1.0, 1.0)
+                .map_or_else(Reading::no_data, |range| reading(false, trim, range)),
             ..Airframe::default()
         };
         let one = |kind| (at, kind, 1);
+        let Installation {
+            powerplant, ranges, ..
+        } = &self.installation;
         Sensed {
             attitude: Some(message(one(UnitKind::Attitude), attitude)),
             heading: Some(message(one(UnitKind::Attitude), heading)),
@@ -149,6 +170,7 @@ impl Sensors {
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
             radios: self.radios(record, at),
             buses: self.buses(record, at),
+            powerplant: powerplant::hear(record, at, powerplant, ranges),
         }
     }
 

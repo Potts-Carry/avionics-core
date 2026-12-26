@@ -4,6 +4,7 @@
 
 mod dials;
 mod listening;
+mod powerplant;
 mod reading;
 mod record;
 mod units;
@@ -13,17 +14,18 @@ use std::collections::BTreeMap;
 use avionics_base::readings::{Knots, Quantity, Range, Reading, State};
 
 use crate::record::requests;
-use crate::{Installation, Ranges, Record};
+use crate::{Installation, Powerplant, Ranges, Record};
 
-/// X-Plane's datarefs. It reads those that it does not have as zero.
-#[derive(Debug, Clone, Default)]
-struct Datarefs(BTreeMap<String, f32>);
+/// X-Plane's datarefs, and what is fitted, by which it is asked. It reads those that it does not
+/// have as zero.
+#[derive(Debug, Clone)]
+struct Datarefs(BTreeMap<String, f32>, Installation);
 
 impl Datarefs {
     /// A light single on its way north-east over Delaware, as X-Plane 12.4.4 told of it, with
     /// the radios and buses that it did not tell of made up.
     fn flying() -> Self {
-        let mut datarefs = Self::default();
+        let mut datarefs = Self(BTreeMap::new(), installation());
         let gauges = "sim/cockpit2/gauges/indicators";
         let radios = "sim/cockpit2/radios/actuators";
         for (path, value) in [
@@ -79,7 +81,7 @@ impl Datarefs {
     /// The datagram that X-Plane sends when it has taken all the requests.
     fn datagram(&self) -> Vec<u8> {
         let mut datagram = b"RREF,".to_vec();
-        for request in requests() {
+        for request in requests(&self.1) {
             assert!(request.starts_with(b"RREF\0") && request.len() == 413);
             datagram.extend(&request[9..13]);
             datagram.extend(self.get(&text(&request[13..])).to_le_bytes());
@@ -88,7 +90,7 @@ impl Datarefs {
     }
 
     fn record(&self) -> Record {
-        Record::read(&self.datagram()).unwrap()
+        Record::read(&self.datagram(), &self.1).unwrap()
     }
 }
 
@@ -123,6 +125,8 @@ fn installation() -> Installation {
         coms: 2,
         navs: 2,
         buses: 1,
+        powerplant: Powerplant::NONE,
+        pitch_trim: false,
         least_speed_for_track: Knots(5.0),
     }
 }
