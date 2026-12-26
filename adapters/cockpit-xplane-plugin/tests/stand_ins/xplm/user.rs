@@ -157,3 +157,9 @@ unsafe extern "C" fn stand_in_log(to: *mut u8, room: usize) -> usize {
     unsafe { std::ptr::copy_nonoverlapping(world.log.as_ptr(), to, length) }
     length
 }
+
+/// The texture that was bound last.
+#[unsafe(no_mangle)]
+extern "C" fn stand_in_bound() -> c_int {
+    world().bound
+}

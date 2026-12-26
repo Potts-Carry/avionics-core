@@ -40,6 +40,8 @@ struct World {
     pointer: [c_int; 2],
     /// How many textures were given out, from 7 on.
     textures: c_int,
+    /// The one that was bound last.
+    bound: c_int,
     /// The file of the user's aircraft.
     aircraft: String,
     fitted: bool,
@@ -68,6 +70,7 @@ static WORLD: Mutex<World> = Mutex::new(World {
     mouse: None,
     pointer: [0; 2],
     textures: 0,
+    bound: 0,
     aircraft: String::new(),
     fitted: true,
     volts: 1.0,
@@ -326,7 +329,10 @@ unsafe extern "C" fn XPLMGenerateTextureNumbers(numbers: *mut c_int, count: c_in
 
 #[unsafe(no_mangle)]
 extern "C" fn XPLMBindTexture2d(number: c_int, unit: c_int) {
-    let known = (7..7 + world().textures).contains(&number);
+    let mut world = world();
+    let known = (7..7 + world.textures).contains(&number);
+    world.bound = number;
+    drop(world);
     check(known && unit == 0);
 }
 

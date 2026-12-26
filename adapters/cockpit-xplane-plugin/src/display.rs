@@ -16,6 +16,7 @@ use crate::entry;
 use crate::gl::{self, Texture};
 use crate::plugin::Log;
 use crate::raw::{MOUSE_DOWN, MOUSE_DRAG, MOUSE_UP};
+use crate::shared::Shared;
 use crate::sim::Device;
 
 /// X-Plane asks for a display in every frame that needs it. After this long it does not.
@@ -51,8 +52,16 @@ pub(crate) struct Display {
     device: Device,
     screen: Screen,
     texture: Option<Texture>,
-    /// Whether the newest picture that came is in the texture.
+    /// The deck's own textures, once they are open.
+    shared: Option<Shared>,
+    /// Whether the newest picture that came is in one of them, and not in `texture`.
+    is_shared: bool,
+    /// Whether the newest picture that came is there to be drawn.
     is_filled: bool,
+    /// The deck had nothing present when it was last asked.
+    was_dark: bool,
+    /// What this OpenGL can share has been told.
+    offered: bool,
     /// When a picture was asked for again.
     asked_again: Option<Instant>,
     log: Log,
@@ -64,6 +73,7 @@ pub(crate) struct Display {
     told_volts: Option<f32>,
     drawn: Tally,
     filled: Tally,
+    taken: Tally,
     asked: Option<Instant>,
     shows: Shows,
     seen: Option<State>,
@@ -101,7 +111,11 @@ impl Display {
             device,
             screen,
             texture: None,
+            shared: None,
+            is_shared: false,
             is_filled: false,
+            was_dark: true,
+            offered: false,
             asked_again: None,
             log: log.clone(),
             shown,
@@ -111,6 +125,7 @@ impl Display {
             told_volts: None,
             drawn: Tally::default(),
             filled: Tally::default(),
+            taken: Tally::default(),
             asked: None,
             shows: Shows::NoPicture,
             seen: None,
@@ -131,10 +146,18 @@ impl Display {
     pub(crate) fn draw(&mut self) -> bool {
         let began = Instant::now();
         self.asked = Some(began);
+        self.share(began);
         let is_present = match self.screen.look() {
-            Glass::Dark => false,
+            Glass::Dark => {
+                self.was_dark = true;
+                false
+            }
             Glass::Same => {
-                if self.texture.is_some() && !self.is_filled {
+                // It may be of one that has come into a texture since, and not of the old one here.
+                if std::mem::take(&mut self.was_dark) {
+                    self.share(began);
+                }
+                if self.texture.is_some() && !self.is_shared && !self.is_filled {
                     self.ask_again(began);
                 }
                 self.is_filled
@@ -146,6 +169,8 @@ impl Display {
                 let is_first = self.texture.is_none();
                 let texture = self.texture.get_or_insert_with(|| Texture::new(sim));
                 self.is_filled = texture.fill(&picture);
+                self.is_shared = false;
+                self.was_dark = false;
                 if self.is_filled {
                     self.screen.give_back(picture);
                     self.filled.add(began.elapsed());
@@ -171,11 +196,63 @@ impl Display {
             true => Shows::NoPower,
         };
         let ours = self.shows == Shows::Deck;
-        if let (true, Some(texture)) = (ours, &self.texture) {
-            texture.draw(self.shown.bezel.texels());
+        if ours {
+            let texels = self.shown.bezel.texels();
+            match (&self.shared, &self.texture) {
+                (Some(shared), _) if self.is_shared => shared.draw(texels),
+                (_, Some(texture)) => texture.draw(texels),
+                _ => {}
+            }
             self.drawn.add(began.elapsed());
         }
         !ours
+    }
+
+    /// Does what the deck asks about its textures. This is for a draw callback only.
+    fn share(&mut self, began: Instant) {
+        let bezel = self.bezel();
+        if !self.offered {
+            self.offered = true;
+            self.log.line(&gl::offer());
+            if let Some(device) = gl::sharing() {
+                self.screen.tell(FromCockpit::Device(device));
+            }
+        }
+        let came = self.screen.came();
+        if came.ended {
+            // The pictures of that link are over, wherever they are.
+            self.shared = None;
+            self.is_shared = false;
+            self.is_filled = false;
+        }
+        if let Some(offered) = came.offer {
+            let opened = Shared::open(self.log.sim, &offered, self.shown.size);
+            let opened = opened.inspect_err(|why| {
+                let line = format!("the {bezel} goes on through main memory: {why}");
+                self.log.line(&line);
+            });
+            self.shared = opened.ok();
+            self.screen.answer(offered.link, self.shared.is_some());
+        }
+        let Some(shared) = &mut self.shared else {
+            return;
+        };
+        if let Some(newest) = came.ready.last() {
+            if shared.is_empty() {
+                let line = format!("the {bezel} stays in the graphics processor's memory");
+                self.log.line(&line);
+            }
+            self.is_shared = true;
+            // One that cannot be taken is not here, and the one before must not pass for it.
+            self.is_filled = shared.take(&came.ready) == Some(newest.number);
+            if self.is_filled {
+                self.screen.tell(FromCockpit::Shown(newest.number));
+            }
+            self.taken.add(began.elapsed());
+        }
+        for texture in shared.freed() {
+            self.screen.free(shared.link(), texture);
+        }
     }
 
     /// Asks for the picture that could not be taken, unless that was done just before.
@@ -391,6 +468,8 @@ impl Drop for Display {
         let (bezel, drawn, filled) = (self.bezel(), self.drawn, self.filled);
         self.log.line(&format!("drew the {bezel} {drawn}"));
         let line = format!("of these with a new picture {filled}");
+        self.log.line(&line);
+        let line = format!("and with one that is shared {}", self.taken);
         self.log.line(&line);
     }
 }

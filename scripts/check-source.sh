@@ -14,8 +14,8 @@ args=(--root . --words scripts/foreign-words.txt --logic crates/avionics-base
 args+=(--words-exempt adapters/cockpit-xplane/src/names.rs)
 # Unsafe code may stand in these files alone: what calls C, what C calls, and the stand-ins for it.
 plugin=adapters/cockpit-xplane-plugin
-for file in src/{entry,gl,sim}.rs tests/loads.rs tests/loaded/simulator.rs \
-    tests/stand_ins/opengl.rs tests/stand_ins/xplm/{main,numbers,user}.rs; do
+for file in src/{entry,gl,shared,sim}.rs tests/loads.rs tests/loaded/{sharing,simulator}.rs \
+    tests/stand_ins/opengl/{main,sharing}.rs tests/stand_ins/xplm/{main,numbers,user}.rs; do
     args+=(--unsafe "$plugin/$file")
 done
 # Where links are turned off, git writes one as a file that holds its target, and nothing shows that

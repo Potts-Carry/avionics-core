@@ -18,6 +18,7 @@
 mod loaded {
     mod keys;
     mod mouse;
+    mod sharing;
     mod simulator;
 
     use std::net::Ipv4Addr;
@@ -156,7 +157,12 @@ mod loaded {
         xplane.disable();
         assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());
         assert_eq!(xplane.frame(), [false; 2]);
-        once_more(&xplane, deck);
+        let deck = once_more(&xplane, deck);
+        // It said so, and drew all the same.
+        let offer = "has GL_EXT_memory_object_win32; lacks GL_EXT_semaphore; \
+            lacks GL_EXT_semaphore_win32; device 000102030405060708090a0b0c0d0e0f";
+        assert!(xplane.log().contains(offer), "{}", xplane.log());
+        sharing::shared(&xplane, deck);
         xplane.stop();
         assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());
         assert!(xplane.log().contains("A deck: drew the left display"));
@@ -319,7 +325,7 @@ mod loaded {
     }
 
     /// Switched on again, the plugin has the same number, unless another deck's plugin has one.
-    fn once_more(xplane: &XPlane, mut deck: Deck) {
+    fn once_more(xplane: &XPlane, mut deck: Deck) -> Deck {
         assert_eq!(xplane.number(RUN), 0, "it is gone with the plugin");
         nobody_there(&deck);
         xplane.enable();
@@ -336,5 +342,6 @@ mod loaded {
         assert_eq!(xplane.number(RUN), 0, "it offers none beside the other");
         assert_eq!(known(&deck, Place::LEFT).run.map(u64::from), Some(77));
         both(xplane, &mut deck);
+        deck
     }
 }
