@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! One step of all sensors.
+
+use avionics_base::laws::Climb;
+use avionics_base::step::{Event, Happening};
+use avionics_base::time::Time;
+use sim_avionics_bay::{Readings, Units};
+use sim_core::SimInstant;
+
+use crate::sensed::keep;
+use crate::{Ranges, Sensed, equipment, flight, satellites};
+
+/// The sensors of an aircraft, with what they said last. A copy goes on from the same moment.
+#[derive(Debug, Clone)]
+pub struct Sensors {
+    ranges: Ranges,
+    /// The climb by each air data unit, the first first.
+    climbs: Vec<Climb>,
+    sensed: Sensed,
+}
+
+impl Sensors {
+    /// The sensors of a set that has `units` and measures within `ranges`. They have said
+    /// nothing yet.
+    #[must_use]
+    pub fn new(units: Units, ranges: Ranges) -> Self {
+        Self {
+            ranges,
+            climbs: vec![Climb::default(); usize::from(units.air)],
+            sensed: Sensed::default(),
+        }
+    }
+
+    /// Takes what the units have at this step, and gives what each of them said last. A unit
+    /// that has measured nothing new says the same again, with the same instant.
+    pub fn sense(&mut self, readings: &Readings<'_>) -> &Sensed {
+        for (number, reading) in (1..=u8::MAX).zip(readings.attitudes) {
+            if let Some(reading) = reading {
+                let (attitude, heading) = flight::lie(number, reading, &self.ranges);
+                keep(&mut self.sensed.attitude, attitude);
+                keep(&mut self.sensed.heading, heading);
+            }
+        }
+        // The reference of the same number is the one beside an air data unit.
+        let beside = readings.attitudes.iter().map(Option::as_ref);
+        let beside = beside.chain(std::iter::repeat(None));
+        let units = (1..=u8::MAX).zip(readings.air).zip(beside);
+        for (((number, reading), beside), climb) in units.zip(&mut self.climbs) {
+            if let Some(reading) = reading {
+                let upward = beside.and_then(flight::upward_m_s2);
+                let air = flight::air(number, reading, upward, climb, &self.ranges);
+                keep(&mut self.sensed.air, air);
+            }
+        }
+        for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
+            if let Some(fix) = &receiver.fix {
+                let geoid_m = readings.antenna.geoid_m;
+                let (position, track) = satellites::fix(number, fix, geoid_m, &self.ranges);
+                keep(&mut self.sensed.position, position);
+                keep(&mut self.sensed.track, track);
+            }
+        }
+        let airframe_at = instant(readings.airframe_at);
+        self.sensed.airframe = Some(equipment::airframe(airframe_at, readings.airframe));
+        // An aircraft with systems moves the servos with them.
+        let servos_at = readings.signals_at.map_or(airframe_at, instant);
+        for servo in equipment::servos(servos_at, &readings.servos) {
+            keep(&mut self.sensed.servos, servo);
+        }
+        &self.sensed
+    }
+
+    /// Hears of an event. When the simulator has gone back, what was said before belongs to
+    /// another flight and is forgotten. Without the event nothing is: a message of an instant
+    /// that has not come yet fails by itself where it is read.
+    pub fn hear(&mut self, event: &Event) {
+        if event.what == Happening::Rewind {
+            self.sensed = Sensed::default();
+            self.climbs.fill(Climb::default());
+        }
+    }
+}
+
+/// An instant of the simulator's clock on the clock of the avionics, which starts with it.
+#[must_use]
+pub fn instant(at: SimInstant) -> Time {
+    Time::from_micros(at.to_nanos().unwrap_or(u64::MAX) / 1_000)
+}

@@ -162,6 +162,21 @@ name = "avionics-scales"
 version = "0.1.0"
 
 [[package]]
+name = "avionics-simulate"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "glam 0.33.12",
+ "sim-atmosphere",
+ "sim-avionics-bay",
+ "sim-core",
+ "sim-geo",
+ "sim-gnss",
+ "sim-navaids",
+ "sim-rf",
+]
+
+[[package]]
 name = "avionics-systems"
 version = "0.1.0"
 dependencies = [
@@ -1435,12 +1450,6 @@ dependencies = [
  "hash32 0.3.1",
  "stable_deref_trait",
 ]
-
-[[package]]
-name = "heck"
-version = "0.4.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "95505c38b4572b2d910cecb0281560f54b440a19336cbbcb27bf6ce6adc6f5a8"
 
 [[package]]
 name = "heck"
@@ -3376,7 +3385,7 @@ version = "0.14.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "03da047801ff44bb6a4d407d4860c05fd70bb81714e6b2f3812603d5b145b042"
 dependencies = [
- "heck 0.4.1",
+ "heck",
  "itertools",
  "log",
  "multimap",
@@ -4179,6 +4188,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-avionics-bay"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "glam 0.33.12",
+ "sim-atmosphere",
+ "sim-core",
+ "sim-geo",
+ "sim-gnss",
+ "sim-navaids",
+ "sim-rf",
+]
+
+[[package]]
 name = "sim-bodies"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
@@ -4308,6 +4331,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "sim-gnss"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "glam 0.33.12",
+ "libm",
+ "sim-geo",
+ "sim-rf",
+ "sim-spacetime",
+]
+
+[[package]]
 name = "sim-indicate"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
@@ -4389,6 +4424,20 @@ dependencies = [
  "wgpu",
  "world",
  "zeroize",
+]
+
+[[package]]
+name = "sim-navaids"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "flate2",
+ "glam 0.33.12",
+ "libm",
+ "sim-geo",
+ "sim-rf",
+ "sim-spacetime",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4500,6 +4549,20 @@ dependencies = [
  "thiserror 2.0.21",
  "tracing",
  "wgpu",
+]
+
+[[package]]
+name = "sim-rf"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c#c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c"
+dependencies = [
+ "glam 0.33.12",
+ "libm",
+ "sim-atmosphere",
+ "sim-geo",
+ "sim-scenery",
+ "thiserror 2.0.21",
+ "world-propagation",
 ]
 
 [[package]]
@@ -4722,7 +4785,7 @@ version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab85eea0270ee17587ed4156089e10b9e6880ee688791d45a905f5b1ca36f664"
 dependencies = [
- "heck 0.5.0",
+ "heck",
  "proc-macro2",
  "quote",
  "syn 2.0.119",
@@ -5831,6 +5894,15 @@ dependencies = [
 
 [[package]]
 name = "world-potential"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/world?rev=b7f18d2f09064624efe98d81517c636bdab50427#b7f18d2f09064624efe98d81517c636bdab50427"
+dependencies = [
+ "libm",
+ "world-core",
+]
+
+[[package]]
+name = "world-propagation"
 version = "0.1.0"
 source = "git+https://github.com/SokolySystems/world?rev=b7f18d2f09064624efe98d81517c636bdab50427#b7f18d2f09064624efe98d81517c636bdab50427"
 dependencies = [

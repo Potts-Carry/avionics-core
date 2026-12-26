@@ -4,6 +4,7 @@
 resolver = "3"
 members = [
     "adapters/avionics-record",
+    "adapters/avionics-simulate",
     "adapters/avionics-xplane",
     "adapters/cockpit-screen",
     "adapters/cockpit-xplane",
@@ -40,12 +41,17 @@ sim-glass-view = { path = "adapters/sim-glass-view" }
 # Every crate of the simulator at one `rev`, and its siblings at the revisions it pins, so
 # that a type of theirs is one type in the whole build.
 # Without its flight model, which is under the LGPL; `check-boundaries.sh` refuses it.
+sim-atmosphere = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-avionics-bay = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c", default-features = false }
 sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-gnss = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 sim-indicate = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 sim-maplibre = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 
 indicate-instrument-glyphs = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
 indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
