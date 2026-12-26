@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! A deck that sends pictures in parts, as this one's server does not.
+//! Pictures that are sent in parts, by the server and by a deck of the test.
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -124,6 +124,81 @@ fn a_picture_that_is_wanted_once_more_is_sent_again() {
     };
     picture(1);
     picture(2);
+}
+
+#[test]
+fn only_what_has_changed_is_sent_unless_the_cockpit_lacks_the_rest() {
+    let mut server = server();
+    let (mut stream, _) = call(&server);
+    let mut comes = |picture: Option<Picture>, pixels: &[u8]| {
+        assert_eq!(said(&stream), picture.map(FromDeck::Picture));
+        let mut rgba = vec![0; pixels.len()];
+        stream.read_exact(&mut rgba).unwrap();
+        assert_eq!(rgba, pixels);
+    };
+    let mut rgba = [3; BYTES];
+    server.show(Place::LEFT, shows(1, &rgba, 1));
+    comes(Picture::whole(n(1), SIZE), &rgba);
+    // The second pixel of the lower row.
+    rgba[20..24].fill(8);
+    server.show(Place::LEFT, shows(2, &rgba, 2));
+    let place = ([1, 1], [1, 1]);
+    comes(
+        Picture::part_of((n(2), Some(n(1))), SIZE, place, 0),
+        &[8; 4],
+    );
+    // After the dark nothing is there to build on.
+    server.show(Place::LEFT, None);
+    comes_dark(&stream);
+    server.show(Place::LEFT, shows(3, &rgba, 3));
+    let mut whole = vec![0; BYTES];
+    let picture = Picture::whole(n(3), SIZE).unwrap();
+    assert_eq!(said(&stream), Some(FromDeck::Picture(picture)));
+    stream.read_exact(&mut whole).unwrap();
+    assert_eq!(whole, rgba);
+}
+
+fn comes_dark(stream: &TcpStream) {
+    assert_eq!(said(stream), Some(FromDeck::Dark));
+}
+
+#[test]
+fn a_picture_put_together_from_changes_is_the_one_that_was_shown() {
+    const LARGE: [u16; 2] = [320, 200];
+    let mut server = server();
+    let ours = CockpitGreeting {
+        size: Some(LARGE),
+        ..greeting(Place::LEFT, 7)
+    };
+    let screen = Screen::open(server.address(), ours).unwrap();
+    let mut rgba = vec![0_u8; 320 * 200 * 4];
+    let mut random = 1_u32;
+    let mut next = |below: usize| {
+        random = random.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        (random >> 8) as usize % below
+    };
+    for number in 1..60 {
+        // Up to four rectangles, and sometimes none.
+        for _ in 0..next(5) {
+            let (left, top) = (next(320), next(200));
+            let (width, height) = (next(320 - left) + 1, next(1 + (199 - top) / 4) + 1);
+            let shade = next(256) as u8;
+            for row in rgba
+                .as_chunks_mut::<{ 320 * 4 }>()
+                .0
+                .iter_mut()
+                .skip(top)
+                .take(height)
+            {
+                row[left * 4..(left + width) * 4].fill(shade);
+            }
+        }
+        let image = next_picture(&screen, || {
+            server.show(Place::LEFT, shows(number, &rgba, number));
+        });
+        assert!(image.rgba() == rgba, "picture {number} is another");
+        screen.give_back(image);
+    }
 }
 
 #[test]
