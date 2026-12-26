@@ -19,9 +19,11 @@
 //! | volts and load | the bus | yes |
 //! | on the ground | the switches on the wheels | yes |
 //!
-//! X-Plane's failure of a unit makes its values fail here. That of the attitude unit is the one
-//! that X-Plane's list calls the AHRS, since the attitude is what glass displays show; the
-//! horizon with a needle beside them has a failure of its own, which is not this unit's.
+//! X-Plane's failure of a unit makes its values fail here. The attitude unit fails with either
+//! of two: the one that X-Plane's list calls the AHRS, and that of the pilot's horizon with a
+//! needle. Both make the pitch and the bank for glass displays stand still, which looks sound.
+//! The heading fails with both as well. Whether it stands still too was not measured; it is
+//! taken to, since it comes from the same unit.
 //!
 //! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure altitude
 //! would jump with every setting; the standby altimeter does not, but a static port that is
@@ -138,7 +140,7 @@ impl Sensors {
 
     fn attitude(&self, record: &Record) -> Attitude {
         let ranges = &self.installation.ranges;
-        let failed = record.has_failed(datarefs::ATTITUDE_FAILS);
+        let failed = attitude_has_failed(record);
         let value = |path| record.value(path);
         Attitude {
             pitch: reading(failed, value(datarefs::PITCH), ranges.pitch),
@@ -150,7 +152,7 @@ impl Sensors {
 
     fn heading(&self, record: &Record) -> Heading {
         let magnetometer = record.has_failed(datarefs::MAGNETOMETER_FAILS);
-        let failed = magnetometer || record.has_failed(datarefs::ATTITUDE_FAILS);
+        let failed = magnetometer || attitude_has_failed(record);
         let degrees = record.value(datarefs::HEADING).map(wrap_360);
         Heading {
             magnetic: reading(failed, degrees, self.installation.ranges.bearing),
@@ -248,6 +250,11 @@ fn numbered(fitted: usize, most: usize) -> impl Iterator<Item = (usize, u8)> {
 
 fn message<T>((at, kind, number): (Time, UnitKind, u8), body: T) -> Message<T> {
     Message::measured(at, kind, number, body)
+}
+
+fn attitude_has_failed(record: &Record) -> bool {
+    let mut failures = datarefs::ATTITUDE_FAILS.iter();
+    failures.any(|path| record.has_failed(path))
 }
 
 /// A unit that has failed says so; one that has no value has no data.
