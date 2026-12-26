@@ -19,6 +19,8 @@ mod clock;
 mod error;
 mod ground;
 mod maps;
+#[cfg(not(target_arch = "wasm32"))]
+mod open;
 mod palette;
 mod sources;
 mod style;
@@ -30,5 +32,10 @@ mod vectors;
 pub use charts::{ChartArchive, Charts};
 pub use error::{ChartError, GlassMapError};
 pub use maps::GlassMaps;
+#[cfg(not(target_arch = "wasm32"))]
+pub use open::{
+    Corner, Credit, CreditPlace, GroundState, OpenGround, OpenMapCamera, OpenMapError, OpenPicture,
+    OpenTiles, TileCache, TilesInMemory,
+};
 pub use palette::{ground_colours, ground_colours_ahead};
 pub use sources::{MapSources, Pacing};

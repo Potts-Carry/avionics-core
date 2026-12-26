@@ -119,7 +119,7 @@ fn save_at(maps: &GlassMaps, view: &MapView, name: &str, scale: f64) {
 }
 
 #[test]
-#[ignore = "draws real tiles for a person to look at"]
+#[ignore = "asks public tile servers, which needs the agreement of whoever runs it"]
 fn pictures_of_real_ground() {
     const WILMINGTON: [f64; 2] = [39.68, -75.61];
     let gpu = gpu();
@@ -171,7 +171,7 @@ fn pictures_of_real_ground() {
 
 /// Places the guide shows maps of, at its ranges.
 #[test]
-#[ignore = "draws real tiles for a person to look at"]
+#[ignore = "asks public tile servers, which needs the agreement of whoever runs it"]
 fn pictures_of_places_in_the_guide() {
     let gpu = gpu();
     let (loader, sources) = real_world();
@@ -228,7 +228,7 @@ fn pictures_of_places_in_the_guide() {
 
 /// The same ground by day and at night.
 #[test]
-#[ignore = "draws real tiles for a person to look at"]
+#[ignore = "asks public tile servers, which needs the agreement of whoever runs it"]
 fn pictures_of_the_night() {
     let gpu = gpu();
     let (loader, sources) = real_world();
@@ -317,7 +317,7 @@ fn pictures_of_published_charts() {
 /// record its maps, and the time until the GPU has drawn them. The figures go to
 /// `frame-times.txt` beside the pictures: a release build of the engine compiles logging out.
 #[test]
-#[ignore = "measures time, over real tiles and in a release build"]
+#[ignore = "asks public tile servers, which needs the agreement of whoever runs it"]
 fn time_of_a_full_display() {
     let gpu = gpu();
     let (loader, sources) = real_world();

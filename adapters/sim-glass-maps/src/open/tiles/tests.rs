@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! Which servers are asked, and what stays on the disk.
+
+use std::thread;
+
+use sim_maplibre::{
+    AWS_TERRARIUM_DEM_URL_TEMPLATE, ESRI_WORLD_IMAGERY_URL_TEMPLATE,
+    OPENFREEMAP_PLANET_TILEJSON_URL,
+};
+
+use super::*;
+
+/// What a build for tests has in the place of the network.
+#[derive(Clone)]
+pub(super) struct NoNetwork;
+
+#[async_trait::async_trait]
+impl HttpClient for NoNetwork {
+    async fn fetch(&self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
+        panic!("a test asks a public server for {url}");
+    }
+}
+
+/// A description that can be read.
+const PLAN: &[u8] = br#"{"tilejson":"3.0.0","tiles":["https://tiles.openfreemap.org/{z}"]}"#;
+
+/// Answers everything, and writes down what it was asked, and what it was told to forget.
+#[derive(Clone, Default)]
+struct Everything(Arc<Mutex<Vec<String>>>);
+
+#[async_trait::async_trait]
+impl HttpClient for Everything {
+    async fn fetch(&self, url: &str) -> Result<Vec<u8>, SourceFetchError> {
+        let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.push(url.to_owned());
+        drop(asked);
+        if url.ends_with("busy") {
+            let busy = std::io::Error::other("busy");
+            return Err(SourceFetchError::http_response(url, 503, busy));
+        }
+        Ok(if url.ends_with("planet") {
+            PLAN.to_vec()
+        } else {
+            vec![0; 10]
+        })
+    }
+
+    async fn forget_response(&self, request: &HttpRequest) {
+        let mut asked = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.push(format!("forget {}", request.url));
+    }
+}
+
+fn gate() -> (Gate<Everything>, Everything) {
+    let beyond = Everything::default();
+    let gate = Gate {
+        servers: &SERVERS,
+        description: Some("https://tiles.openfreemap.org/busy".to_owned()),
+        news: Arc::default(),
+        beyond: beyond.clone(),
+    };
+    (gate, beyond)
+}
+
+#[test]
+fn only_the_servers_of_open_tiles_are_asked() {
+    let (gate, beyond) = gate();
+    for url in [
+        "https://tile.googleapis.com/v1/3dtiles/root.json",
+        "https://tile.googleapis.com/v1/3dtiles/datasets/a/files/b.glb?session=c",
+        ESRI_WORLD_IMAGERY_URL_TEMPLATE,
+        "http://tiles.openfreemap.org/planet",
+        "https://tiles.openfreemap.org.example.com/planet",
+        "https://tiles.openfreemap.org@example.com/planet",
+        "https://s3.amazonaws.com/another-bucket/1/2/3.png",
+        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/../../another-bucket/3.png",
+        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%2E%2e/%2e%2e/bucket/3.png",
+        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/..\\..\\bucket\\3.png",
+        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/.\t./.\t./bucket/3.png",
+        "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/.\n./.\r./bucket/3.png",
+    ] {
+        let answer = pollster::block_on(gate.fetch(url));
+        let error = answer.expect_err(url);
+        // The map lacks it, and nothing hurries to ask for it again.
+        assert!(!error.is_not_found() && !error.is_retryable(), "{url}");
+        let part = pollster::block_on(gate.fetch_range(
+            url,
+            ByteRange {
+                offset: 0,
+                length: 1,
+            },
+        ));
+        assert!(part.is_err(), "a part of {url}");
+        let request = HttpRequest::new(url, ResourceKind::Tile);
+        pollster::block_on(gate.forget_response(&request));
+    }
+    assert_eq!(*beyond.0.lock().expect("no panic"), Vec::<String>::new());
+    // Each server is told of once, however often it is refused.
+    let refused = gate.news.refused.lock().expect("no panic");
+    assert_eq!(refused.len(), 6, "{refused:?}");
+}
+
+#[test]
+fn every_address_of_the_public_sources_is_let_through() {
+    let supply = OpenTiles::from_public_servers(None).supply();
+    let sources = &supply.sources;
+    assert_eq!(sources.endpoints.dem_tiles, AWS_TERRARIUM_DEM_URL_TEMPLATE);
+    let vectors = sources.endpoints.vector_tilejson.as_deref();
+    assert_eq!(vectors, Some(OPENFREEMAP_PLANET_TILEJSON_URL));
+    let letters = sources.glyphs.as_deref().expect("names are lettered");
+    let (gate, _) = gate();
+    for url in [
+        AWS_TERRARIUM_DEM_URL_TEMPLATE,
+        OPENFREEMAP_PLANET_TILEJSON_URL,
+        letters,
+        "https://tiles.openfreemap.org/planet/20261216_001001_pt/9/148/194.pbf",
+        "https://tiles.openfreemap.org/fonts/Noto%20Sans%20Regular/0-255.pbf",
+    ] {
+        assert!(gate.is_open(url), "{url}");
+    }
+}
+
+/// What the tests and the measurements are built with cannot ask the public servers.
+#[test]
+#[should_panic(expected = "a test asks a public server")]
+fn a_build_for_tests_has_no_way_to_the_public_servers() {
+    let supply = OpenTiles::from_public_servers(None).supply();
+    let answer = supply.loader.fetch(OPENFREEMAP_PLANET_TILEJSON_URL);
+    drop(pollster::block_on(answer));
+}
+
+#[test]
+fn what_two_displays_need_is_asked_once() {
+    let asked = Everything::default();
+    let sources = MapSources::real_world();
+    let supply = Supply::of(asked.clone(), &SERVERS, sources, None);
+    for _ in 0..2 {
+        let answer = supply.loader.fetch(OPENFREEMAP_PLANET_TILEJSON_URL);
+        assert_eq!(pollster::block_on(answer).expect("an answer"), PLAN);
+    }
+    assert_eq!(asked.0.lock().expect("no panic").len(), 1);
+}
+
+#[test]
+fn a_description_that_does_not_come_is_told() {
+    let (gate, _) = gate();
+    let description = "https://tiles.openfreemap.org/busy";
+    let another = "https://tiles.openfreemap.org/planet";
+    pollster::block_on(gate.fetch(another)).expect("an answer");
+    assert!(!gate.news.description_failed());
+    pollster::block_on(gate.fetch(description)).expect_err("it is busy");
+    assert!(gate.news.description_failed());
+    pollster::block_on(gate.fetch(another)).expect("an answer");
+    assert!(
+        gate.news.description_failed(),
+        "another address says nothing of it"
+    );
+    assert_eq!(gate.heard(description, &Ok(PLAN.to_vec())), None);
+    assert!(!gate.news.description_failed());
+    let came = 3 * PLAN.len() as u64;
+    assert_eq!(gate.news.came.load(Ordering::Relaxed), came);
+}
+
+#[test]
+fn a_description_that_cannot_be_read_is_told_and_not_kept() {
+    let (mut gate, beyond) = gate();
+    let description = "https://tiles.openfreemap.org/torn";
+    gate.description = Some(description.to_owned());
+    let answer = pollster::block_on(gate.fetch(description));
+    assert!(answer.is_err_and(|error| error.is_retryable()));
+    assert!(gate.news.description_failed());
+    let asked = beyond.0.lock().expect("no panic");
+    assert_eq!(*asked, [description, &format!("forget {description}")]);
+}
+
+/// The engine cannot read an answer, and says so before it asks again.
+#[test]
+fn an_answer_of_no_use_is_forgotten_all_the_way_down() {
+    let asked = Everything::default();
+    let supply = Supply::of(asked.clone(), &SERVERS, MapSources::real_world(), None);
+    let url = "https://tiles.openfreemap.org/planet/1/2/3.pbf";
+    let request = HttpRequest::new(url, ResourceKind::Tile);
+    pollster::block_on(async {
+        supply.loader.fetch(url).await.expect("an answer");
+        supply.loader.forget_response(&request).await;
+        supply.loader.fetch(url).await.expect("an answer");
+    });
+    let asked = asked.0.lock().expect("no panic");
+    assert_eq!(*asked, [url, &format!("forget {url}"), url]);
+}
+
+/// An answer kept as the engine keeps it, which does not tell the library its length.
+fn keep(at: &Path, n: u8) {
+    let answer = vec![n; 10_000];
+    cacache::write_sync(at, format!("tile {n}"), answer).expect("it is kept");
+    // The times of files may be no finer than some milliseconds.
+    thread::sleep(Duration::from_millis(20));
+}
+
+/// The tiles of `0..12` that are kept in the folder.
+fn kept(at: &Path) -> Vec<u8> {
+    let there = |n: &u8| cacache::read_sync(at, format!("tile {n}")).is_ok();
+    (0..12).filter(there).collect()
+}
+
+#[test]
+fn the_oldest_answers_leave_a_full_folder() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let at = folder.path().join("tiles");
+    // Each answer takes a few hundred bytes more than its length.
+    let cache = TileCache::new(at.clone(), 105_000);
+    assert_eq!(cache.trim_blocking(), 0, "there is no folder yet");
+    (0..10).for_each(|n| keep(&at, n));
+    let mine = at.join("mine").join("letter.txt");
+    fs::create_dir(at.join("mine")).expect("a folder of somebody else");
+    fs::write(&mine, [0; 200_000]).expect("a file in it");
+    let bytes = cache.trim_blocking();
+    assert!((100_000..=105_000).contains(&bytes), "{bytes}");
+    assert_eq!(kept(&at).len(), 10, "at the limit all of it stays");
+    keep(&at, 10);
+    let bytes = cache.trim_blocking();
+    assert!((60_000..=78_750).contains(&bytes), "{bytes}");
+    assert_eq!(kept(&at), [4, 5, 6, 7, 8, 9, 10]);
+    assert!(mine.exists(), "it is not ours");
+    // What has gone can come again.
+    keep(&at, 0);
+    assert_eq!(kept(&at), [0, 4, 5, 6, 7, 8, 9, 10]);
+}
+
+#[test]
+fn the_folder_is_looked_at_again_when_enough_has_come() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let at = folder.path();
+    let cache = TileCache::new(at.to_path_buf(), 80_000);
+    let sources = MapSources::real_world();
+    let mut supply = Supply::of(Everything::default(), &SERVERS, sources, Some(cache));
+    (0..9).for_each(|n| keep(at, n));
+    supply.tidy_blocking();
+    let left = kept(at).len();
+    assert!(left < 9, "at the start");
+    (0..9).for_each(|n| keep(at, n));
+    supply.news.came.fetch_add(9_999, Ordering::Relaxed);
+    supply.tidy_blocking();
+    assert_eq!(kept(at).len(), 9, "too early");
+    supply.news.came.fetch_add(1, Ordering::Relaxed);
+    supply.tidy_blocking();
+    assert!(kept(at).len() < 9, "an eighth of the limit has come");
+}
