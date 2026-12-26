@@ -136,6 +136,46 @@ impl Powerplant {
     };
 }
 
+/// The bus that feeds a unit.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Supply {
+    /// The bus, one to six.
+    pub bus: u8,
+    /// With less than this on it the unit does not work.
+    pub least: Volts,
+}
+
+/// What feeds each unit. X-Plane goes on telling what a unit says that has no power, so the deck
+/// has to say what the unit hangs on; one of which it says nothing is taken to have power always.
+/// A unit without power is silent, whether it has failed or not, and a radio has no frequencies.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Supplies {
+    /// The attitude unit, with its magnetometer.
+    pub attitude: Option<Supply>,
+    /// The air data unit.
+    pub air_data: Option<Supply>,
+    /// The satellite receiver.
+    pub receiver: Option<Supply>,
+    /// The unit that hears the engines, the tanks and the batteries.
+    pub engine_interface: Option<Supply>,
+    /// The radios to talk with.
+    pub coms: [Option<Supply>; 2],
+    /// The radios to navigate by.
+    pub navs: [Option<Supply>; 2],
+}
+
+impl Supplies {
+    /// Nothing is said of any unit.
+    pub const UNSAID: Self = Self {
+        attitude: None,
+        air_data: None,
+        receiver: None,
+        engine_interface: None,
+        coms: [None; 2],
+        navs: [None; 2],
+    };
+}
+
 /// What is fitted and what it can measure. X-Plane sends zero for what an aircraft does not
 /// have, so the deck has to say it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -148,6 +188,8 @@ pub struct Installation {
     pub navs: usize,
     /// Buses of the electric system, six at most.
     pub buses: usize,
+    /// What feeds the units.
+    pub supplies: Supplies,
     /// The engines, the tanks and the batteries.
     pub powerplant: Powerplant,
     /// Whether the airframe tells where the pitch trim stands.

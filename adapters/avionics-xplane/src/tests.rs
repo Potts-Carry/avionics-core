@@ -5,6 +5,7 @@
 mod climb;
 mod dials;
 mod listening;
+mod power;
 mod powerplant;
 mod reading;
 mod record;
@@ -16,7 +17,7 @@ use std::collections::BTreeMap;
 use avionics_base::readings::{Knots, Quantity, Range, Reading, State};
 
 use crate::record::requests;
-use crate::{Installation, Powerplant, Ranges, Record};
+use crate::{Installation, Powerplant, Ranges, Record, Supplies};
 
 /// X-Plane's datarefs, and what is fitted, by which it is asked. It reads those that it does not
 /// have as zero.
@@ -130,6 +131,7 @@ fn installation() -> Installation {
         coms: 2,
         navs: 2,
         buses: 1,
+        supplies: Supplies::UNSAID,
         powerplant: Powerplant::NONE,
         pitch_trim: false,
         least_speed_for_track: Knots(5.0),
