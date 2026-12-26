@@ -233,7 +233,7 @@ impl Sensors {
             ),
             vertical_speed: reading(
                 failed,
-                climb.map(|metres| metres * FT_PER_M * 60.0),
+                climb.map(|metres| metres * FT_PER_M),
                 ranges.vertical_speed,
             ),
             ..Position::default()
