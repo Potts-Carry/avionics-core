@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 
 slow_maps=yes
 # The modules that are quick without a graphics card. A view ahead takes minutes there.
-quick_maps='charts|clock|from_above'
+quick_maps='charts|clock|from_above|open'
 case "$*" in
     '') ;;
     --without-slow-maps) slow_maps= ;;

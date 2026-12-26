@@ -21,7 +21,7 @@ live in Sim3X and come over one by one.
 | `crates/cockpit-link` | The messages between a display unit and its screen in the cockpit of a simulator, as bytes; the names of the keys and knobs of a cockpit |
 | `crates/sim-glass` | Touch display units: lettering, widgets, gestures and map windows, drawn as Indicate scenes |
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
-| `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
+| `adapters/sim-glass-maps` | Its maps, drawn by the map engine; those of open data also as pictures in memory, for a cockpit |
 | `adapters/sim-glass-screen` | What a unit has on a screen that a host shows from memory: the picture of its frame as it is now, or nothing |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along |
@@ -41,6 +41,49 @@ The core crates are to work without an operating system, a clock or a memory all
 random seeds come from the host, so that the same inputs always give the same flight.
 `avionics-base`, `avionics-plan`, `avionics-scales`, `avionics-systems` and `cockpit-link` need neither an
 operating system nor an allocator, and `tools/no-allocator` holds that.
+
+## Maps of open data
+
+`OpenGround` and `OpenMapCamera` in `sim-glass-maps` give a deck pictures with a map from above below its symbols.
+A deck that uses them has to know, and to tell whoever flies it:
+
+- **Tiles come from two public servers while flying:** heights from `s3.amazonaws.com/elevation-tiles-prod`, all else
+  from `tiles.openfreemap.org`. No other server is asked. No position is sent, but the address of a tile tells the
+  server which region is looked at. The requests name the map engine and nothing of the user.
+- **A deck needs an option that turns it off.** `OpenGround::none` asks nobody, and leaves the ground black.
+- **Tests never ask those servers.** `OpenTiles::from_public_servers` does, in a test as in a flight. The tests of a
+  deck use `OpenTiles::from_memory` with tiles of their own, or `OpenGround::none`.
+- `TileCache` keeps the tiles in a folder, up to the limit that the deck sets.
+- **Without a network** the ground stays black where no tile is in memory or in the folder. The engine asks again after
+  a pause that grows from 1 to 30 seconds, and to 5 minutes for a tile that a server refuses for good.
+- **Not for a flight with the public servers yet.** A server that is up but too busy would be asked as often, several
+  times a second for one large map. That waits for a map engine that holds back all requests to such a server.
+- **What is kept in the folder is not renewed.** A map can be as old as the folder. That is harmless for weeks, but not
+  for years: a limit of age is still to come, and until then a deck empties the folder now and then.
+- **The credit is part of the licence.** The camera draws `© OpenMapTiles © OpenStreetMap contributors` in the corner of
+  the map that the deck names, and shows no ground where there is no room for it. The page a deck begins with shows
+  all of `OpenGround::credits` for at least five seconds, and its README has the list below.
+- Terms of use: [OpenFreeMap](https://openfreemap.org/tos/),
+  [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenMapTiles](https://openmaptiles.org/),
+  [terrain tiles](https://registry.opendata.aws/terrain-tiles/).
+
+Water, roads, borders, towns and airports: © OpenStreetMap contributors, under the
+[Open Database License](https://opendatacommons.org/licenses/odbl/). Tiles: © OpenMapTiles, served by OpenFreeMap.
+Terrain tiles: Mapzen, from these sources:
+
+- ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science
+  Foundation awards 1043681, 1559691, and 1542736;
+- Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;
+- Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich;
+- Canada terrain data contains information licensed under the Open Government Licence – Canada;
+- Europe terrain data produced using Copernicus data and information funded by the European Union - EU-DEM layers;
+- Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
+- Mexico terrain data source: INEGI, Continental relief, 2016;
+- New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand
+  Government (All rights reserved);
+- Norway terrain data © Kartverket;
+- United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved;
+- United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey.
 
 ## Working on it
 
