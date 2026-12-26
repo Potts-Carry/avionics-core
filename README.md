@@ -51,13 +51,21 @@ A deck that uses them has to know, and to tell whoever flies it:
   from `tiles.openfreemap.org`. No other server is asked. No position is sent, but the address of a tile tells the
   server which region is looked at. The requests name the map engine and nothing of the user.
 - **A deck needs an option that turns it off.** `OpenGround::none` asks nobody, and leaves the ground black.
-- **Tests never ask those servers.** `OpenTiles::from_public_servers` does, in a test as in a flight. The tests of a
-  deck use `OpenTiles::from_memory` with tiles of their own, or `OpenGround::none`.
+- **Tests must never ask those servers.** In a build of `sim-glass-maps` for its own tests, `OpenTiles` has no
+  loader for the network, only one that panics when it is asked. Four older tests that do ask public servers are off.
+  None of that reaches the tests of a deck, where `OpenTiles::from_public_servers` asks as in a flight. A deck has to
+  hold to it by itself: its tests use `OpenTiles::from_memory` with tiles of their own, or `OpenGround::none`.
 - `TileCache` keeps the tiles in a folder, up to the limit that the deck sets.
-- **Without a network** the ground stays black where no tile is in memory or in the folder. The engine asks again after
-  a pause that grows from 1 to 30 seconds, and to 5 minutes for a tile that a server refuses for good.
-- **Not for a flight with the public servers yet.** A server that is up but too busy would be asked as often, several
-  times a second for one large map. That waits for a map engine that holds back all requests to such a server.
+- **Without a network** the ground is in the one colour that the style has for it where no tile is in memory or in the
+  folder, and the map says `Lacking`. The engine asks again after a pause that grows from 1 to 30 seconds, and to 5
+  minutes for a tile that a server refuses for good.
+- **`Whole` means that nothing is open and nothing failed.** A tile that a server says it does not have counts as empty.
+- **Ground that the graphics card cannot draw is left out,** and the symbols stay. But if memory runs out on the card,
+  the graphics library can give up the whole device. Then no picture comes at all, and the deck has to begin anew with
+  another device.
+- **Not for a flight with the public servers yet.** The map engine leaves a server alone that answers 429 or 503. After
+  any other failure (500, no answer, no connection) each tile asks again by itself, together several times a second for
+  one large map. That has to be held back for the whole server first.
 - **What is kept in the folder is not renewed.** A map can be as old as the folder. That is harmless for weeks, but not
   for years: a limit of age is still to come, and until then a deck empties the folder now and then.
 - **The credit is part of the licence.** The camera draws `© OpenMapTiles © OpenStreetMap contributors` in the corner of
@@ -69,6 +77,10 @@ A deck that uses them has to know, and to tell whoever flies it:
 
 Water, roads, borders, towns and airports: © OpenStreetMap contributors, under the
 [Open Database License](https://opendatacommons.org/licenses/odbl/). Tiles: © OpenMapTiles, served by OpenFreeMap.
+Letters of the names: Noto Sans, © The Noto Project Authors, under the
+[SIL Open Font License 1.1](https://openfontlicense.org/). The tile server sends them, and
+[says so](https://github.com/hyperknot/openfreemap/blob/main/LICENSE.md). Whoever hands on copies of them, such as a
+folder of tiles, adds that notice and the licence.
 Terrain tiles: Mapzen, from these sources:
 
 - ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science
