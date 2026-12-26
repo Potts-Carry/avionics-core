@@ -9,6 +9,7 @@
 mod flight;
 
 use std::error::Error;
+use std::ops::RangeInclusive;
 use std::path::Path;
 
 use indicate_instrument_glyphs::typeface::{
@@ -18,6 +19,9 @@ use ttf_parser::{Face, GlyphId, OutlineBuilder};
 
 /// Characters beyond ASCII that a page letters.
 const BEYOND_ASCII: [char; 4] = ['°', '±', '²', '×'];
+/// Letters of the languages written in Latin letters: names of places have them. Those a font
+/// lacks are left out: B612 has few beyond those of western Europe.
+const LATIN: [RangeInclusive<char>; 3] = ['À'..='Ö', 'Ø'..='ö', 'ø'..='ſ'];
 /// Lines each curve is flattened into.
 const CURVE_LINES: u16 = 5;
 
@@ -100,15 +104,19 @@ impl OutlineBuilder for Contours {
     }
 }
 
-fn characters() -> Vec<char> {
-    let mut characters: Vec<char> = (' '..='~').chain(BEYOND_ASCII).collect();
+/// What `face` is to letter, in order.
+fn characters(face: &Face<'_>) -> Vec<char> {
+    let latin = LATIN.into_iter().flatten();
+    let latin = latin.filter(|ch| face.glyph_index(*ch).is_some());
+    let needed = (' '..='~').chain(BEYOND_ASCII);
+    let mut characters: Vec<char> = needed.chain(latin).collect();
     characters.sort_unstable();
     characters
 }
 
 fn outline_face(ttf: &[u8], id: &str) -> Result<Vec<u8>, AnyError> {
     let face = Face::parse(ttf, 0)?;
-    let characters = characters();
+    let characters = characters(&face);
     let mut glyphs: Vec<Glyph> = Vec::new();
     for ch in &characters {
         let glyph = face

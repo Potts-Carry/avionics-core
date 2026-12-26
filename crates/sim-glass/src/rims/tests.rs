@@ -17,7 +17,9 @@ const MISSES: f32 = 1.5;
 
 /// Every character of the faces.
 fn characters() -> impl Iterator<Item = char> {
-    (' '..='~').chain(['°', '±', '²', '×'])
+    let latin = Faces::load().unwrap();
+    let latin = ('À'..='ſ').filter(move |ch| latin.has(FaceId::Bold, *ch));
+    (' '..='~').chain(['°', '±', '²', '×']).chain(latin)
 }
 
 /// The triangles `text` is made of, and how far it goes on.

@@ -176,3 +176,16 @@ fn every_digit_of_the_flight_face_is_as_wide_as_the_next() {
         "{widths:?}"
     );
 }
+
+/// Airports have the names their countries give them. The font has the letters of western Europe,
+/// and few of those beyond.
+#[test]
+fn names_of_places_keep_their_accents() {
+    let faces = Faces::load().unwrap();
+    for face in [FaceId::Regular, FaceId::Bold, FaceId::Condensed] {
+        let names = "Dübendorf, Málaga, Tromsø, Besançon, Þórshöfn, Škofja Loka";
+        let letters = names.chars().chain(('À'..='ÿ').filter(|ch| *ch != '÷'));
+        let missing: String = letters.filter(|ch| !faces.has(face, *ch)).collect();
+        assert_eq!(missing, "", "{face:?}");
+    }
+}
