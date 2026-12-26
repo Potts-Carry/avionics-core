@@ -42,7 +42,7 @@ impl SelectedHeading {
 
     /// The same direction from 1 to 360 degrees.
     fn round(degrees: i32) -> Self {
-        let beyond_one = degrees.saturating_sub(1).rem_euclid(360);
+        let beyond_one = degrees.saturating_sub(1).max(0);
         Self(
             u16::try_from(beyond_one)
                 .unwrap_or_default()
