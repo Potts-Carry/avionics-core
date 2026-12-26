@@ -6,6 +6,7 @@
 
 use std::ffi::{CStr, c_char, c_float, c_int, c_uint, c_void};
 
+use cockpit_link::Device;
 use cockpit_screen::Image;
 
 use crate::sim::Sim;
@@ -29,10 +30,26 @@ const UNPACK_SKIP_PIXELS: c_uint = 0x0CF4;
 const UNPACK_ALIGNMENT: c_uint = 0x0CF5;
 const QUADS: c_uint = 0x0007;
 const SAMPLER_BINDING: c_uint = 0x8919;
+const VENDOR: c_uint = 0x1F00;
+const RENDERER: c_uint = 0x1F01;
+const VERSION: c_uint = 0x1F02;
+const EXTENSIONS: c_uint = 0x1F03;
+const DEVICE_UUID: c_uint = 0x9597;
+
+/// What a picture whose memory two programs share needs of OpenGL. The first one also says
+/// which graphics processor it is.
+const SHARING: [&str; 4] = [
+    "GL_EXT_memory_object",
+    "GL_EXT_memory_object_win32",
+    "GL_EXT_semaphore",
+    "GL_EXT_semaphore_win32",
+];
+
 #[link(name = "opengl32", kind = "raw-dylib")]
 unsafe extern "system" {
     fn wglGetCurrentContext() -> *mut c_void;
     fn wglGetProcAddress(name: *const c_char) -> *mut c_void;
+    fn glGetString(what: c_uint) -> *const c_char;
     fn glGetIntegerv(what: c_uint, into: *mut c_int);
     fn glPushClientAttrib(mask: c_uint);
     fn glPopClientAttrib();
@@ -69,7 +86,9 @@ unsafe extern "system" {
 }
 
 /// OpenGL's `glBindSampler`, which `opengl32.dll` does not have by name.
-type BindSampler = unsafe extern "system" fn(c_uint, c_uint);
+pub(crate) type BindSampler = unsafe extern "system" fn(c_uint, c_uint);
+/// OpenGL's `glGetUnsignedBytei_vEXT`, which is there only with the first of [`SHARING`].
+type GetBytes = unsafe extern "system" fn(c_uint, c_uint, *mut u8);
 
 /// The texture with the picture.
 #[derive(Debug)]
@@ -160,23 +179,29 @@ impl Texture {
 
     /// Draws the picture over a `screen` of so many texels. This is for a draw callback only.
     pub(crate) fn draw(&self, screen: [u16; 2]) {
-        let [right, top] = screen.map(c_float::from);
-        self.sim.draw_with_texture(self.number);
-        // X-Plane has a sampler of its own on this unit, and with it the screen stays black.
-        let Some(bind) = self.bind_sampler else {
-            return rectangle(right, top);
-        };
-        let [theirs] = integer::<1>(SAMPLER_BINDING);
-        // SAFETY: a draw callback, so OpenGL is ready; the first unit is always there.
-        unsafe { bind(0, 0) }
-        rectangle(right, top);
-        // SAFETY: the same, with the sampler that was bound before.
-        unsafe { bind(0, theirs.cast_unsigned()) }
+        draw(self.sim, self.number, screen, self.bind_sampler);
     }
 }
 
+/// Draws the texture `number` over a `screen` of so many texels. `bind` binds a sampler, if this
+/// OpenGL has any. This is for a draw callback only.
+pub(crate) fn draw(sim: Sim, number: c_int, screen: [u16; 2], bind: Option<BindSampler>) {
+    let [right, top] = screen.map(c_float::from);
+    sim.draw_with_texture(number);
+    // X-Plane has a sampler of its own on this unit, and with it the screen stays black.
+    let Some(bind) = bind else {
+        return rectangle(right, top);
+    };
+    let [theirs] = integer::<1>(SAMPLER_BINDING);
+    // SAFETY: a draw callback, so OpenGL is ready; the first unit is always there.
+    unsafe { bind(0, 0) }
+    rectangle(right, top);
+    // SAFETY: the same, with the sampler that was bound before.
+    unsafe { bind(0, theirs.cast_unsigned()) }
+}
+
 /// Has the bound texture shown smoothly and once. This is for a draw callback only.
-fn smooth() {
+pub(crate) fn smooth() {
     for (what, value) in [
         (MIN_FILTER, LINEAR),
         (MAG_FILTER, LINEAR),
@@ -213,28 +238,91 @@ fn rectangle(right: c_float, top: c_float) {
 }
 
 /// What binds a sampler, or `None` if this OpenGL has none. This is for a draw callback only.
-fn bind_sampler() -> Option<BindSampler> {
+pub(crate) fn bind_sampler() -> Option<BindSampler> {
     let found = function(c"glBindSampler")?;
     // SAFETY: it is the function of this name, and OpenGL gives it this type.
     Some(unsafe { std::mem::transmute::<*mut c_void, BindSampler>(found) })
 }
 
 /// The function OpenGL has under `name`. This is for a draw callback only.
-fn function(name: &CStr) -> Option<*mut c_void> {
+pub(crate) fn function(name: &CStr) -> Option<*mut c_void> {
     // SAFETY: OpenGL is ready, and the name ends with a zero.
     let found = unsafe { wglGetProcAddress(name.as_ptr()) };
     // Windows says with these too that there is no such function.
     (!matches!(found.addr(), 0..=3 | usize::MAX)).then_some(found)
 }
 
+/// Whose OpenGL this is and what it has for sharing a picture's memory, for the log. This is
+/// for a draw callback only.
+pub(crate) fn offer() -> String {
+    let [vendor, renderer, version] = [VENDOR, RENDERER, VERSION].map(text);
+    let mut offer = format!("OpenGL is {vendor}, {renderer}, {version}");
+    for name in SHARING {
+        let word = if has(name) { "has" } else { "lacks" };
+        offer.push_str(&format!("; {word} {name}"));
+    }
+    if let Some(device) = SHARING
+        .first()
+        .filter(|name| has(name))
+        .and_then(|_| device())
+    {
+        offer.push_str(&format!("; device {:032x}", u128::from_be_bytes(device)));
+    }
+    offer
+}
+
+/// The graphics processor whose textures can be opened here, if any can. This is for a draw
+/// callback only.
+pub(crate) fn sharing() -> Option<Device> {
+    SHARING.iter().all(|name| has(name)).then(device).flatten()
+}
+
+fn has(name: &str) -> bool {
+    text(EXTENSIONS)
+        .split(' ')
+        .any(|extension| extension == name)
+}
+
+/// The UUID of the graphics processor. OpenGL must have the first extension of `SHARING`.
+fn device() -> Option<Device> {
+    let found = function(c"glGetUnsignedBytei_vEXT")?;
+    // SAFETY: it is the function of this name, and OpenGL gives it this type.
+    let get = unsafe { std::mem::transmute::<*mut c_void, GetBytes>(found) };
+    let mut uuid = [0; 16];
+    // SAFETY: OpenGL is ready and has the extension, and a UUID has 16 bytes.
+    unsafe { get(DEVICE_UUID, 0, uuid.as_mut_ptr()) }
+    Some(uuid)
+}
+
+/// A text of OpenGL's, or nothing if it does not know `what`.
+fn text(what: c_uint) -> String {
+    // SAFETY: OpenGL is ready, or gives no text.
+    let text = unsafe { glGetString(what) };
+    if text.is_null() {
+        return String::new();
+    }
+    // SAFETY: a text of OpenGL's ends with a zero and stays where it is.
+    let text = unsafe { CStr::from_ptr(text) };
+    text.to_string_lossy().into_owned()
+}
+
 impl Drop for Texture {
     fn drop(&mut self) {
-        // SAFETY: it only asks, and may be asked at any time.
-        let is_ready = unsafe { !wglGetCurrentContext().is_null() };
-        if let (true, Ok(number)) = (is_ready, c_uint::try_from(self.number)) {
-            // SAFETY: OpenGL is ready, and it reads one number. Zero is ignored.
-            unsafe { glDeleteTextures(1, &raw const number) }
-        }
+        delete(self.number);
+    }
+}
+
+/// Whether OpenGL is ready on this thread.
+pub(crate) fn is_ready() -> bool {
+    // SAFETY: it only asks, and may be asked at any time.
+    unsafe { !wglGetCurrentContext().is_null() }
+}
+
+/// Deletes the texture `number`, if OpenGL is ready.
+pub(crate) fn delete(number: c_int) {
+    if let (true, Ok(number)) = (is_ready(), c_uint::try_from(number)) {
+        // SAFETY: OpenGL is ready, and it reads one number. Zero is ignored.
+        unsafe { glDeleteTextures(1, &raw const number) }
     }
 }
 
