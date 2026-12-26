@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 
 # These crates are pure logic: every loop has a limit that a reader sees, and overflow is decided.
 args=(--root . --words scripts/foreign-words.txt --logic crates/avionics-base
-    --logic crates/avionics-scales --logic crates/avionics-systems
+    --logic crates/avionics-plan --logic crates/avionics-scales --logic crates/avionics-systems
     --logic crates/cockpit-link)
 # X-Plane demands these names, and they hold a word of the list. Nothing else is in this file.
 args+=(--words-exempt adapters/cockpit-xplane/src/names.rs)

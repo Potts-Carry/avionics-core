@@ -51,6 +51,17 @@ impl<T, const N: usize> List<T, N> {
         }
     }
 
+    /// A list with nothing in it that has all its places from the start, filled with `places`,
+    /// which nothing shows. For items that cannot be copied, where [`Self::with_room`] cannot be
+    /// used: a constant fills an array of them.
+    #[must_use]
+    pub const fn with_places(places: [T; N]) -> Self {
+        Self {
+            items: Some(places),
+            len: 0,
+        }
+    }
+
     /// How many items there are.
     #[must_use]
     pub const fn len(&self) -> usize {
