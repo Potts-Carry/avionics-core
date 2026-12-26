@@ -66,6 +66,11 @@ pub enum PlanCommand {
     /// the crew is left. Otherwise a plan that was stopped goes on by itself again: with the next
     /// leg, if the end of the one that is flown is behind already.
     GoOn,
+    /// Chooses the missed approach while the approach is flown. The final course is flown to the
+    /// missed approach point all the same, and from there the plan goes on by itself. At that
+    /// point it is as [`Self::GoOn`]. A plan that was stopped goes on by itself again, which is
+    /// assumed.
+    GoMissed,
     /// Takes everything out and flies no leg any more, not even direct to a point outside the
     /// plan or to one that was taken out. That those courses end too is assumed.
     Clear,
@@ -86,6 +91,8 @@ enum Change<'a> {
     Stop,
     /// The leg at this place is flown direct to.
     DirectToLeg(usize, Direct),
+    /// The missed approach follows the final course.
+    GoMissed,
     /// This point is.
     DirectToPoint(&'a NavPoint, Direct),
     Insert(Slot, &'a NavPoint),
@@ -150,6 +157,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             }
             PlanCommand::Stop => self.decide_stop()?,
             PlanCommand::GoOn => self.decide_go_on(given)?,
+            PlanCommand::GoMissed => self.decide_go_missed()?,
             PlanCommand::Clear => {
                 if self.plan.legs().is_empty() && self.active.is_none() {
                     return Err(PlanRefusal::NothingThere);
@@ -166,7 +174,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
     fn make(&mut self, change: Decided<PlanChange<'_>>) -> PlanOutcome {
         let PlanChange { change, here } = change.into_change();
         let active = self.active.clone();
-        let waited = self.waits();
+        let waited = (self.waits(), self.goes_missed);
         let plan_changed = match change {
             Change::Fly(place) => {
                 self.fly(place, here.at);
@@ -206,6 +214,11 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 self.set_sequence(Sequence::Running);
                 false
             }
+            Change::GoMissed => {
+                self.set_sequence(Sequence::Running);
+                self.goes_missed = true;
+                false
+            }
             Change::LeaveHold => {
                 self.set_sequence(Sequence::Running);
                 self.leaves_hold = true;
@@ -222,7 +235,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             plan_changed,
             active_changed: active != self.active,
         };
-        if outcome != PlanOutcome::default() || waited != self.waits() {
+        if outcome != PlanOutcome::default() || waited != (self.waits(), self.goes_missed) {
             self.revision = self.revision.next();
         }
         outcome
@@ -258,6 +271,15 @@ impl<const LEGS: usize> Navigation<LEGS> {
             None => None,
         };
         change.ok_or(PlanRefusal::NothingWaits)
+    }
+
+    fn decide_go_missed(&self) -> Result<Change<'static>, PlanRefusal> {
+        if self.goes_missed || !self.has_missed_ahead() {
+            return Err(PlanRefusal::NoMissedApproach);
+        }
+        let next = self.next_place().map(Change::Fly);
+        let is_there = self.waits() == Some(Waits::AtMissedPoint);
+        Ok(next.filter(|_| is_there).unwrap_or(Change::GoMissed))
     }
 
     /// The end of the active leg lies behind the aircraft.
@@ -322,12 +344,15 @@ impl<const LEGS: usize> Navigation<LEGS> {
     fn nearest(&self, at: LatLon, now: Option<usize>) -> Option<usize> {
         let legs = self.plan.legs();
         let landing = self.plan.to_landing().end;
-        let is_missed = now.is_some_and(|now| now >= landing);
+        let is_missed = now
+            .and_then(|now| legs.get(now))
+            .is_some_and(PlanLeg::is_missed);
         let end = if is_missed { legs.len() } else { landing };
         let pairs = legs.iter().zip(legs.iter().enumerate().skip(1)).take(end);
         let away = pairs.filter_map(|(before, (place, leg))| {
             let (from, to) = (before.known_end()?, leg.known_end()?);
-            let is_flown = place < end && !leg.is_hold();
+            // One that stays before another approach lies before the landing.
+            let is_flown = place < end && !leg.is_hold() && (is_missed || !leg.is_missed());
             is_flown.then(|| (place, away_nm(at, [from, to])))
         });
         let nearest = away.min_by(|(_, a), (_, b)| a.total_cmp(b));

@@ -8,7 +8,7 @@ use avionics_base::navdata::FixRole;
 
 use super::{ActiveLeg, Navigation, PlanOutcome};
 use crate::figures::Before;
-use crate::leg::PlanLeg;
+use crate::leg::{Part, PlanLeg};
 
 /// A leg shorter than this has no course of its own, nautical miles.
 const NO_LENGTH_NM: f64 = 0.01;
@@ -85,14 +85,16 @@ impl<const LEGS: usize> Navigation<LEGS> {
             let Some(begin) = self.over(moving) else {
                 break;
             };
-            if self.is_at_missed_point() {
+            if self.is_at_missed_point() && !self.goes_missed {
                 self.sequence = Sequence::AtMissedPoint;
             }
             let next = self.next_place();
             let Some(next) = next.filter(|_| self.sequence == Sequence::Running) else {
                 break;
             };
+            let goes_missed = self.goes_missed;
             self.fly(next, Some(moving.at));
+            self.goes_missed = goes_missed && self.has_missed_ahead();
             self.take_up(&begin, moving);
         }
         let active_changed = was.0 != self.active_place();
@@ -180,6 +182,23 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let active = self.active.as_ref();
         active.is_some_and(|active| active.leg.role() == FixRole::MissedApproachPoint)
             && self.active_place().is_some()
+    }
+
+    /// Whether the crew has chosen the missed approach, which is still ahead: the plan does not
+    /// wait at its point.
+    #[must_use]
+    pub const fn goes_missed(&self) -> bool {
+        self.goes_missed
+    }
+
+    /// An approach is flown, and its missed approach is still ahead.
+    pub(super) fn has_missed_ahead(&self) -> bool {
+        let Some(place) = self.active_place() else {
+            return false;
+        };
+        let legs = self.plan.legs().get(place..).unwrap_or_default();
+        let is_flown = |leg: &PlanLeg| leg.part() == Part::Approach && !leg.is_missed();
+        legs.first().is_some_and(is_flown) && legs.iter().any(PlanLeg::is_missed)
     }
 
     /// Goes on along the active leg. How the next one is come to, once this one is over.
