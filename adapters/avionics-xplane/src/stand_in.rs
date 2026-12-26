@@ -321,7 +321,7 @@ impl Request {
         let (per_second, rest) = rest.split_first_chunk()?;
         let (index, path) = rest.split_first_chunk()?;
         let path = CStr::from_bytes_until_nul(path).ok()?.to_str().ok()?;
-        (datagram.len() == 413).then(|| Self {
+        true.then(|| Self {
             per_second: u32::from_le_bytes(*per_second),
             index: u32::from_le_bytes(*index),
             path: path.to_owned(),
