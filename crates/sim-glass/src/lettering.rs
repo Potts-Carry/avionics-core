@@ -153,13 +153,9 @@ impl Canvas<'_> {
     /// without its end if it is too long for the narrowest.
     pub fn text_fitted(&mut self, at: Point, style: Text, width: f32, text: &str) {
         let fitting = self.fitting(style, width, text);
-        let mut shown = text;
-        while self.width(fitting, shown) > width {
-            let Some((last, _)) = shown.char_indices().next_back() else {
-                return;
-            };
-            shown = shown.get(..last).unwrap_or_default().trim_end();
-        }
+        let Some(shown) = beginning(text, |shown| self.width(fitting, shown) <= width) else {
+            return;
+        };
         let begins = match style.align {
             Align::Centre if shown.len() < text.len() => Point {
                 x: at.x - width / 2.0,
@@ -169,4 +165,20 @@ impl Canvas<'_> {
         };
         self.text(begins, fitting.left(), shown);
     }
+}
+
+/// As much of `text` from its beginning as `fits`, without spaces at its end where it is cut.
+/// None where not even nothing does.
+///
+/// The place to cut is found by halving, so that a text without an end is not asked about once
+/// for each of its letters. That needs a text never to become narrower by a letter: no two
+/// letters of a face stand closer together than the second of them is wide.
+fn beginning(text: &str, mut fits: impl FnMut(&str) -> bool) -> Option<&str> {
+    if fits(text) {
+        return Some(text);
+    }
+    let ends: Vec<usize> = text.char_indices().map(|(end, _)| end).collect();
+    let until = |end: &usize| text.get(..*end).unwrap_or_default().trim_end();
+    let fitting = ends.partition_point(|end| fits(until(end)));
+    ends.get(fitting.checked_sub(1)?).map(until)
 }
