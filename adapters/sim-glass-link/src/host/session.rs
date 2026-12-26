@@ -3,7 +3,7 @@
 //! One station, as the host has it.
 
 use std::collections::VecDeque;
-use std::net::{Shutdown, TcpStream};
+use std::net::{IpAddr, Shutdown, TcpStream};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde::de::DeserializeOwned;
 use tracing::warn;
 
-use super::{Shared, locked};
+use super::{Reach, Shared, locked};
 use crate::change;
 use crate::error::LinkError;
 use crate::files::{FileHead, Offered, Reading};
@@ -46,6 +46,8 @@ enum Next {
 #[derive(Debug)]
 pub(super) struct Session {
     number: u32,
+    /// It is on the computer of the host.
+    near: bool,
     stream: TcpStream,
     outbox: Mutex<Outbox>,
     waiting: Condvar,
@@ -74,6 +76,7 @@ impl Session {
         hello.fields()?;
         Ok(Some(Self {
             number: shared.next.fetch_add(1, Ordering::Relaxed),
+            near: is_near(stream.peer_addr()?.ip(), stream.local_addr()?.ip()),
             stream,
             outbox: Mutex::default(),
             waiting: Condvar::new(),
@@ -82,6 +85,14 @@ impl Session {
 
     pub(super) const fn number(&self) -> u32 {
         self.number
+    }
+
+    pub(super) const fn is_within(&self, reach: Reach) -> bool {
+        match reach {
+            Reach::All => true,
+            Reach::Near => self.near,
+            Reach::Far => !self.near,
+        }
     }
 
     /// Sends `state` next, in place of one that still waits.
@@ -212,6 +223,12 @@ impl Session {
     }
 }
 
+/// Whether a station that calls `from` an address is on the computer it has called `at`. A
+/// computer that calls itself does so from the address it calls, whichever of its own that is.
+fn is_near(from: IpAddr, at: IpAddr) -> bool {
+    from == at
+}
+
 /// A piece of `offered`, which is kept open for the next.
 fn piece(
     reading: &mut Option<Reading>,
@@ -226,3 +243,6 @@ fn piece(
     *reading = Some(file);
     Ok(piece)
 }
+
+#[cfg(test)]
+mod tests;
