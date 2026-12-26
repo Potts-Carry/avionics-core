@@ -110,8 +110,8 @@ impl Screen {
 
     /// Tells the deck something. This never waits.
     ///
-    /// The power, the pause, the brightness and the graphics processor are told again in every
-    /// link to come. Whatever else is told while there is no link is forgotten.
+    /// The power, the pause, the brightness, the graphics processor and which inputs a yoke has are
+    /// told again in every link to come. Whatever else is told while there is no link is forgotten.
     pub fn tell(&self, message: FromCockpit) {
         if matches!(message, FromCockpit::Device(_)) {
             self.shared.can_open.store(true, Ordering::Relaxed);

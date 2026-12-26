@@ -6,6 +6,7 @@ mod lending;
 mod links;
 mod parts;
 mod pictures;
+mod yokes;
 
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};

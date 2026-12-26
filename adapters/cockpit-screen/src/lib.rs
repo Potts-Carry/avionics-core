@@ -35,7 +35,7 @@ pub use error::CockpitError;
 pub use handover::{Glass, Image, STALE};
 pub use mouse::Mouse;
 pub use screen::{Came, Offered, Ready, Screen};
-pub use server::{Cockpit, Heard, Sent, Server, Shows, Turn};
+pub use server::{Cockpit, Heard, Sent, Server, Shows, Turn, YokeHeard, YokeState};
 pub use stamp::Stamp;
 pub use tally::Tally;
 
