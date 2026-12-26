@@ -2,15 +2,20 @@
 # Copyright (C) 2026 Fang Luo
 [package]
 name = "avionics-msfs"
-description = "Speaks to Microsoft Flight Simulator in the bytes of SimConnect, without its library"
+description = "Speaks to Microsoft Flight Simulator without its library, and makes the readings of an aircraft's units of what it tells"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# A stand-in for the simulator, for the tests of a program that listens to one.
+stand-in = []
+
 [lints]
 workspace = true
 
 [dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
 thiserror = { workspace = true }
 tracing = { workspace = true }
