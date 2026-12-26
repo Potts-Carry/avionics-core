@@ -41,6 +41,9 @@ base=crates/avionics-base
 run 'echo "$crate v0.1.0"; echo "libm v0.2.0"' $base || fail "a clean tree is refused"
 run "$(of sim-glass-maps sim-glass-view)" $base || fail "a crate that has a line for it is refused"
 run "$(of sim-glass-view wgpu)" $base || fail "the GPU is refused where frames are drawn"
+if run "$(of sim-glass-maps jsbsim)" $base; then fail "the flight model passes under the maps"; fi
+if run "$(of sim-glass-view jsbsim)" $base; then fail "the flight model passes under the view"; fi
+if run "$(of frame-picture jsbsim)" $base; then fail "the flight model passes under the pictures"; fi
 if run "$(of avionics-base wgpu)" $base; then fail "a forbidden crate from outside passes"; fi
 if run "$(of sim-glass avionics-base)" $base; then fail "the avionics pass under the drawing"; fi
 if run "$(of avionics-base glass-charts)" $base; then fail "the drawing passes under the avionics"; fi

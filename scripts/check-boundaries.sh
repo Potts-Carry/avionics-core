@@ -4,14 +4,15 @@
 # Who may build on whom. Each crate has a line below, with the crates of this repository it may
 # use and what it may use of the simulator, a window or a GPU, directly or through another crate;
 # published libraries are free. A crate without a line is a failure, and so is a tree that cannot
-# be read: the check says "ok" only of what it has seen.
+# be read: the check says "ok" only of what it has seen. No crate may bring the simulator's flight
+# model along: it is under the LGPL, and nothing here flies an aircraft.
 # Usage: scripts/check-boundaries.sh [folder]
 set -euo pipefail
 export LC_ALL=C
 cd "${1:-$(dirname "$0")/..}"
 
 ours='^(avionics|glass|sim-glass|(frame-picture|no-allocator|rows|source-rules)$)'
-outside='^(sim|flightdeck|navigate|aviate|pilotage|maplibre|wgpu|winit|tokio|jsbsim|world|flightbag|indicate)'
+outside='^(sim|flightdeck|navigate|aviate|pilotage|maplibre|wgpu|winit|tokio|world|flightbag|indicate)'
 failures=0
 seen=' '
 
@@ -31,6 +32,7 @@ check() {
         return
     fi
     names="$(cut -d' ' -f1 <<<"$tree" | sort -u)"
+    ! grep -q '^jsbsim' <<<"$names" || fail "$crate brings the simulator's flight model along"
     found="$({ grep -E "$ours" <<<"$names" || true; } | { grep -vxE "$crate|$2" || true; })
 $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | { grep -vxE "$3" || true; })"
     [ "$found" = $'\n' ] || fail "$crate depends on $(xargs <<<"$found")"
