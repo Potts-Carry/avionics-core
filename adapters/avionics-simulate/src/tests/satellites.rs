@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use avionics_base::readings::{Position, Track};
+use sim_geo::egm96_undulation_m;
 
 use super::*;
+
+/// The place `height_m` above the sea.
+fn over_the_sea(lat_deg: f64, lon_deg: f64, height_m: f64) -> Geodetic {
+    let geoid_m = egm96_undulation_m(lat_deg.to_radians(), lon_deg.to_radians());
+    Geodetic::from_degrees(lat_deg, lon_deg, height_m + geoid_m)
+}
 
 fn fix() -> SatelliteFix {
     let bounds = Bounds {
@@ -12,8 +19,7 @@ fn fix() -> SatelliteFix {
     SatelliteFix {
         at: sim(800),
         utc: UtcTime::from_unix_seconds(0.0),
-        // 60 m of it are the sea over the ellipsoid.
-        position: Geodetic::from_degrees(60.0, -30.0, 60.0 + 304.8),
+        position: over_the_sea(60.0, -30.0, 304.8),
         velocity_ned_m_s: DVec3::new(0.0, -100.0, -5.08),
         accuracy: bounds,
         protection: Some(bounds),
@@ -47,6 +53,24 @@ fn a_fix_says_where_the_aircraft_is_and_goes() {
     assert_eq!(place.is_vouched_for.known(), Some(true));
     close(track.true_track.valid().map(|it| it.0), 270.0, 1e-9);
     close(track.ground_speed.valid().map(|it| it.0), 194.384, 1e-3);
+}
+
+/// At Dover, Delaware, the sea lies some 34 m, 113 feet, under the ellipsoid.
+#[test]
+fn the_height_is_above_the_sea_whatever_the_scenery_says_of_it() {
+    let on_the_ellipsoid = SatelliteFix {
+        position: Geodetic::from_degrees(39.13, -75.47, 0.0),
+        ..fix()
+    };
+    // Scenery over the ellipsoid, over the sea, and wrong.
+    for scenery_geoid_m in [0.0, -34.0, 60.0] {
+        let mut world = World::new();
+        world.scenery_geoid_m = scenery_geoid_m;
+        world.fixes = vec![Some(on_the_ellipsoid)];
+        let said = world.said();
+        let place = body(said.position.first().expect("a place"));
+        close(place.height_above_sea.valid().map(|it| it.0), 113.0, 6.0);
+    }
 }
 
 #[test]
