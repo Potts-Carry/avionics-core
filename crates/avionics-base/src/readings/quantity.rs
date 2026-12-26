@@ -87,6 +87,10 @@ quantity! {
     Kilohertz
 }
 quantity! {
+    /// How strong a signal is against the noise in a band of one hertz, decibel-hertz.
+    DecibelHertz
+}
+quantity! {
     /// A voltage, volts.
     Volts
 }

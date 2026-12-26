@@ -4,8 +4,8 @@
 
 use super::{
     AirData, Airframe, Attitude, Axis, Battery, Bus, Cylinder, Display, Dme, Engine, Heading,
-    Markers, Message, NavSignal, Position, Radio, Report, Servo, Tank, Track, Transponder,
-    UnitKind, Utc, Variation, Yoke,
+    Markers, Message, NavSignal, Position, Radio, Report, Satellite, Servo, Tank, Track,
+    Transponder, UnitKind, Utc, Variation, Yoke,
 };
 
 /// What the units say at one step, a message for each unit, or for each thing that it tells of.
@@ -35,6 +35,9 @@ pub struct Readings<'a> {
     pub track: &'a [Message<Track>],
     /// The time and the date, a message for each satellite receiver.
     pub utc: &'a [Message<Utc>],
+    /// The satellites that should be over the horizon, a message for each from each receiver.
+    /// One that a receiver leaves out has set. No message of it is left to grow old.
+    pub satellites: &'a [Message<Satellite>],
     /// Wheels and flaps.
     pub airframe: Option<Message<Airframe>>,
     /// The servos of the autopilot.
@@ -77,6 +80,7 @@ impl Readings<'_> {
         variation: None,
         track: &[],
         utc: &[],
+        satellites: &[],
         airframe: None,
         servos: &[],
         yokes: &[],

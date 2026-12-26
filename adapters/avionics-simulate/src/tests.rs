@@ -13,7 +13,7 @@ use sim_core::{
     AirframeArticulation, SimInstant, SourceValidity, StampedReading, TICKS_PER_SECOND,
 };
 use sim_geo::{Geodetic, UtcTime};
-use sim_gnss::Bounds;
+use sim_gnss::{Bounds, SatelliteInView};
 use sim_navaids::Listener;
 use sim_rf::{OpenSea, RadarSurface, RfScene};
 
@@ -21,6 +21,7 @@ use super::*;
 
 mod equipment;
 mod flight;
+mod in_view;
 mod powerplant;
 mod radios;
 mod satellites;
@@ -76,6 +77,8 @@ struct World {
     fixes: Vec<Option<SatelliteFix>>,
     /// How far the scenery says that the sea stands over the ellipsoid, metres.
     scenery_geoid_m: f64,
+    /// What each receiver has over its horizon; one that is not named has nothing there.
+    in_view: Vec<Vec<SatelliteInView>>,
     airframe: AirframeArticulation,
     airframe_at: u64,
     servos: ServoReport,
@@ -93,6 +96,7 @@ impl World {
             air: Vec::new(),
             fixes: Vec::new(),
             scenery_geoid_m: 60.0,
+            in_view: Vec::new(),
             airframe: AirframeArticulation::default(),
             airframe_at: 990,
             servos: ServoReport::default(),
@@ -109,11 +113,10 @@ impl World {
     }
 
     fn step(&self, sensors: &mut Sensors) -> Sensed {
-        let receivers: Vec<_> = (self.fixes.iter().copied())
-            .map(|fix| SatelliteReceiver {
-                fix,
-                satellites: &[],
-            })
+        let in_view = self.in_view.iter().map(Vec::as_slice);
+        let in_view = in_view.chain(std::iter::repeat(&[][..]));
+        let receivers: Vec<_> = (self.fixes.iter().copied().zip(in_view))
+            .map(|(fix, satellites)| SatelliteReceiver { fix, satellites })
             .collect();
         let readings = Readings {
             now: sim(self.now),
