@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Both ends together, over a real socket.
 
+mod lending;
 mod links;
 mod parts;
 mod pictures;
