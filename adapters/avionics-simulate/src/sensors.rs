@@ -9,7 +9,7 @@ use sim_avionics_bay::{Readings, Units};
 use sim_core::SimInstant;
 
 use crate::sensed::keep;
-use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites};
+use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites, variation};
 
 /// The sensors of an aircraft, with what they said last. A copy goes on from the same moment.
 #[derive(Debug, Clone)]
@@ -62,14 +62,18 @@ impl Sensors {
                 keep(&mut self.sensed.air, air);
             }
         }
+        let mut variation = None;
         for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
             if let Some(fix) = &receiver.fix {
                 let geoid_m = readings.antenna.geoid_m;
                 let (position, track) = satellites::fix(number, fix, geoid_m, &self.ranges);
                 keep(&mut self.sensed.position, position);
                 keep(&mut self.sensed.track, track);
+                variation = variation.or_else(|| Some(variation::variation(number, fix)));
             }
         }
+        // It rests on the first receiver that has a fix, and grows old when none has.
+        self.sensed.variation = variation.or(self.sensed.variation);
         let airframe_at = instant(readings.airframe_at);
         self.sensed.airframe = Some(equipment::airframe(airframe_at, readings.airframe));
         self.sensed.powerplant = powerplant::hear(airframe_at, readings.airframe, &self.powerplant);

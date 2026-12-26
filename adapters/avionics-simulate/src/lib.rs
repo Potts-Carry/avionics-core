@@ -8,8 +8,8 @@
 //! measures has no data for that part. A value that cannot be true has failed.
 //!
 //! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
-//! and buttons, the magnetic variation, and its standby instrument. For that one the simulator
-//! gives how the aircraft really moves, and the errors are the deck's to add.
+//! and buttons, and its standby instrument. For that one the simulator gives how the aircraft
+//! really moves, and the errors are the deck's to add.
 //!
 //! ```
 //! # use avionics_base::{readings::{Bus, Message, Readings}, step::Event};
@@ -38,6 +38,7 @@ mod sensed;
 mod sensors;
 #[cfg(test)]
 mod tests;
+mod variation;
 
 pub use powerplant::{EngineSensors, Powerplant};
 pub use ranges::Ranges;
