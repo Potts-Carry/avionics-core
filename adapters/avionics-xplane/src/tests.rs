@@ -8,6 +8,7 @@ mod listening;
 mod power;
 mod powerplant;
 mod reading;
+mod receivers;
 mod record;
 mod squawk;
 mod transponder;
@@ -19,7 +20,7 @@ use std::collections::BTreeMap;
 use avionics_base::readings::{Knots, Quantity, Range, Reading, State};
 
 use crate::record::requests;
-use crate::{Installation, Powerplant, Ranges, Record, Supplies};
+use crate::{DmeTuning, Installation, Powerplant, Ranges, Record, Supplies};
 
 /// X-Plane's datarefs, and what is fitted, by which it is asked. It reads those that it does not
 /// have as zero.
@@ -133,6 +134,9 @@ fn installation() -> Installation {
         coms: 2,
         navs: 2,
         transponder: true,
+        dme: Some(DmeTuning::Radio(1)),
+        markers: true,
+        letters: true,
         buses: 1,
         supplies: Supplies::UNSAID,
         powerplant: Powerplant::NONE,

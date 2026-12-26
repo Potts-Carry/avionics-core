@@ -164,6 +164,10 @@ pub struct Supplies {
     pub navs: [Option<Supply>; 2],
     /// The transponder.
     pub transponder: Option<Supply>,
+    /// The unit that measures distances to stations.
+    pub dme: Option<Supply>,
+    /// The marker receiver.
+    pub markers: Option<Supply>,
 }
 
 impl Supplies {
@@ -176,11 +180,51 @@ impl Supplies {
         coms: [None; 2],
         navs: [None; 2],
         transponder: None,
+        dme: None,
+        markers: None,
     };
+}
+
+/// What tunes the unit that measures distances to stations.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DmeTuning {
+    /// It goes by the radio to navigate by of this number, one or two, and by its switch.
+    Radio(u8),
+    /// It has a frequency and a switch of its own, which are set in X-Plane.
+    Own,
 }
 
 /// What is fitted and what it can measure. X-Plane sends zero for what an aircraft does not
 /// have, so the deck has to say it.
+///
+/// All of it has to fit one datagram, in which X-Plane sends 183 values at most. What asks for more
+/// is refused with [`LinkError::TooMuch`](crate::LinkError::TooMuch). 70 values are always read. The
+/// rest, by what is fitted:
+///
+/// | Fitted | Values |
+/// |---|---|
+/// | a radio to navigate by | 5, and 4 for its letters; 2 more for all of these radios together |
+/// | a unit for distances | 4, and 4 for its letters; 2 more with a frequency of its own |
+/// | a marker receiver | 4 |
+/// | a transponder | 5 |
+/// | the pitch trim | 1 |
+/// | a sensor of an engine | 1, and 1 for its failure in each of the first two engines |
+/// | a sensor of each cylinder | 1 a cylinder, and 1 an engine for its failure as above |
+/// | starter, ignition, fire | 1 each an engine |
+/// | the temperature of the oil, of the turbine | 1 more each for all engines together |
+/// | the tanks | 1 each, and 1 each for the temperature; 1 more for all together |
+/// | a battery | 2 |
+///
+/// Whole aircraft with two radios to navigate by, a unit for distances that goes by one of them, a
+/// marker receiver, a transponder, the trim, and two tanks and batteries an engine:
+///
+/// | Aircraft | Values |
+/// |---|---|
+/// | a single with four cylinders, every sensor but fan, core and turbine | 143 |
+/// | the same with fan, core and turbine | 150 |
+/// | a twin with turbines, every sensor but those of pistons | 165 |
+/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 184: refused |
+/// | the same without letters | 172 |
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Installation {
     /// What each unit can measure.
@@ -191,6 +235,14 @@ pub struct Installation {
     pub navs: usize,
     /// Whether there is a transponder.
     pub transponder: bool,
+    /// What tunes the unit that measures distances to stations, if there is one.
+    pub dme: Option<DmeTuning>,
+    /// Whether there is a marker receiver.
+    pub markers: bool,
+    /// Whether the letters of the stations are read, for the radios and the unit for distances.
+    /// Without them nobody can tell when X-Plane has done with the station before, and nothing is
+    /// told for ten seconds after tuning.
+    pub letters: bool,
     /// Buses of the electric system, six at most.
     pub buses: usize,
     /// What feeds the units.
