@@ -8,7 +8,8 @@ cd "$(dirname "$0")/.."
 
 # These crates are pure logic: every loop has a limit that a reader sees, and overflow is decided.
 args=(--root . --words scripts/foreign-words.txt --logic crates/avionics-base
-    --logic crates/avionics-scales --logic crates/avionics-systems)
+    --logic crates/avionics-scales --logic crates/avionics-systems
+    --logic crates/cockpit-link)
 # Where links are turned off, git writes one as a file that holds its target, and nothing shows that
 # it is a link elsewhere.
 links="$(git -c core.quotePath=false ls-files -s | grep '^120000 ' || true)"
