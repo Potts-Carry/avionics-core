@@ -23,6 +23,8 @@ pub struct Image {
     number: Option<NonZeroU64>,
     size: [u16; 2],
     rgba: Vec<u8>,
+    /// When all of it had come.
+    pub(crate) came: Option<Instant>,
 }
 
 impl Image {
@@ -38,8 +40,15 @@ impl Image {
         &self.rgba
     }
 
-    /// The number the deck has given it.
-    pub(crate) const fn number(&self) -> Option<NonZeroU64> {
+    /// When all of it had come.
+    #[must_use]
+    pub const fn came(&self) -> Option<Instant> {
+        self.came
+    }
+
+    /// Its number in this link.
+    #[must_use]
+    pub const fn number(&self) -> Option<NonZeroU64> {
         self.number
     }
 

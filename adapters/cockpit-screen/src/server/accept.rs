@@ -11,8 +11,8 @@ use cockpit_link::{CockpitGreeting, Form, LONGEST_BODY, Reason, Versions};
 
 use super::links::Links;
 use super::viewer::Viewer;
-use super::{Heard, LOOK, QUIET, Shared};
-use crate::{CockpitError, locked, message};
+use super::{Heard, LOOK, QUIET, Sent, Shared};
+use crate::{CockpitError, Stamp, locked, message};
 
 /// Lets in whoever calls, until the server ends.
 pub(super) fn accept(listener: &TcpListener, shared: &Arc<Shared>) {
@@ -61,7 +61,20 @@ fn attend(mut stream: TcpStream, shared: &Shared) -> Result<(), CockpitError> {
         }
     };
     (shared.bell)();
-    let ended = viewer.serve(|said| shared.hear(place, link, said), &shared.bell);
+    let ended = viewer.serve(
+        |said| shared.hear(place, link, said),
+        &shared.bell,
+        |deck, link, began| {
+            let ended = Stamp::now();
+            shared.sent.note(Sent {
+                place,
+                deck,
+                link,
+                began,
+                ended,
+            });
+        },
+    );
     let mut links = locked(&shared.links);
     // A newer link has said so already.
     if links.remove(place, link) {

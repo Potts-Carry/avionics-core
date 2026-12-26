@@ -32,6 +32,8 @@ mod entry;
 #[cfg(all(windows, feature = "plugin"))]
 mod gl;
 #[cfg(all(windows, feature = "plugin"))]
+mod instants;
+#[cfg(all(windows, feature = "plugin"))]
 mod plugin;
 #[cfg(all(windows, feature = "plugin"))]
 mod raw;

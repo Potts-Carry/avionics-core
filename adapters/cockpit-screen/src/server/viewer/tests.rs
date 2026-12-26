@@ -85,7 +85,7 @@ fn a_waiting_picture_is_sent_whole_to_a_cockpit_that_wants_the_whole() {
         Next::Picture(number.into(), Arc::new(rgba))
     };
     std::thread::scope(|scope| {
-        let writing = scope.spawn(|| viewer.write());
+        let writing = scope.spawn(|| viewer.write(|_, _, _| {}));
         let _ends = Ends(&viewer);
         viewer.send(picture(1));
         assert_eq!(said(), (None, [4, 2]));

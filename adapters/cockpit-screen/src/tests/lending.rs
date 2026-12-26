@@ -86,6 +86,7 @@ fn ready(screen: &Screen, count: usize) -> (Vec<u8>, NonZeroU64) {
 fn every_finished_picture_arrives_and_the_textures_come_back() {
     let (mut server, screen, link) = lending();
     assert_eq!(screen.look(), Glass::Dark);
+    assert_eq!(server.sent(), []);
     // The cockpit has to wait on each, so none may be left out for a newer one.
     for texture in 0..3 {
         lend(&mut server, texture, 11 + u64::from(texture));
@@ -104,6 +105,12 @@ fn every_finished_picture_arrives_and_the_textures_come_back() {
     lend(&mut server, 1, 14);
     lend(&mut server, 0, 15);
     assert_eq!(ready(&screen, 2).0, [1, 0]);
+    let mut sent = Vec::new();
+    wait("word that all were sent", || {
+        sent.extend(server.sent().iter().map(|sent| sent.deck));
+        sent.len() >= 5
+    });
+    assert_eq!(sent, [11, 12, 13, 14, 15]);
     // One that the cockpit has is not the deck's to draw into.
     server.show_lent(LEFT, 2, 16, 16);
     std::thread::sleep(Duration::from_millis(200));

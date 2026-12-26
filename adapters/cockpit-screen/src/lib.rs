@@ -25,6 +25,7 @@ mod message;
 mod mouse;
 mod screen;
 mod server;
+mod stamp;
 mod tally;
 #[cfg(test)]
 mod tests;
@@ -34,7 +35,8 @@ pub use error::CockpitError;
 pub use handover::{Glass, Image, STALE};
 pub use mouse::Mouse;
 pub use screen::{Came, Offered, Ready, Screen};
-pub use server::{Cockpit, Heard, Server, Shows, Turn};
+pub use server::{Cockpit, Heard, Sent, Server, Shows, Turn};
+pub use stamp::Stamp;
 pub use tally::Tally;
 
 use lock::locked;

@@ -20,6 +20,11 @@ fn a_deck_is_read() {
     assert!(!settings.flies);
     let flies = Settings::read(&DECK.replace("# About.", "autopilot = yes"));
     assert!(flies.unwrap().flies);
+    assert!(!settings.instants);
+    for (said, wanted) in [("yes", true), ("no", false)] {
+        let text = DECK.replace("# About.", &format!("instants = {said}"));
+        assert_eq!(Settings::read(&text).unwrap().instants, wanted);
+    }
     // A file may have been written on Windows.
     assert_eq!(Settings::read(&DECK.replace('\n', "\r\n")), Ok(settings));
 }
@@ -53,6 +58,7 @@ fn what_cannot_be_is_said_with_its_line() {
         ("1920 1200", "1920", wrong(6, "display")),
         ("1920 1200", "1920 1200 60", wrong(6, "display")),
         ("right 1920", "left 1920", SettingsError::Twice(6)),
+        ("# About.", "instants = 1", wrong(1, "instants")),
         ("# About.", "port = 5", SettingsError::Twice(4)),
         ("# About.", "leaves = ent", SettingsError::Twice(7)),
         (

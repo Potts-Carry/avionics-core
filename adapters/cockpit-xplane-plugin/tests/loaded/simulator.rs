@@ -36,6 +36,8 @@ macro_rules! call {
     };
 }
 
+const SETTINGS: &str = "deck.txt";
+
 /// X-Plane with the plugin in it. The plugin is unloaded first.
 pub(crate) struct XPlane {
     plugin: Library,
@@ -58,7 +60,7 @@ impl XPlane {
         let xplm = copy("xplm_stand_in.dll", "XPLM_64.dll");
         let opengl = copy("opengl_stand_in.dll", "opengl32.dll");
         let plugin = copy("cockpit_xplane_plugin.dll", "a deck.xpl");
-        std::fs::write(folder.path().join("deck.txt"), settings).unwrap();
+        std::fs::write(folder.path().join(SETTINGS), settings).unwrap();
         // SAFETY: no other thread of this process reads its environment now.
         unsafe { std::env::set_var("STAND_IN_PLUGIN", &plugin) }
         // As in X-Plane, these libraries are there before any plugin, which gets them by name.
@@ -84,6 +86,13 @@ impl XPlane {
             opengl,
             folder,
         }
+    }
+
+    /// Adds a line to the settings, which hold when the plugin is enabled next.
+    pub(crate) fn set(&self, line: &str) {
+        let file = self.folder.path().join(SETTINGS);
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(file, format!("{text}{line}\n")).unwrap();
     }
 
     pub(crate) fn enable(&self) {
