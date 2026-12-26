@@ -120,8 +120,8 @@ impl AltitudeLimit {
     }
 }
 
-/// What is left of the `legs` of a procedure from the final approach fix to the missed
-/// approach point: nothing, unless it is an approach.
+/// The part of the `legs` of a procedure that begins at the final approach fix and ends at the
+/// missed approach point: nothing, unless it is an approach.
 #[must_use]
 pub fn final_course(legs: &[ProcedureLeg]) -> &[ProcedureLeg] {
     let is = |role| move |leg: &ProcedureLeg| leg.leg.role == role;
