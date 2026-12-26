@@ -22,7 +22,7 @@ pub use all::Readings;
 pub use altimeter::AltimeterSetting;
 pub use engine::{Battery, Cylinder, Engine, Tank};
 pub use equipment::{
-    Airframe, Bus, Display, Picture, Radio, Report, Servo, TrimSwitch, TrimWay, Yoke,
+    Airframe, Bus, Display, Picture, Radio, Report, Servo, Transponder, TrimSwitch, TrimWay, Yoke,
 };
 pub use message::{Axis, Message, Part, Source, Told, Unit, UnitKind};
 pub use position::{Position, Variation};

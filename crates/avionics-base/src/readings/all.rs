@@ -4,7 +4,7 @@
 
 use super::{
     AirData, Airframe, Attitude, Axis, Battery, Bus, Cylinder, Display, Engine, Heading, Message,
-    Position, Radio, Report, Servo, Tank, Track, UnitKind, Utc, Variation, Yoke,
+    Position, Radio, Report, Servo, Tank, Track, Transponder, UnitKind, Utc, Variation, Yoke,
 };
 
 /// What the units say at one step, a message for each unit, or for each thing that it tells of.
@@ -44,6 +44,8 @@ pub struct Readings<'a> {
     pub displays: &'a [Message<Display>],
     /// The radios to talk with and to navigate by.
     pub radios: &'a [Message<Radio>],
+    /// The transponders.
+    pub transponders: &'a [Message<Transponder>],
     /// The buses of the electric system.
     pub buses: &'a [Message<Bus>],
     /// The engines.
@@ -73,6 +75,7 @@ impl Readings<'_> {
         yokes: &[],
         displays: &[],
         radios: &[],
+        transponders: &[],
         buses: &[],
         engines: &[],
         cylinders: &[],
