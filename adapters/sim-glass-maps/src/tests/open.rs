@@ -33,6 +33,8 @@ use crate::{
     palette,
 };
 
+mod date_line;
+
 const RECT: Rect = Rect::new(0.0, 0.0, 400.0, 300.0);
 const SIZE: [u32; 2] = [1280, 800];
 /// Longest that ground may take, with the engine's pauses and on a processor.
