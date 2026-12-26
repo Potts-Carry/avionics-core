@@ -24,6 +24,8 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-screen` | What a unit has on a screen that a host shows from memory: the picture of its frame as it is now, or nothing |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `adapters/avionics-record` | Writes down what a deck is given and what it answers, and flies it again to find the first difference |
+| `adapters/cockpit-xplane` | What a plugin of X-Plane has to know to show a deck in the 3D cockpit: its keys, its screens and the deck's settings |
+| `adapters/cockpit-xplane-plugin` | That plugin, for Windows and behind the feature `plugin`. One of the few places with unsafe code, on which nothing may depend |
 | `adapters/cockpit-screen` | Both ends of the way between a display unit and its screen in the cockpit: pictures one way, hands the other |
 | `adapters/avionics-xplane` | Readings of an aircraft that X-Plane flies on the same computer |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |

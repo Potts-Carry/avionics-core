@@ -117,16 +117,27 @@ source_rules() {
     refused '[workspace.lints.rust] needs `unsafe_code = "forbid"`'
     sed -i.tmp 's/^unsafe_code = .*/unsafe_code = "deny"/' "$tree/Cargo.toml"
     refused '[workspace.lints.rust] needs `unsafe_code = "forbid"`'
-    local manifest line crates=0
+    local manifest line level crates=0
     while IFS= read -r manifest; do
         crates=$((crates + 1))
         # A crate takes the lints of the workspace or names them itself.
         sed -i.tmp -e '/^\[lints\]$/,/^workspace = true$/d' -e '/^unsafe_code = /d' "$tree/$manifest"
         # The gate names the line of its own list, and the first line when it has none.
         line="$(awk '/^\[lints\.rust\]$/ { print NR }' "$tree/$manifest")"
-        refused "$manifest:${line:-1}: [lints.rust] lacks \`unsafe_code=\"forbid\"\`"
+        # The one crate whose files are named for unsafe code denies it.
+        level=forbid
+        [ "$manifest" != adapters/cockpit-xplane-plugin/Cargo.toml ] || level=deny
+        refused "$manifest:${line:-1}: [lints.rust] lacks \`unsafe_code=\"$level\"\`"
     done < <(git ls-files -co --exclude-standard -- '*/Cargo.toml')
     [ "$crates" -gt 0 ] || { echo "check-gates: no crates were found" >&2; exit 1; }
+
+    local plugin=adapters/cockpit-xplane-plugin
+    printf '// %s\n#![allow(unsafe_code)]\n' "$spdx" > "$tree/$plugin/src/new.rs"
+    refused "$plugin/src/new.rs:2: unsafe code stands only in the files that are named for it"
+    # The names that X-Plane demands stand in one file.
+    local names=adapters/cockpit-xplane/src/names.rs
+    cp "$tree/$names" "$tree/adapters/cockpit-xplane/src/new.rs"
+    refused "adapters/cockpit-xplane/src/new.rs:" "is another maker's name"
 
     # Licence, names and sizes.
     touch "$base/src/new.rs"

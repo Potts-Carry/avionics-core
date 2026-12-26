@@ -15,7 +15,8 @@ mkdir "$root/bin"
 run() {
     local body="$1" member
     shift
-    printf '#!/usr/bin/env bash\nwhile [ "$#" -gt 0 ] && [ "$1" != -p ]; do shift; done\ncrate="${2:-}"\n%s\n' "$body" >"$root/bin/cargo"
+    # Who uses a crate, `-i`, is asked for apart: nobody but itself, or also $user.
+    printf '#!/usr/bin/env bash\nwhile [ "$#" -gt 0 ] && [ "$1" != -p ] && [ "$1" != -i ]; do shift; done\ncrate="${2:-}"\nif [ "${1:-}" = -i ]; then echo "$crate v0.1.0"; echo "%s v0.1.0"; exit; fi\n%s\n' "${user:-cockpit-xplane-plugin}" "$body" >"$root/bin/cargo"
     chmod +x "$root/bin/cargo"
     {
         echo 'members = ['
@@ -59,4 +60,6 @@ if run 'echo "$crate v0.1.0"' $base crates/avionics-plan; then fail "a crate wit
 if run 'echo "$crate v0.1.0"'; then fail "a manifest without crates passes"; fi
 if run 'exit 101' $base; then fail "a tree that cannot be read passes"; fi
 if run 'true' $base; then fail "an empty tree passes"; fi
+user=sim-glass-view
+if run 'echo "$crate v0.1.0"' $base; then fail "a crate uses one with unsafe code"; fi
 echo "check-boundaries.test: ok"

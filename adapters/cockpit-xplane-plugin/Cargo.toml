@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "cockpit-xplane-plugin"
+description = "The plugin that shows a deck on the displays of X-Plane's own 3D cockpit, and takes the hands on them"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# X-Plane loads the first. Cargo builds it for the test that does the same only beside the second,
+# which nothing uses.
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# The plugin itself, for Windows. Without it the library is empty, so that a build of the whole
+# workspace has nothing unsafe in it.
+plugin = []
+
+[dependencies]
+cockpit-link = { path = "../../crates/cockpit-link" }
+cockpit-screen = { path = "../cockpit-screen" }
+cockpit-xplane = { path = "../cockpit-xplane" }
+
+[dev-dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
+libloading = "0.8.9"
+tempfile = { workspace = true }
+
+# X-Plane before the plugin, for the test that loads it.
+[[example]]
+name = "xplm_stand_in"
+path = "tests/stand_ins/xplm/main.rs"
+crate-type = ["cdylib"]
+required-features = ["plugin"]
+
+# And OpenGL as X-Plane leaves it to a plugin.
+[[example]]
+name = "opengl_stand_in"
+path = "tests/stand_ins/opengl.rs"
+crate-type = ["cdylib"]
+required-features = ["plugin"]
+
+# The lints of the workspace, but for unsafe code: a plugin of X-Plane is a C library. It is denied
+# here too, and allowed only in the files that `check-source.sh` names.
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+unwrap_used = "forbid"
+expect_used = "forbid"
+panic = "forbid"
+todo = "forbid"
+unimplemented = "forbid"
+unreachable = "forbid"
+exit = "forbid"
+mem_forget = "forbid"
+get_unwrap = "forbid"
+indexing_slicing = "deny"
+let_underscore_must_use = "deny"
+let_underscore_future = "deny"
+await_holding_lock = "deny"
+disallowed_types = "deny"
+disallowed_macros = "deny"
