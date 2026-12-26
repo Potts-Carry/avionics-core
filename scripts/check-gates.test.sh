@@ -124,9 +124,11 @@ source_rules() {
         sed -i.tmp -e '/^\[lints\]$/,/^workspace = true$/d' -e '/^unsafe_code = /d' "$tree/$manifest"
         # The gate names the line of its own list, and the first line when it has none.
         line="$(awk '/^\[lints\.rust\]$/ { print NR }' "$tree/$manifest")"
-        # The one crate whose files are named for unsafe code denies it.
-        level=forbid
-        [ "$manifest" != adapters/cockpit-xplane-plugin/Cargo.toml ] || level=deny
+        # The crates whose files are named for unsafe code deny it.
+        case "$manifest" in
+        adapters/cockpit-xplane-plugin/* | adapters/glass-shared/*) level=deny ;;
+        *) level=forbid ;;
+        esac
         refused "$manifest:${line:-1}: [lints.rust] lacks \`unsafe_code=\"$level\"\`"
     done < <(git ls-files -co --exclude-standard -- '*/Cargo.toml')
     [ "$crates" -gt 0 ] || { echo "check-gates: no crates were found" >&2; exit 1; }

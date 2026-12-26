@@ -19,11 +19,12 @@ gate() {
 }
 
 gate cargo clippy --locked -p cockpit-xplane-plugin --features plugin --all-targets -- -D warnings
+gate cargo clippy --locked -p glass-shared --all-targets -- -D warnings
 gate cargo test --locked -p cockpit-link -p cockpit-screen -p cockpit-xplane --all-targets
 # Without `--all-targets`, which would make programs with tests out of the two stand-ins.
 gate cargo test --locked -p cockpit-xplane-plugin --features plugin
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked \
-    -p cockpit-xplane-plugin --features plugin --no-deps
+    -p cockpit-xplane-plugin -p glass-shared --features cockpit-xplane-plugin/plugin --no-deps
 # A panic is contained only in a build that unwinds, so one that does not is refused.
 echo "==> a release build with panic = abort is refused"
 if out="$(CARGO_PROFILE_RELEASE_PANIC=abort cargo check --locked --release -p cockpit-xplane-plugin \
@@ -36,3 +37,9 @@ grep -qF 'the plugin has to unwind' <<<"$out" || {
     exit 1
 }
 gate cargo build --locked --release -p cockpit-xplane-plugin --features plugin
+# Its tests need a graphics processor, which a runner of GitHub does not have.
+if [ -n "${GITHUB_ACTIONS:-}" ]; then
+    echo "==> NOT RUN: the tests of glass-shared, for there is no graphics processor here"
+else
+    gate cargo test --locked -p glass-shared
+fi

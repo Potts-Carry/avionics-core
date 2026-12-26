@@ -1282,6 +1282,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "glass-shared"
+version = "0.1.0"
+dependencies = [
+ "ash",
+ "pollster",
+ "thiserror 2.0.21",
+ "tracing",
+ "wgpu",
+]
+
+[[package]]
 name = "glow"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
