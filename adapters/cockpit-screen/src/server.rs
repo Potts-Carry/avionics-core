@@ -232,6 +232,12 @@ impl Server {
         self.address
     }
 
+    /// Attends to `stream` as the `call`th that came, in a thread of its own.
+    #[cfg(test)]
+    pub(crate) fn take(&self, stream: std::net::TcpStream, call: u64) -> JoinHandle<()> {
+        accept::take(stream, call, &self.shared).unwrap()
+    }
+
     /// What the cockpit has said of `place`, while there is a link for it.
     #[must_use]
     pub fn cockpit(&self, place: Place) -> Option<Cockpit> {

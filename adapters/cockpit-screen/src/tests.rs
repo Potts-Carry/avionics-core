@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Both ends together, over a real socket.
 
+mod calls;
 mod lending;
 mod links;
 mod parts;
@@ -18,6 +19,7 @@ use crate::{Glass, Heard, Image, Screen, Server, Shows};
 
 const SIZE: [u16; 2] = [4, 2];
 const BYTES: usize = 32;
+const PLACES: [Place; 3] = [Place::LEFT, Place::RIGHT, Place::AUDIO];
 
 /// Waits for `done`, and fails with `what` when it does not come.
 fn wait(what: &str, mut done: impl FnMut() -> bool) {
@@ -29,8 +31,7 @@ fn wait(what: &str, mut done: impl FnMut() -> bool) {
 }
 
 fn server() -> Server {
-    let places = [Place::LEFT, Place::RIGHT, Place::AUDIO];
-    Server::listen("127.0.0.1:0".parse().unwrap(), deck(&places), || {}).unwrap()
+    Server::listen("127.0.0.1:0".parse().unwrap(), deck(&PLACES), || {}).unwrap()
 }
 
 fn list<T: Copy, const N: usize>(items: &[T]) -> List<T, N> {
