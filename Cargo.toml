@@ -5,6 +5,7 @@ resolver = "3"
 members = [
     "adapters/avionics-record",
     "adapters/avionics-simulate",
+    "adapters/avionics-variation",
     "adapters/avionics-xplane",
     "adapters/cockpit-screen",
     "adapters/cockpit-xplane",
