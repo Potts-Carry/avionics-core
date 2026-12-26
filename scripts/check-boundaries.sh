@@ -49,6 +49,7 @@ check cockpit-link avionics-base none
 check cockpit-screen 'avionics-base|cockpit-link' none
 check cockpit-xplane 'avionics-base|cockpit-link' none
 check cockpit-xplane-plugin 'avionics-base|cockpit-(link|screen|xplane)' none
+check glass-shared none 'wgpu.*'
 check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-screen sim-glass 'indicate-.*'
@@ -61,7 +62,7 @@ check source-rules rows none
 
 # Crates with unsafe code. Nobody else may bring one along, not even for a test or behind a feature:
 # with it the unsafe code would be in the process of the avionics.
-for crate in cockpit-xplane-plugin; do
+for crate in cockpit-xplane-plugin glass-shared; do
     if ! users="$(cargo tree --locked --workspace --all-features --target all -e all --prefix none \
         --format '{p}' -i "$crate")" || ! grep -q "^$crate v" <<<"$users"; then
         fail "who depends on $crate cannot be read"
