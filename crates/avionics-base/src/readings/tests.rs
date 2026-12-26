@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
+mod engine;
+
 use core::time::Duration;
 
 use super::*;
@@ -213,10 +215,11 @@ fn every_reading_of_the_equipment_grows_old() {
         on_ground: Reading::told(false),
         gear_down: Reading::told(true),
         flaps: whole(),
+        pitch_trim: whole(),
     };
     grows_old(airframe, |told| {
-        let gear = told.gear_down.state();
-        [told.on_ground.state(), gear, told.flaps.state()]
+        let (gear, trim) = (told.gear_down.state(), told.pitch_trim.state());
+        [told.on_ground.state(), gear, told.flaps.state(), trim]
     });
     let servo = Servo {
         is_ready: Reading::told(true),

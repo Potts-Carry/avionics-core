@@ -74,7 +74,8 @@ pub enum Part {
 }
 
 /// Who says it. A rate is taken only between two messages of the same source: two units that
-/// measure the same differ by a little, which is no change.
+/// measure the same differ by a little, which is no change. One unit can tell of several engines,
+/// cylinders, tanks or batteries, so there it takes the same source and the same number.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Source {
     /// A unit of the aircraft.

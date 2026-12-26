@@ -62,6 +62,8 @@ pub struct Airframe {
     pub gear_down: Reading<bool>,
     /// How far the flaps are down.
     pub flaps: Reading<Degrees>,
+    /// Where the pitch trim stands, as a share of its way. Above zero it trims the nose up.
+    pub pitch_trim: Reading<Share>,
 }
 
 /// What a servo says. Which axis it moves is in the kind of its unit.
@@ -123,6 +125,7 @@ impl Told for Airframe {
             on_ground: self.on_ground.outdated(state),
             gear_down: self.gear_down.outdated(state),
             flaps: self.flaps.outdated(state),
+            pitch_trim: self.pitch_trim.outdated(state),
         }
     }
 }
@@ -187,7 +190,8 @@ impl Told for Bus {
 /// nothing is heard of a unit is no report: the age of its messages says so.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Report {
-    /// What is wrong with it.
+    /// What is wrong with it. A failed engine interface reports [`FaultKind::Hardware`]; the
+    /// buses keep their volts then, on which the supply of other units hangs.
     pub fault: Reading<FaultKind>,
 }
 

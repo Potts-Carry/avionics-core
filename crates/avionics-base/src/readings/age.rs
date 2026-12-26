@@ -22,7 +22,7 @@ pub enum Kind {
     Controls,
     /// What is known of a display.
     Display,
-    /// What a radio is tuned to and what a bus gives.
+    /// What a radio is tuned to, what a bus gives, and the engines, tanks and batteries.
     Equipment,
 }
 

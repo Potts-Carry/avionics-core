@@ -3,13 +3,14 @@
 //! Everything that the units say at one step.
 
 use super::{
-    AirData, Airframe, Attitude, Axis, Bus, Display, Heading, Message, Position, Radio, Report,
-    Servo, Track, UnitKind, Variation, Yoke,
+    AirData, Airframe, Attitude, Axis, Battery, Bus, Cylinder, Display, Engine, Heading, Message,
+    Position, Radio, Report, Servo, Tank, Track, UnitKind, Variation, Yoke,
 };
 
-/// What the units say at one step, a message for each unit. The standby instrument is among
-/// those that measure the same as it; [`Message::from`] tells which it is. Where there is no
-/// message nothing has been heard yet; which units are fitted stands in the installation.
+/// What the units say at one step, a message for each unit, or for each thing that it tells of.
+/// The standby instrument is among those that measure the same as it; [`Message::from`] tells
+/// which it is. Where there is no message nothing has been heard yet; which units are fitted
+/// stands in the installation.
 ///
 /// ```
 /// # use avionics_base::readings::Readings;
@@ -43,6 +44,14 @@ pub struct Readings<'a> {
     pub radios: &'a [Message<Radio>],
     /// The buses of the electric system.
     pub buses: &'a [Message<Bus>],
+    /// The engines.
+    pub engines: &'a [Message<Engine>],
+    /// The cylinders of all engines that have some.
+    pub cylinders: &'a [Message<Cylinder>],
+    /// The fuel tanks.
+    pub tanks: &'a [Message<Tank>],
+    /// The batteries.
+    pub batteries: &'a [Message<Battery>],
     /// The faults that units report of themselves.
     pub faults: &'a [Message<Report>],
 }
@@ -62,6 +71,10 @@ impl Readings<'_> {
         displays: &[],
         radios: &[],
         buses: &[],
+        engines: &[],
+        cylinders: &[],
+        tanks: &[],
+        batteries: &[],
         faults: &[],
     };
 

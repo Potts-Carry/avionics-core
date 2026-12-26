@@ -6,6 +6,7 @@
 mod age;
 mod all;
 mod altimeter;
+mod engine;
 mod equipment;
 mod message;
 mod position;
@@ -18,6 +19,7 @@ mod told;
 pub use age::{Kind, Limits};
 pub use all::Readings;
 pub use altimeter::AltimeterSetting;
+pub use engine::{Battery, Cylinder, Engine, Tank};
 pub use equipment::{
     Airframe, Bus, Display, Picture, Radio, Report, Servo, TrimSwitch, TrimWay, Yoke,
 };
@@ -25,7 +27,8 @@ pub use message::{Axis, Message, Part, Source, Told, Unit, UnitKind};
 pub use position::{Position, Variation};
 pub use quantity::{
     Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities,
-    Kilohertz, Knots, Mach, Quantity, Share, Volts,
+    InchesOfMercury, Kilohertz, Knots, Mach, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch,
+    Quantity, RevolutionsPerMinute, Share, Volts,
 };
 pub use reading::{Fact, Failure, Range, Reading, State};
 pub use told::{AirData, Attitude, Heading, Track};
