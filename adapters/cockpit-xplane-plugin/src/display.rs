@@ -58,6 +58,8 @@ pub(crate) struct Display {
     is_shared: bool,
     /// Whether the newest picture that came is there to be drawn.
     is_filled: bool,
+    /// The deck had nothing present when it was last asked.
+    was_dark: bool,
     /// What this OpenGL can share has been told.
     offered: bool,
     /// When a picture was asked for again.
@@ -112,6 +114,7 @@ impl Display {
             shared: None,
             is_shared: false,
             is_filled: false,
+            was_dark: true,
             offered: false,
             asked_again: None,
             log: log.clone(),
@@ -146,11 +149,14 @@ impl Display {
         self.share(began);
         let is_present = match self.screen.look() {
             Glass::Dark => {
-                // What is there is too old. The next word may be of a picture that is not yet here.
-                self.is_filled = false;
+                self.was_dark = true;
                 false
             }
             Glass::Same => {
+                // It may be of one that has come into a texture since, and not of the old one here.
+                if std::mem::take(&mut self.was_dark) {
+                    self.share(began);
+                }
                 if self.texture.is_some() && !self.is_shared && !self.is_filled {
                     self.ask_again(began);
                 }
@@ -164,6 +170,7 @@ impl Display {
                 let texture = self.texture.get_or_insert_with(|| Texture::new(sim));
                 self.is_filled = texture.fill(&picture);
                 self.is_shared = false;
+                self.was_dark = false;
                 if self.is_filled {
                     self.screen.give_back(picture);
                     self.filled.add(began.elapsed());
@@ -213,9 +220,10 @@ impl Display {
         }
         let came = self.screen.came();
         if came.ended {
+            // The pictures of that link are over, wherever they are.
             self.shared = None;
-            self.is_filled &= !self.is_shared;
             self.is_shared = false;
+            self.is_filled = false;
         }
         if let Some(offered) = came.offer {
             let opened = Shared::open(self.log.sim, &offered, self.shown.size);

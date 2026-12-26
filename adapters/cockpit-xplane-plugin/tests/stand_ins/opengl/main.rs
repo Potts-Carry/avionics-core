@@ -148,7 +148,12 @@ extern "system" fn glPixelStorei(_what: c_uint, _value: c_int) {}
 extern "system" fn glTexParameteri(_target: c_uint, _what: c_uint, _value: c_int) {}
 
 #[unsafe(no_mangle)]
-extern "system" fn glDeleteTextures(_count: c_int, _numbers: *const c_uint) {}
+extern "system" fn glDeleteTextures(_count: c_int, _numbers: *const c_uint) {
+    let mut drawing = drawing();
+    if drawing.shares {
+        drawing.events.push_str("no texture; ");
+    }
+}
 
 #[unsafe(no_mangle)]
 unsafe extern "system" fn glTexImage2D(

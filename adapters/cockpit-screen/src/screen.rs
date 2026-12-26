@@ -126,7 +126,8 @@ impl Screen {
     ///
     /// It is to be asked in each frame before [`look`](Self::look): a picture in main memory that
     /// `look` gives is newer than all of these, and with [`Glass::Same`] the newest of these is the
-    /// one to show. None come unless the cockpit has told of its graphics processor with
+    /// one to show. After [`Glass::Dark`] it is to be asked once more when `look` first gives `Same`:
+    /// that may be of one that came in between. None come unless the cockpit has told of its graphics processor with
     /// [`FromCockpit::Device`].
     #[must_use]
     pub fn came(&self) -> Came {

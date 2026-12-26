@@ -4,9 +4,12 @@
 //! not that a picture arrives.
 
 use std::ffi::{c_int, c_void};
+use std::io::Write;
+use std::net::TcpListener;
+use std::num::NonZeroU64;
 use std::os::windows::io::AsRawHandle;
 
-use cockpit_link::{Device, Offer, Texture};
+use cockpit_link::{Device, FromDeck, Offer, Texture, Versions};
 use cockpit_screen::{STALE, Turn};
 
 use super::*;
@@ -15,6 +18,9 @@ use super::*;
 const DEVICE: Device = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 /// The bytes of a picture of the left display.
 const BYTES: u64 = 512 * 384 * 4;
+/// What OpenGL is asked when three textures are let go.
+const LET_GO: &str = "no texture; no semaphore; no memory; no texture; no semaphore; no memory; \
+    no texture; no semaphore; no memory; ";
 
 /// One of the right size that is not there.
 const NONE: Texture = Texture {
@@ -116,6 +122,11 @@ pub(crate) fn shared(xplane: &XPlane, mut deck: Deck) {
         semaphore: handle,
         ..NONE
     };
+    // It cannot open any yet, and has not said that it can.
+    until("word of the picture", || {
+        known(&deck, Place::LEFT).shown == Some(90)
+    });
+    assert_eq!(turn(&deck), Turn::Memory);
     xplane.shares(true, true);
     refused(xplane, &mut deck, [NONE; 3], "a handle cannot be fetched");
     // OpenGL does not even see one that is too small for the picture.
@@ -130,19 +141,18 @@ pub(crate) fn shared(xplane: &XPlane, mut deck: Deck) {
     let one = format!("memory {BYTES} true; semaphore true; storage 1 8058 512 384 0; ");
     assert!(events.contains(&one.repeat(3)), "{events}");
     let on_screen = follow(xplane, &mut deck);
+    comes_back(xplane, &mut deck);
     pause(xplane, &mut deck, on_screen);
 
     // The plugin goes with a texture on the screen, and nothing of it stays.
     xplane.events();
     xplane.disable();
     let events = xplane.events();
-    assert!(
-        events.ends_with(&"no semaphore; no memory; ".repeat(3)),
-        "{events}"
-    );
+    assert!(events.ends_with(LET_GO), "{events}");
     assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());
     xplane.enable();
-    ends(xplane, deck, real);
+    let port = ends(xplane, deck, real);
+    twice(xplane, port, real);
 }
 
 /// The texture that is waited on in `events`, which are nothing else but `rest`.
@@ -190,6 +200,15 @@ fn follow(xplane: &XPlane, deck: &mut Deck) -> c_int {
     });
     assert!(xplane.events().contains("no fence; no fence; draw; "));
     before
+}
+
+/// A picture that goes dark because the deck is silent is the present one again when the deck says so.
+fn comes_back(xplane: &XPlane, deck: &mut Deck) {
+    let shown = xplane.bound();
+    until("the dark", || xplane.frame() == [false; 2]);
+    xplane.events();
+    frames(xplane, deck, "the picture", |_, drawn| drawn[0]);
+    assert_eq!((xplane.bound(), &*xplane.events()), (shown, "draw; "));
 }
 
 /// X-Plane draws nothing for a while, with every texture in its hands.
@@ -249,11 +268,12 @@ enum Step {
     Taken,
     Drawn,
     Waiting,
+    Leaving,
 }
 
 /// The deck goes at each step. The next one shows its picture through main memory, and no handle is
-/// left open.
-fn ends(xplane: &XPlane, deck: Deck, real: Texture) {
+/// left open. It gives the port, at which nobody is any more.
+fn ends(xplane: &XPlane, deck: Deck, real: Texture) -> u16 {
     let port = deck.port();
     let mut deck = Some(deck);
     let mut end_at = |step: Step| {
@@ -269,9 +289,11 @@ fn ends(xplane: &XPlane, deck: Deck, real: Texture) {
                 let last = [real, real, NONE];
                 refused(xplane, &mut old, last, "a handle cannot be fetched");
             }
-            Step::Taken | Step::Drawn | Step::Waiting => opened(xplane, &mut old, real),
+            Step::Taken | Step::Drawn | Step::Waiting | Step::Leaving => {
+                opened(xplane, &mut old, real)
+            }
         }
-        if matches!(step, Step::Drawn | Step::Waiting) {
+        if matches!(step, Step::Drawn | Step::Waiting | Step::Leaving) {
             lend(&mut old, 0, 220);
             frames(xplane, &mut old, "the shared picture", |_, drawn| drawn[0]);
         }
@@ -279,8 +301,24 @@ fn ends(xplane: &XPlane, deck: Deck, real: Texture) {
             lend(&mut old, 1, 221);
             std::thread::sleep(Duration::from_millis(50));
         }
+        if matches!(step, Step::Leaving) {
+            xplane.shares(true, false);
+            lend(&mut old, 1, 221);
+            frames(xplane, &mut old, "the next one", |_, _| {
+                xplane.events().contains("fence")
+            });
+        }
+        xplane.events();
         drop(old);
         until("the end", || xplane.frame() == [false; 2]);
+        let events = xplane.events();
+        if !matches!(step, Step::Offered | Step::Refused) {
+            assert!(events.contains(LET_GO), "{step:?}: {events}");
+        }
+        if matches!(step, Step::Leaving) {
+            assert!(events.contains("no fence; no texture; "), "{events}");
+        }
+        xplane.shares(true, true);
         through_memory(xplane, deck.insert(Deck::at(port)), 92);
     };
     let mut all = || {
@@ -290,6 +328,7 @@ fn ends(xplane: &XPlane, deck: Deck, real: Texture) {
             Step::Taken,
             Step::Drawn,
             Step::Waiting,
+            Step::Leaving,
         ] {
             end_at(step);
         }
@@ -300,6 +339,62 @@ fn ends(xplane: &XPlane, deck: Deck, real: Texture) {
     all();
     // Threads and sockets that just ended may still count. Ours would be far more.
     until("the end of the handles", || open_handles() < before + 6);
+    xplane.disable();
+    port
+}
+
+/// A deck that says of the texture on the screen that it has a new picture. To wait a second time on
+/// a semaphore that was signalled once could hold the graphics processor for good.
+fn twice(xplane: &XPlane, port: u16, real: Texture) {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
+    xplane.enable();
+    // Both displays call, and are told the same.
+    let mut links = [(); 2].map(|()| listener.accept().unwrap().0);
+    let mut say = |packet: &[u8]| {
+        for link in &mut links {
+            link.write_all(packet).unwrap();
+        }
+    };
+    let mut places = List::new();
+    for bezel in Bezel::ALL {
+        places.push(bezel.place()).unwrap();
+    }
+    let greeting = DeckGreeting {
+        player: Player::Elsewhere,
+        deck: Name::new("a deck").unwrap(),
+        places,
+    };
+    say(greeting.packet(Versions::OURS).as_bytes());
+    // It says that it can open textures in its first frame, and is offered none before.
+    xplane.frame();
+    let textures = [Texture {
+        bytes: 1_024 * 768 * 4,
+        ..real
+    }; 3];
+    xplane.events();
+    say(FromDeck::Offer(offer(textures)).packet().as_bytes());
+    let mut events = String::new();
+    let mut seen = |what: &str, count: usize| {
+        until(what, || {
+            xplane.frame();
+            events.push_str(&xplane.events());
+            events.matches(what).count() == count
+        });
+    };
+    seen("storage", 6);
+    let ready = |number| FromDeck::Ready {
+        texture: 0,
+        number: NonZeroU64::new(number).unwrap(),
+    };
+    say(ready(1).packet().as_bytes());
+    seen("wait", 2);
+    say(ready(2).packet().as_bytes());
+    for _ in 0..40 {
+        xplane.frame();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(!xplane.events().contains("wait"), "it waits twice");
+    assert_eq!(xplane.frame(), [false; 2], "the old one passes for the new");
     xplane.disable();
 }
 
