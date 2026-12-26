@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The plan waits at the missed approach point, and then the approach changes.
+
+use avionics_base::navdata::AltitudeLimit;
+
+use super::*;
+
+const DIRECT: PlanRules = PlanRules {
+    active_removed: ActiveRemoved::DirectToIt,
+    ..RULES
+};
+
+/// The approach to BBBB, flown beyond its missed approach point.
+fn beyond(rules: PlanRules) -> Flight {
+    let mut plan = with_approach(rules);
+    activate(&mut plan, 5, NOWHERE);
+    let mut flight = Flight::new(plan, 3.95, 0.0, 0.0);
+    assert!(flight.fly(6.0).is_empty());
+    assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
+    flight
+}
+
+/// Loads the approach again, now with an altitude at its missed approach point.
+fn load_again(flight: &mut Flight) {
+    let mut legs = approach_legs();
+    legs[2].leg.altitude = Some(AltitudeLimit::At(500.0));
+    let approach = procedure(ProcedureKind::Approach, "BBBB", "R36");
+    let here = Here {
+        at: Some(flight.at),
+    };
+    let loaded = flight
+        .plan
+        .change(here, |plan, numbers| plan.load(approach, &legs, numbers));
+    loaded.unwrap();
+    assert_eq!(flight.goal(), names(["RW36"])[0]);
+    assert!(flight.plan.flown().is_none(), "its line is drawn again");
+}
+
+#[test]
+fn a_missed_approach_point_behind_stays_so_when_its_leg_changes() {
+    let mut flight = beyond(RULES);
+    load_again(&mut flight);
+    let revision = flight.plan.revision();
+    flight.look();
+    assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
+    assert_ne!(flight.plan.revision(), revision);
+    flight.command(&PlanCommand::GoOn);
+    let role = flight.plan.active().unwrap().leg().role();
+    assert_eq!(role, FixRole::Missed);
+}
+
+#[test]
+fn a_changed_leg_to_a_missed_approach_point_ahead_is_flown_again() {
+    let mut flight = beyond(RULES);
+    // Back before the point, on the final course.
+    (flight.at, flight.track_deg) = (LatLon::new(3.92, 0.0), 0.0);
+    load_again(&mut flight);
+    assert_eq!(flight.plan.waits(), None);
+    flight.refused(&PlanCommand::GoOn, PlanRefusal::NothingWaits);
+    flight.look();
+    assert!(flight.plan.guidance(flight.at).unwrap().is_to);
+    assert_eq!(flight.plan.waits(), None);
+    flight.refused(&PlanCommand::GoOn, PlanRefusal::NothingWaits);
+    assert!(flight.fly(6.0).is_empty());
+    assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
+}
+
+#[test]
+fn a_missed_approach_point_outside_the_plan_holds_nothing_up() {
+    for is_direct in [false, true] {
+        let mut flight = beyond(DIRECT);
+        if is_direct {
+            flight.at = LatLon::new(3.95, 0.0);
+            let leg = id(&flight.plan, 5);
+            let direct = Direct::default();
+            flight.command(&PlanCommand::DirectTo { leg, direct });
+            assert!(flight.fly(6.0).is_empty());
+            assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
+        }
+        flight.command(&PlanCommand::RemovePart(Part::Approach));
+        assert_eq!(flight.goal(), names(["RW36"])[0]);
+        assert_eq!(flight.plan.active_place(), None);
+        assert_eq!(flight.plan.waits(), None, "direct before: {is_direct}");
+        // Nor when it is flown on, or come to again.
+        assert!(flight.fly(3.0).is_empty());
+        assert_eq!(flight.plan.waits(), None, "direct before: {is_direct}");
+    }
+}
+
+#[test]
+fn a_missed_approach_point_that_leaves_the_plan_is_passed_like_any_other() {
+    let mut plan = with_approach(DIRECT);
+    activate(&mut plan, 5, NOWHERE);
+    let mut flight = Flight::new(plan, 3.95, 0.0, 0.0);
+    flight.look();
+    flight.command(&PlanCommand::RemovePart(Part::Approach));
+    assert!(flight.fly(6.0).is_empty());
+    assert!(!flight.plan.guidance(flight.at).unwrap().is_to);
+    assert_eq!(flight.plan.waits(), None);
+}
+
+#[test]
+fn a_stop_of_the_crew_outlives_a_change_of_the_leg() {
+    let mut plan = with_approach(DIRECT);
+    activate(&mut plan, 5, NOWHERE);
+    let mut flight = Flight::new(plan, 3.95, 0.0, 0.0);
+    flight.look();
+    flight.command(&PlanCommand::Stop);
+    load_again(&mut flight);
+    assert_eq!(flight.plan.waits(), Some(Waits::Stopped));
+    flight.look();
+    assert_eq!(flight.plan.waits(), Some(Waits::Stopped));
+    flight.command(&PlanCommand::RemovePart(Part::Approach));
+    assert_eq!(flight.plan.active_place(), None);
+    assert_eq!(flight.plan.waits(), Some(Waits::Stopped));
+}

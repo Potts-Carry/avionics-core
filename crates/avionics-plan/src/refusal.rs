@@ -37,6 +37,10 @@ pub enum PlanRefusal {
     NoPosition,
     /// Nothing is flown direct to.
     NoDirect,
+    /// No leg is flown that could be stopped, or it is stopped already.
+    NothingToStop,
+    /// The plan waits for nothing that the crew could end.
+    NothingWaits,
     /// A place is not on the Earth, a figure is no number, or a leg lacks what it is flown by.
     NotSound,
 }
