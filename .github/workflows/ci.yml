@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [try-engine-readings]
   pull_request:
 
 permissions:
