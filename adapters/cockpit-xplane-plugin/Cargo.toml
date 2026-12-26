@@ -38,7 +38,7 @@ required-features = ["plugin"]
 # And OpenGL as X-Plane leaves it to a plugin.
 [[example]]
 name = "opengl_stand_in"
-path = "tests/stand_ins/opengl.rs"
+path = "tests/stand_ins/opengl/main.rs"
 crate-type = ["cdylib"]
 required-features = ["plugin"]
 

@@ -15,6 +15,8 @@
     reason = "the names and the rules are those of OpenGL"
 )]
 
+mod sharing;
+
 use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
 use std::ptr::null_mut;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -34,6 +36,14 @@ struct Drawing {
     sampler: c_uint,
     corners: Vec<[f32; 2]>,
     shown: bool,
+    /// Whether it has all that a shared picture needs.
+    shares: bool,
+    /// Whether the graphics processor is done with everything.
+    idle: bool,
+    /// What was made so far, for their numbers.
+    made: usize,
+    /// What was asked about shared textures, in its order.
+    events: String,
 }
 
 static DRAWING: Mutex<Drawing> = Mutex::new(Drawing {
@@ -43,6 +53,10 @@ static DRAWING: Mutex<Drawing> = Mutex::new(Drawing {
     sampler: THEIRS,
     corners: Vec::new(),
     shown: false,
+    shares: false,
+    idle: true,
+    made: 0,
+    events: String::new(),
 });
 
 fn drawing() -> MutexGuard<'static, Drawing> {
@@ -75,7 +89,7 @@ unsafe extern "system" fn wglGetProcAddress(name: *const c_char) -> *mut c_void 
     if name == c"glBindSampler" {
         return bind_sampler as *mut c_void;
     }
-    null_mut()
+    sharing::function(name).unwrap_or(null_mut())
 }
 
 #[unsafe(no_mangle)]
@@ -110,6 +124,9 @@ extern "system" fn glVertex2f(x: f32, y: f32) {
 extern "system" fn glEnd() {
     let mut drawing = drawing();
     drawing.shown = drawing.sampler == 0 && area(&drawing.corners) < 0.0;
+    if drawing.shares {
+        drawing.events.push_str("draw; ");
+    }
 }
 
 #[unsafe(no_mangle)]

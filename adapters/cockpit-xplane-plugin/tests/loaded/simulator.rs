@@ -121,6 +121,26 @@ impl XPlane {
         call!(self.opengl, b"stand_in_pictures", () -> c_int,)
     }
 
+    /// Whether OpenGL has all that a shared picture needs, and whether the graphics processor is
+    /// done with everything.
+    pub(crate) fn shares(&self, shares: bool, idle: bool) {
+        let (shares, idle) = (c_int::from(shares), c_int::from(idle));
+        call!(self.opengl, b"stand_in_shares", (c_int, c_int) -> (), shares, idle);
+    }
+
+    /// What OpenGL was asked about shared textures since this was last called.
+    pub(crate) fn events(&self) -> String {
+        let mut text = vec![0_u8; 256 << 10];
+        let length = call!(self.opengl, b"stand_in_events", (*mut u8, usize) -> usize,
+            text.as_mut_ptr(), text.len());
+        String::from_utf8(text[..length].to_vec()).unwrap()
+    }
+
+    /// The texture that was bound last.
+    pub(crate) fn bound(&self) -> c_int {
+        call!(self.xplm, b"stand_in_bound", () -> c_int,)
+    }
+
     /// Has OpenGL take pixels from a buffer of its own, or from memory.
     pub(crate) fn buffer(&self, has_buffer: bool) {
         let has_buffer = c_int::from(has_buffer);
