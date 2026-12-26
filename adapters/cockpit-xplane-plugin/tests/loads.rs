@@ -186,11 +186,13 @@ mod loaded {
 
     /// Each display alone, since the pictures of the two come over two links, in any order.
     fn each_shows_its_own(xplane: &XPlane, deck: &mut Deck) {
-        for (left, right) in [(Some(90), None), (None, Some(120))] {
+        for (left, right, size, shade) in
+            [(Some(90), None, LEFT, 90), (None, Some(120), RIGHT, 120)]
+        {
             let lit = [left.is_some(), right.is_some()];
             until("the picture of one display", || {
                 deck.show(left, right);
-                xplane.frame() == lit && Some(xplane.shade()) == left.or(right).map(i32::from)
+                xplane.frame() == lit && xplane.shade(size) == shade
             });
         }
     }
@@ -254,7 +256,8 @@ mod loaded {
             deck.show(Some(91), Some(121));
             xplane.frame() == [true; 2]
         });
-        assert_eq!(xplane.shade(), 121);
+        // Which of the two came last is left to their links.
+        assert_eq!([LEFT, RIGHT].map(|size| xplane.shade(size)), [91, 121]);
         both(xplane, deck);
     }
 

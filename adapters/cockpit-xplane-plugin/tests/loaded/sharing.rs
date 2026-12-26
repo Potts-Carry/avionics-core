@@ -86,7 +86,7 @@ fn begin(xplane: &XPlane, deck: &mut Deck) -> u32 {
 fn through_memory(xplane: &XPlane, deck: &mut Deck, shade: u8) {
     until("the picture through main memory", || {
         deck.show(Some(shade), None);
-        xplane.frame() == [true, false] && xplane.shade() == c_int::from(shade)
+        xplane.frame() == [true, false] && xplane.shade(LEFT) == c_int::from(shade)
     });
 }
 
@@ -254,7 +254,7 @@ fn pause(xplane: &XPlane, deck: &mut Deck, on_screen: c_int) {
     }
     xplane.events();
     assert_eq!(xplane.frame(), [true, false], "it begins without a picture");
-    assert_eq!(xplane.shade(), 91);
+    assert_eq!(xplane.shade(LEFT), 91);
     let events = xplane.events();
     let waits = events.split("wait 0 1 ").skip(1);
     let lent = waits.map(|rest| rest.split(' ').next().unwrap().parse::<c_int>().unwrap());
@@ -271,7 +271,7 @@ fn over_to_memory(xplane: &XPlane, deck: &mut Deck, shade: u8) {
         deck.show(Some(shade), None);
         assert_eq!(xplane.frame(), [true, false], "it is dark in between");
         let is_new = xplane.bound() != shared;
-        assert!(!is_new || xplane.shade() == c_int::from(shade));
+        assert!(!is_new || xplane.shade(LEFT) == c_int::from(shade));
         is_new
     });
 }
@@ -337,7 +337,7 @@ fn way_ends(xplane: &XPlane, deck: &mut Deck, real: Texture) {
         assert!(!drawn || xplane.bound() != shared, "the old one is back");
         drawn
     });
-    assert_eq!(xplane.shade(), 94);
+    assert_eq!(xplane.shade(LEFT), 94);
 }
 
 /// How far the two ends have come when the deck goes.
