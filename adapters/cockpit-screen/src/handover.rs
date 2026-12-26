@@ -57,7 +57,8 @@ impl Image {
 pub enum Glass {
     /// Nothing of ours: the simulator draws what it has.
     Dark,
-    /// The picture taken last, which is still the present one.
+    /// The picture that came last, in main memory or in a [texture](crate::Ready), which is still
+    /// the present one.
     Same,
     /// What was shown before, for one more frame: the answer is just being changed.
     Busy,
@@ -100,6 +101,14 @@ impl Handover {
             let missed = slot.waiting.replace(image);
             missed.or_else(|| slot.spare.take()).unwrap_or_default()
         })
+    }
+
+    /// Notes that a newer picture is in a texture. One that still waits here is not wanted any more.
+    pub(crate) fn lend(&self, now: Instant) {
+        self.with(|slot| {
+            slot.vouched = Some(now);
+            slot.spare = slot.waiting.take().or_else(|| slot.spare.take());
+        });
     }
 
     /// Notes that the picture put there last is still the present one.

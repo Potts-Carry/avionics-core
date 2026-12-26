@@ -2,11 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! The simulator's end: takes the pictures of one display, and says what the crew did.
 
+mod lent;
 mod link;
 mod standing;
 
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -16,6 +17,7 @@ use cockpit_link::{CockpitGreeting, Form, FromCockpit};
 
 use crate::handover::Handover;
 use crate::{CockpitError, Glass, Image, locked};
+pub use lent::{Came, Offered, Ready};
 use link::Link;
 use standing::Standing;
 
@@ -33,6 +35,11 @@ enum Order {
 struct Shared {
     handover: Handover,
     linked: AtomicBool,
+    /// How many links there were.
+    links: AtomicU32,
+    /// The cockpit has named its graphics processor, so it can open textures.
+    can_open: AtomicBool,
+    came: Mutex<Came>,
     /// Why there is no link, until somebody asks.
     news: Mutex<Option<CockpitError>>,
 }
@@ -106,9 +113,41 @@ impl Screen {
     /// The power, the pause, the brightness and the graphics processor are told again in every
     /// link to come. Whatever else is told while there is no link is forgotten.
     pub fn tell(&self, message: FromCockpit) {
+        if matches!(message, FromCockpit::Device(_)) {
+            self.shared.can_open.store(true, Ordering::Relaxed);
+        }
         if self.is_linked() || Standing::holds(&message) {
             // It fails only once the thread has ended, and then nobody listens.
             self.orders.send(Order::Tell(message)).ok();
+        }
+    }
+
+    /// What has come of the deck's textures since this was last asked. This never waits.
+    ///
+    /// It is to be asked in each frame before [`look`](Self::look): a picture in main memory that
+    /// `look` gives is newer than all of these, and with [`Glass::Same`] the newest of these is the
+    /// one to show. None come unless the cockpit has told of its graphics processor with
+    /// [`FromCockpit::Device`].
+    #[must_use]
+    pub fn came(&self) -> Came {
+        let came = self.shared.came.try_lock();
+        came.map_or_else(|_| Came::default(), |mut came| std::mem::take(&mut *came))
+    }
+
+    /// Tells the deck whether all its textures of this `link` are open. This never waits.
+    pub fn answer(&self, link: u32, has_opened: bool) {
+        self.tell_in(link, FromCockpit::Opened(has_opened));
+    }
+
+    /// Gives a texture of this `link` back, once nothing reads it any more. This never waits.
+    pub fn free(&self, link: u32, texture: u8) {
+        self.tell_in(link, FromCockpit::Free(texture));
+    }
+
+    /// Tells something that means nothing in another link.
+    fn tell_in(&self, link: u32, message: FromCockpit) {
+        if self.shared.links.load(Ordering::Relaxed) == link {
+            self.tell(message);
         }
     }
 
@@ -142,6 +181,7 @@ fn run(link: &Link<'_>, orders: &Receiver<Order>) {
         let ended = link.hold(orders, &mut standing);
         link.shared.linked.store(false, Ordering::Relaxed);
         link.shared.handover.darken();
+        locked(&link.shared.came).end();
         let Err(error) = ended else {
             return;
         };

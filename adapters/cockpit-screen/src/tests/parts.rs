@@ -165,3 +165,38 @@ fn a_screen_goes_dark_at_once_when_the_deck_says_so_or_is_gone() {
     });
     assert_eq!(screen.look(), Glass::Dark);
 }
+
+#[test]
+fn a_picture_in_a_texture_that_cannot_be_used_ends_the_link() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let screen = Screen::open(address, greeting(Place::LEFT, 7)).unwrap();
+    screen.tell(FromCockpit::Device([7; 16]));
+    let texture = Texture {
+        bytes: 32,
+        memory: 2,
+        semaphore: 3,
+    };
+    let offer = FromDeck::Offer(Offer {
+        process: 1,
+        textures: list(&[texture]),
+    });
+    let ready = |texture, number| FromDeck::Ready {
+        texture,
+        number: n(number),
+    };
+    // One that was not offered, and one that is not free yet.
+    for messages in [[ready(1, 1), ready(0, 2)], [ready(0, 1), ready(0, 2)]] {
+        let mut stream = let_in(&listener);
+        hears(&stream, FromCockpit::Device([7; 16]));
+        stream.write_all(offer.packet().as_bytes()).unwrap();
+        for message in &messages {
+            // The link may have ended by the second.
+            stream.write_all(message.packet().as_bytes()).ok();
+        }
+        wait("the fault", || {
+            matches!(screen.take_news(), Some(crate::CockpitError::Fault(_)))
+        });
+        assert_eq!(screen.look(), Glass::Dark);
+    }
+}

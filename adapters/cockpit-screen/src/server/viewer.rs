@@ -3,7 +3,9 @@
 //! One link to the cockpit.
 
 mod known;
+mod lending;
 
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpStream};
 use std::num::NonZeroU64;
@@ -11,12 +13,15 @@ use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Instant;
 
 use cockpit_link::{
-    CockpitGreeting, End, Fault, FromCockpit, FromDeck, LONGEST_BODY, Picture, Reason,
+    CockpitGreeting, Device, End, Fault, FromCockpit, FromDeck, LONGEST_BODY, Offer, Picture,
+    Reason,
 };
 
 use super::{Cockpit, QUIET};
 use crate::{CockpitError, locked, message};
 use known::Known;
+use lending::Lending;
+pub use lending::Turn;
 
 /// What is said of the display next.
 #[derive(Debug, Clone)]
@@ -28,9 +33,13 @@ pub(super) enum Next {
     Picture(u64, Arc<Vec<u8>>),
 }
 
-/// What waits for the thread that writes. It is never more than the newest.
+/// What waits for the thread that writes. It is never more than the newest, but for pictures in
+/// textures: the cockpit has to hear of each.
 #[derive(Debug, Default)]
 struct Outbox {
+    offer: Option<Offer>,
+    /// The deck's number of a picture and the texture it is in, all older than `next`.
+    lent: VecDeque<(u64, u8)>,
     next: Option<Next>,
     /// The last picture is wanted once more.
     again: bool,
@@ -41,19 +50,23 @@ struct Outbox {
 /// What the thread that writes does next.
 #[derive(Debug)]
 enum Job {
+    Offer(Offer),
+    Lent(u64, u8),
     Say(Next),
     Again,
     Close(Reason),
     Stop,
 }
 
-/// The last picture that was sent: its number in this link, the deck's, and its bytes.
-type Sent = Option<(NonZeroU64, u64, Arc<Vec<u8>>)>;
+/// The last picture that was sent: its number in this link, the deck's, and its bytes unless it is in
+/// a texture.
+type Sent = Option<(NonZeroU64, u64, Option<Arc<Vec<u8>>>)>;
 
 #[derive(Debug)]
 pub(super) struct Viewer {
     stream: TcpStream,
     known: Mutex<Known>,
+    lending: Mutex<Lending>,
     outbox: Mutex<Outbox>,
     posted: Condvar,
 }
@@ -63,6 +76,7 @@ impl Viewer {
         Self {
             stream,
             known: Mutex::new(Known::new(greeting)),
+            lending: Mutex::default(),
             outbox: Mutex::default(),
             posted: Condvar::new(),
         }
@@ -92,6 +106,37 @@ impl Viewer {
                 outbox.next = Some(next);
             }
         });
+    }
+
+    /// The way of the next picture, in this `link`.
+    pub(super) fn turn(&self, link: u32, own: Option<Device>) -> Turn {
+        let Some(size) = self.cockpit().wants else {
+            return Turn::Memory;
+        };
+        let turn = locked(&self.lending).turn(own, Instant::now());
+        turn.unwrap_or(Turn::Offer { link, size })
+    }
+
+    /// Offers textures, or has none.
+    pub(super) fn offer(&self, offer: Option<Offer>) {
+        let count = offer.as_ref().map_or(0, |offer| offer.textures.len());
+        locked(&self.lending).offered(u8::try_from(count).unwrap_or(0));
+        self.post(|outbox| outbox.offer = offer);
+    }
+
+    /// Says that the deck's picture `number` is in `texture`; `false` if that is not the deck's to
+    /// draw into.
+    pub(super) fn send_lent(&self, texture: u8, number: u64) -> bool {
+        let is_ours = locked(&self.lending).has(texture);
+        if is_ours {
+            self.post(|outbox| {
+                // What waits is older.
+                outbox.next = None;
+                outbox.again = false;
+                outbox.lent.push_back((number, texture));
+            });
+        }
+        is_ours
     }
 
     /// Says why the link ends, and ends it.
@@ -164,11 +209,21 @@ impl Viewer {
                 continue;
             };
             match message {
-                // There is no texture of ours that it could open or be done with.
-                FromCockpit::Here
-                | FromCockpit::Device(_)
-                | FromCockpit::Opened(_)
-                | FromCockpit::Free(_) => {}
+                FromCockpit::Here => {}
+                FromCockpit::Device(device) => {
+                    locked(&self.lending).named(device);
+                    ring();
+                }
+                FromCockpit::Opened(has_opened) => {
+                    locked(&self.lending).answered(has_opened);
+                    ring();
+                }
+                FromCockpit::Free(texture) => {
+                    let is_awaited = locked(&self.lending).freed(texture);
+                    if is_awaited {
+                        ring();
+                    }
+                }
                 FromCockpit::Paused(_)
                 | FromCockpit::Power(_)
                 | FromCockpit::Brightness(_)
@@ -195,6 +250,12 @@ impl Viewer {
             if let Some(reason) = outbox.closing.take() {
                 return Job::Close(reason);
             }
+            if let Some(offer) = outbox.offer.take() {
+                return Job::Offer(offer);
+            }
+            if let Some((number, texture)) = outbox.lent.pop_front() {
+                return Job::Lent(number, texture);
+            }
             if let Some(next) = outbox.next.take() {
                 // Whoever wants the last one again has the next instead.
                 outbox.again &= !matches!(next, Next::Picture(..));
@@ -216,10 +277,22 @@ impl Viewer {
                 Job::Stop => return Ok(()),
                 Job::Close(reason) => return Ok(self.say_farewell(reason)?),
                 Job::Say(Next::Picture(deck, rgba)) => (deck, rgba),
-                Job::Again => match last.take() {
-                    Some((_, deck, rgba)) => (deck, rgba),
-                    None => continue,
+                Job::Again => match &last {
+                    Some((_, deck, Some(rgba))) => (*deck, Arc::clone(rgba)),
+                    // One in a texture is there whole.
+                    _ => continue,
                 },
+                Job::Offer(offer) => {
+                    self.say(&FromDeck::Offer(offer))?;
+                    continue;
+                }
+                Job::Lent(deck, texture) => {
+                    locked(&self.known).send(number, deck);
+                    self.say(&FromDeck::Ready { texture, number })?;
+                    last = Some((number, deck, None));
+                    number = number.saturating_add(1);
+                    continue;
+                }
                 Job::Say(Next::Dark) => {
                     last = None;
                     locked(&self.known).go_dark();
@@ -240,7 +313,7 @@ impl Viewer {
                 }
             };
             self.paint(number, deck, &rgba)?;
-            last = Some((number, deck, rgba));
+            last = Some((number, deck, Some(rgba)));
             number = number.saturating_add(1);
         }
     }

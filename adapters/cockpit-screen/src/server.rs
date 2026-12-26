@@ -15,13 +15,14 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use cockpit_link::{
-    CockpitGreeting, DeckGreeting, Fault, FromCockpit, Place, Player, Power, Reason,
+    CockpitGreeting, DeckGreeting, Device, Fault, FromCockpit, Offer, Place, Player, Power, Reason,
 };
 
 use crate::{CockpitError, locked};
 use accept::accept;
 use links::Links;
-use viewer::Next;
+pub use viewer::Turn;
+use viewer::{Next, Viewer};
 
 /// The time between two words that the picture is still the present one. It is a third of
 /// [`STALE`](crate::STALE), so that one may come late.
@@ -212,10 +213,7 @@ impl Server {
     /// picture whose unit was not stepped since is not vouched for, unless the simulator is paused,
     /// and goes dark in the cockpit after [`STALE`](crate::STALE).
     pub fn show(&mut self, place: Place, shows: Option<Shows<'_>>) {
-        let found = locked(&self.shared.links)
-            .at(place)
-            .map(|(link, viewer)| (link, Arc::clone(viewer)));
-        let Some((link, viewer)) = found else {
+        let Some((link, viewer)) = self.viewer(place) else {
             self.spoken.remove(&place);
             return;
         };
@@ -227,12 +225,73 @@ impl Server {
             return;
         };
         viewer.send(next);
-        let spoken = Spoken {
-            link,
-            at: Instant::now(),
-            picture: shows.map(|shows| (shows.number, shows.steps)),
-        };
-        self.spoken.insert(place, spoken);
+        self.spoke(place, link, shows.map(|shows| (shows.number, shows.steps)));
+    }
+
+    /// Leaves the picture that was shown last at `place`. This is [`show`](Self::show) for one that
+    /// is not in main memory.
+    pub fn stay(&mut self, place: Place, steps: u64, paused: bool) {
+        let shown = self.spoken.get(&place).and_then(|spoken| spoken.picture);
+        if let Some((number, _)) = shown
+            && let Some((link, viewer)) = self.viewer(place)
+        {
+            let shows = Shows {
+                number,
+                rgba: &[],
+                steps,
+                paused,
+            };
+            let before = self.spoken.get(&place).filter(|spoken| spoken.link == link);
+            if let Some(next @ (Next::Same | Next::Paused)) = next(before, Some(shows)) {
+                viewer.send(next);
+                self.spoke(place, link, Some((number, steps)));
+            }
+        }
+    }
+
+    /// Which way the next picture of `place` goes. This is to be asked when there is one to draw.
+    /// `own` is the graphics processor that the deck draws on, if its textures can be lent.
+    #[must_use]
+    pub fn turn(&self, place: Place, own: Option<Device>) -> Turn {
+        let viewer = self.viewer(place);
+        viewer.map_or(Turn::Memory, |(link, viewer)| viewer.turn(link, own))
+    }
+
+    /// Offers textures to the cockpit at `place`, in the `link` that [asked](Turn::Offer) for them,
+    /// or says with `None` that there are none. Those of an earlier offer are not used any more.
+    pub fn offer(&self, place: Place, link: u32, offer: Option<Offer>) {
+        let viewer = self.viewer(place).filter(|(here, _)| *here == link);
+        if let Some((_, viewer)) = viewer {
+            viewer.offer(offer);
+        }
+    }
+
+    /// Shows the picture `number`, which is finished in the `texture` that it was the
+    /// [turn](Turn::Into) of. The other two are as in [`Shows`].
+    pub fn show_lent(&mut self, place: Place, texture: u8, number: u64, steps: u64) {
+        if let Some((link, viewer)) = self.viewer(place)
+            && viewer.send_lent(texture, number)
+        {
+            self.spoke(place, link, Some((number, steps)));
+        }
+    }
+
+    /// Draws into no texture of `place` any more, since that has failed.
+    pub fn give_up(&self, place: Place) {
+        if let Some((_, viewer)) = self.viewer(place) {
+            viewer.offer(None);
+        }
+    }
+
+    fn viewer(&self, place: Place) -> Option<(u32, Arc<Viewer>)> {
+        let links = locked(&self.shared.links);
+        let found = links.at(place);
+        found.map(|(link, viewer)| (link, Arc::clone(viewer)))
+    }
+
+    fn spoke(&mut self, place: Place, link: u32, picture: Option<(u64, u64)>) {
+        let at = Instant::now();
+        self.spoken.insert(place, Spoken { link, at, picture });
     }
 }
 
