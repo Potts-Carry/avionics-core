@@ -312,3 +312,59 @@ fn a_leg_is_only_as_long_as_it_is_when_the_closest_is_sought() {
     assert!(outcome.unwrap().active_changed);
     assert_eq!(flown.active_place(), Some(1));
 }
+
+/// A row of points without ends.
+fn row(points: &[(&str, f64)]) -> Small {
+    let mut flown = Small::new(
+        PlanRules {
+            procedure_airport: crate::ProcedureAirport::ItsOwn,
+            ..RULES
+        },
+        UnitNumber::ONLY,
+    );
+    for (ident, lat_deg) in points {
+        flown
+            .change(NOWHERE, |plan, numbers| {
+                plan.add(fix(ident, *lat_deg), numbers)
+            })
+            .unwrap();
+    }
+    flown
+}
+
+#[test]
+fn cancelled_in_a_row_of_one_point_nothing_is_flown() {
+    for here in [at(0.0), NOWHERE] {
+        for is_in_plan in [true, false] {
+            let mut flown = row(&[("ONE", 1.0)]);
+            if is_in_plan {
+                to_leg(&mut flown, 0, STRAIGHT, at(0.0));
+            } else {
+                to_point(&mut flown, aside(), at(0.0));
+            }
+            let outcome = carry_out(&mut flown, &PlanCommand::CancelDirect, &here);
+            assert!(outcome.unwrap().active_changed);
+            assert!(flown.active().is_none());
+        }
+    }
+    // With a second point there is a leg to come back to.
+    let mut flown = row(&[("ONE", 1.0), ("TWO", 2.0)]);
+    to_point(&mut flown, aside(), at(0.0));
+    let outcome = carry_out(&mut flown, &PlanCommand::CancelDirect, &at(0.0));
+    assert!(outcome.unwrap().active_changed);
+    assert_eq!(flown.active_place(), Some(1));
+}
+
+#[test]
+fn cancelled_with_a_destination_alone_that_is_flown_to() {
+    let mut flown = Small::new(RULES, UnitNumber::ONLY);
+    flown
+        .change(NOWHERE, |plan, numbers| {
+            plan.set_destination(Some(airport("BBBB", 4.0)), numbers)
+        })
+        .unwrap();
+    to_point(&mut flown, aside(), at(0.0));
+    let outcome = carry_out(&mut flown, &PlanCommand::CancelDirect, &at(0.0));
+    assert!(outcome.unwrap().active_changed);
+    assert_eq!(flown.active_place(), Some(0));
+}

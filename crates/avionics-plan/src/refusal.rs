@@ -27,7 +27,7 @@ pub enum PlanRefusal {
     /// The plan begins with that leg: nothing is flown to it.
     BeginsThere,
     /// The legs of an approach from its final fix to the missed approach point cannot be taken
-    /// out one by one, and nothing can be put between those of an approach.
+    /// out one by one, which is assumed, and nothing can be put between those of an approach.
     PartOfApproach,
     /// That part of the plan is empty already.
     NothingThere,

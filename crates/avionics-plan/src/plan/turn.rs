@@ -38,6 +38,7 @@ impl<const LEGS: usize> Plan<LEGS> {
     }
 
     pub(crate) fn turn_round(&mut self) -> Result<(), PlanRefusal> {
+        self.put_airport_back();
         // The legs of both ends go first, so that there is room for them in their new places.
         self.legs
             .retain(|leg| matches!(leg.part(), Part::BeforeDeparture | Part::Enroute));

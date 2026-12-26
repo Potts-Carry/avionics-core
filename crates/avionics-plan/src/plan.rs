@@ -62,7 +62,9 @@ pub enum ProcedureAirport {
     /// To the procedure alone, for a deck whose plan is a row of points without ends. An airport
     /// in the row is a point like any other: it can go, and the procedure stays. A departure
     /// comes behind its airport, where the row has it, and an arrival and an approach behind the
-    /// whole row.
+    /// whole row. Only where the row ends with the airport of the arrival, that comes behind it:
+    /// nobody flies to the airport first and then back to where the arrival begins. That it does
+    /// so is assumed.
     ItsOwn,
 }
 
