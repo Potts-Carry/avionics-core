@@ -21,6 +21,7 @@ use super::*;
 
 mod equipment;
 mod flight;
+mod hands;
 mod in_view;
 mod powerplant;
 mod radios;

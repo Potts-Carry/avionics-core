@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-variation = { path = "../avionics-variation" }
+cockpit-link = { path = "../../crates/cockpit-link" }
 sim-avionics-bay = { workspace = true }
 sim-core = { workspace = true }
 sim-geo = { workspace = true }
