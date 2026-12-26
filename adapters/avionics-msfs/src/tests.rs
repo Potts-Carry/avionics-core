@@ -5,6 +5,7 @@
 mod attitude;
 mod connection;
 mod flying;
+mod holder;
 mod list;
 mod port;
 mod powerplant;
