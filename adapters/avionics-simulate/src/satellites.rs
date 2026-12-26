@@ -4,6 +4,7 @@
 
 use avionics_base::readings::{Message, Position, Reading, Track, UnitKind, Utc};
 use sim_avionics_bay::SatelliteFix;
+use sim_geo::egm96_undulation_m;
 
 use crate::ranges::{bearing_deg, within};
 use crate::{Ranges, instant};
@@ -16,16 +17,17 @@ const TRACK_FROM_M_S: f64 = 1.0;
 /// A receiver that is farther off than this many feet has no fix. Basis: assumed.
 const FARTHEST_OFF_FT: f64 = 1e6;
 
-/// What receiver `number` says with `fix`, where the sea stands `geoid_m` over the ellipsoid.
-/// A receiver has a table of that, as it gives heights over the ellipsoid by itself.
+/// What receiver `number` says with `fix`. By itself it finds the height over the ellipsoid, and it
+/// has a table of where the sea stands over that. The simulator tells the same of its antennas,
+/// but by the heights of its scenery, and that is nothing where these are over the ellipsoid.
 pub(crate) fn fix(
     number: u8,
     fix: &SatelliteFix,
-    geoid_m: f64,
     ranges: &Ranges,
 ) -> (Message<Position>, Message<Track>) {
     let at = instant(fix.at);
     let [north, east, down] = fix.velocity_ned_m_s.to_array();
+    let geoid_m = egm96_undulation_m(fix.position.lat_rad, fix.position.lon_rad);
     let height_ft = (fix.position.height_m - geoid_m) / M_PER_FOOT;
     let climb_fpm = -down / M_PER_FOOT * 60.0;
     // With the last height held there is no height, nor how it changes.

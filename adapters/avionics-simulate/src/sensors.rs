@@ -142,8 +142,7 @@ impl Sensors {
         let (mut begins_at, mut variation) = (None, None);
         for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
             if let Some(fix) = &receiver.fix {
-                let geoid_m = readings.antenna.geoid_m;
-                let (position, track) = satellites::fix(number, fix, geoid_m, &self.ranges);
+                let (position, track) = satellites::fix(number, fix, &self.ranges);
                 let climbs = position.read_at(now).vertical_speed;
                 begins_at = begins_at.or(climbs.valid());
                 variation = variation.or_else(|| Some(variation::variation(number, fix)));
