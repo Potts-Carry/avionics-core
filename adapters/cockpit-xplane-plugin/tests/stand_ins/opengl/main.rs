@@ -31,8 +31,9 @@ struct Drawing {
     has_buffer: bool,
     /// How often it was asked for that buffer, which is once for each picture.
     asked: c_int,
-    /// The first byte of the picture in the texture that was filled last.
-    shade: u8,
+    /// The width of each picture that came into a texture, and its first byte. Of one width only the
+    /// last is kept.
+    shades: Vec<(c_int, u8)>,
     sampler: c_uint,
     corners: Vec<[f32; 2]>,
     shown: bool,
@@ -49,7 +50,7 @@ struct Drawing {
 static DRAWING: Mutex<Drawing> = Mutex::new(Drawing {
     has_buffer: false,
     asked: 0,
-    shade: 0,
+    shades: Vec::new(),
     sampler: THEIRS,
     corners: Vec::new(),
     shown: false,
@@ -160,14 +161,14 @@ unsafe extern "system" fn glTexImage2D(
     _target: c_uint,
     _level: c_int,
     _internal: c_int,
-    _width: c_int,
+    width: c_int,
     _height: c_int,
     _border: c_int,
     _format: c_uint,
     _kind: c_uint,
     pixels: *const c_void,
 ) {
-    drawing().shade = unsafe { *pixels.cast::<u8>() };
+    keep(width, unsafe { *pixels.cast::<u8>() });
 }
 
 #[unsafe(no_mangle)]
@@ -176,19 +177,28 @@ unsafe extern "system" fn glTexSubImage2D(
     _level: c_int,
     _x: c_int,
     _y: c_int,
-    _width: c_int,
+    width: c_int,
     _height: c_int,
     _format: c_uint,
     _kind: c_uint,
     pixels: *const c_void,
 ) {
-    drawing().shade = unsafe { *pixels.cast::<u8>() };
+    keep(width, unsafe { *pixels.cast::<u8>() });
 }
 
-/// The first byte of the picture that was put in a texture last.
+fn keep(width: c_int, shade: u8) {
+    let shades = &mut drawing().shades;
+    shades.retain(|(kept, _)| *kept != width);
+    shades.push((width, shade));
+}
+
+/// The first byte of the last picture of this width that came into a texture, or -1.
 #[unsafe(no_mangle)]
-extern "C" fn stand_in_shade() -> c_int {
-    c_int::from(drawing().shade)
+extern "C" fn stand_in_shade(width: c_int) -> c_int {
+    let drawing = drawing();
+    let mut shades = drawing.shades.iter();
+    let last = shades.find(|(kept, _)| *kept == width);
+    last.map_or(-1, |(_, shade)| c_int::from(*shade))
 }
 
 /// Has it take pixels from a buffer of its own, or from memory.

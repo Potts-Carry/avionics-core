@@ -120,9 +120,10 @@ impl XPlane {
         })
     }
 
-    /// The first byte of the picture that came into a texture last.
-    pub(crate) fn shade(&self) -> c_int {
-        call!(self.opengl, b"stand_in_shade", () -> c_int,)
+    /// The first byte of the picture that came into a texture last for the display of this size. The
+    /// two are of different widths.
+    pub(crate) fn shade(&self, [width, _]: [u16; 2]) -> c_int {
+        call!(self.opengl, b"stand_in_shade", (c_int) -> c_int, c_int::from(width))
     }
 
     /// How many pictures the plugin has tried to put in a texture.
