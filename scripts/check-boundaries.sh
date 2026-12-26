@@ -44,6 +44,7 @@ check avionics-scales none none
 check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
 check cockpit-link avionics-base none
+check cockpit-screen 'avionics-base|cockpit-link' none
 check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-screen sim-glass 'indicate-.*'
