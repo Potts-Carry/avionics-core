@@ -78,7 +78,7 @@ fn attend(mut stream: TcpStream, shared: &Shared) -> Result<(), CockpitError> {
     let mut links = locked(&shared.links);
     // A newer link has said so already.
     if links.remove(place, link) {
-        shared.note(Heard::Left(place));
+        shared.leave(place);
     }
     drop(links);
     (shared.bell)();
@@ -121,7 +121,7 @@ fn give_place(
     let (link, before) = links.add(greeting, viewer)?;
     if let Some(before) = before {
         before.close(Reason::Replaced);
-        shared.note(Heard::Left(greeting.place));
+        shared.leave(greeting.place);
     }
     shared.note(Heard::Arrived(greeting.clone()));
     Ok(link)

@@ -6,6 +6,7 @@ mod accept;
 mod links;
 mod sent;
 mod viewer;
+mod yokes;
 
 use std::collections::BTreeMap;
 use std::net::{SocketAddr, TcpListener};
@@ -17,6 +18,7 @@ use std::time::{Duration, Instant};
 
 use cockpit_link::{
     CockpitGreeting, DeckGreeting, Device, Fault, FromCockpit, Offer, Place, Player, Power, Reason,
+    YokeSide,
 };
 
 use crate::{CockpitError, locked};
@@ -25,6 +27,8 @@ use links::Links;
 pub use sent::Sent;
 pub use viewer::Turn;
 use viewer::{Next, Viewer};
+use yokes::Yokes;
+pub use yokes::{YokeHeard, YokeState};
 
 /// The time between two words that the picture is still the present one. It is a third of
 /// [`STALE`](crate::STALE), so that one may come late.
@@ -66,9 +70,16 @@ pub enum Heard {
     /// Somebody called who cannot be understood, or a link ended because of this.
     Unfit(Fault),
     /// A [hand](FromCockpit::Hand), a [finger](FromCockpit::Touch) or the
-    /// [wheel](FromCockpit::Wheel) at the screen of a place, or a button of the
-    /// [yoke](FromCockpit::Yoke).
+    /// [wheel](FromCockpit::Wheel) at the screen of a place.
     Said(Place, FromCockpit),
+    /// An input of a yoke was pressed or let go. Each press has an end, which is told also when the
+    /// link or the simulator's frame has stopped, before the link has [left](Self::Left). So a deck
+    /// that hands on the state of each has every press, however short.
+    ///
+    /// Where the simulator cannot tell when an input is let go, the end comes with the press, and
+    /// there is no data afterwards. A press that such a simulator repeats cannot be told from a new
+    /// one.
+    Yoke(YokeHeard),
     /// The link of a place has ended. What is held there is let go without having meant anything.
     Left(Place),
 }
@@ -98,6 +109,7 @@ struct Shared {
     links: Mutex<Links>,
     heard: Mutex<Vec<Heard>>,
     sent: sent::Log,
+    yokes: Mutex<Yokes>,
 }
 
 impl Shared {
@@ -107,15 +119,36 @@ impl Shared {
         locked(&self.heard).push(heard);
     }
 
+    /// Changes what is known of the yokes, and notes what has come of it. Says whether that is
+    /// anything.
+    fn yokes(&self, change: impl FnOnce(&mut Yokes) -> Vec<YokeHeard>) -> bool {
+        let mut yokes = locked(&self.yokes);
+        let heard = change(&mut yokes);
+        let is_news = !heard.is_empty();
+        for heard in heard {
+            self.note(Heard::Yoke(heard));
+        }
+        is_news
+    }
+
+    /// Notes that the link of `place` is over.
+    fn leave(&self, place: Place) {
+        self.yokes(|yokes| yokes.leave(place));
+        self.note(Heard::Left(place));
+    }
+
     /// Notes what the crew did at `place`, unless a newer link has it.
     fn hear(&self, place: Place, link: u32, said: FromCockpit) {
         let links = locked(&self.links);
-        let is_here = links.has(place, link);
-        if is_here {
-            self.note(Heard::Said(place, said));
-        }
+        let is_news = links.has(place, link)
+            && if let FromCockpit::Yoke(yoke) = said {
+                self.yokes(|yokes| yokes.take(place, yoke, Instant::now()))
+            } else {
+                self.note(Heard::Said(place, said));
+                true
+            };
         drop(links);
-        if is_here {
+        if is_news {
             (self.bell)();
         }
     }
@@ -178,6 +211,7 @@ impl Server {
             links: Mutex::default(),
             heard: Mutex::default(),
             sent: sent::Log::default(),
+            yokes: Mutex::default(),
         });
         let theirs = Arc::clone(&shared);
         let accepting = std::thread::Builder::new()
@@ -208,6 +242,7 @@ impl Server {
     /// What was heard since this was last called, in its order.
     #[must_use]
     pub fn heard(&self) -> Vec<Heard> {
+        self.shared.yokes(|yokes| yokes.lapse(Instant::now()));
         std::mem::take(&mut locked(&self.shared.heard))
     }
 
@@ -216,6 +251,21 @@ impl Server {
     #[must_use]
     pub fn sent(&self) -> Vec<Sent> {
         self.shared.sent.take()
+    }
+
+    /// How the yoke of `side` stands. A simulator that does not say which yoke it is has one of
+    /// [`YokeSide::Unknown`]. A hold is over when the simulator's frame has said nothing of it for a
+    /// second.
+    #[must_use]
+    pub fn yoke(&self, side: YokeSide) -> YokeState {
+        self.shared.yokes(|yokes| yokes.lapse(Instant::now()));
+        locked(&self.shared.yokes).state(side)
+    }
+
+    /// Ends every hold on the yokes. It comes back only with a new press. This is to be called when
+    /// the clock of the simulator is set back or a new flight begins.
+    pub fn let_go(&self) {
+        self.shared.yokes(Yokes::let_go);
     }
 
     /// Shows the display at `place`, or with `None` a dark one. A picture that is not of the size
