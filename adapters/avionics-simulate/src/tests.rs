@@ -31,6 +31,7 @@ fn range<Q: Quantity>(least: f64, greatest: f64) -> Range<Q> {
 fn ranges() -> Ranges {
     Ranges {
         side_force: range(-6.0, 6.0),
+        load_factor: range(-10.0, 10.0),
         turn: range(-200.0, 200.0),
         airspeed: range(0.0, 450.0),
         mach: range(0.0, 1.0),

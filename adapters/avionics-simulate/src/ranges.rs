@@ -13,6 +13,8 @@ use avionics_base::readings::{
 pub struct Ranges {
     /// Side force.
     pub side_force: Range<Gravities>,
+    /// Load factor.
+    pub load_factor: Range<Gravities>,
     /// Rate of turn.
     pub turn: Range<DegreesPerSecond>,
     /// Indicated airspeed.

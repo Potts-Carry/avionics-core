@@ -105,3 +105,18 @@ fn what_is_no_rotation_lies_nowhere() {
         assert_eq!(Lie::of(bad), None);
     }
 }
+
+#[test]
+fn the_load_factor_is_one_in_level_flight_and_above_zero_into_the_seat() {
+    for (down_m_s2, factor) in [
+        (-9.806_65, 1.0),
+        (-19.613_3, 2.0),
+        (0.0, 0.0),
+        (9.806_65, -1.0),
+    ] {
+        close(load_factor(down_m_s2).expect("measured").0, factor, 1e-12);
+    }
+    for wrong in [f64::NAN, f64::INFINITY] {
+        assert_eq!(load_factor(wrong), None);
+    }
+}

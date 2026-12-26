@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! How the aircraft lies, and what the air says.
 
-use avionics_base::laws::{Climb, Lie, airspeed, mach, side_force};
+use avionics_base::laws::{Climb, Lie, airspeed, load_factor, mach, side_force};
 use avionics_base::readings::{
     AirData, Attitude, Failure, Heading, Message, Quantity, Reading, State, UnitKind,
 };
@@ -36,6 +36,11 @@ pub(crate) fn lie(
             .specific_force_m_s2
             .map_or(Reading::no_data(), |force| {
                 made(side_force(force.y), ranges.side_force)
+            }),
+        load_factor: turned
+            .specific_force_m_s2
+            .map_or(Reading::no_data(), |force| {
+                made(load_factor(force.z), ranges.load_factor)
             }),
         turn: match turn {
             Some(None) => Reading::no_data(),
