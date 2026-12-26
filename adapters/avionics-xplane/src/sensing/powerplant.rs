@@ -42,7 +42,7 @@ pub(super) fn hear(record: &Record, at: Time, fitted: &Powerplant, ranges: &Rang
     let unit = Interface {
         record,
         fitted,
-        has_failed: record.has_failed(ENGINE_INTERFACE_FAILS),
+        has_failed: record.has_failed(ENGINE_INTERFACE_FAILS.trim_end_matches('a')),
     };
     let says = (at, UnitKind::EngineInterface, 1);
     let engines = || counted(fitted.engines, ENGINES);
