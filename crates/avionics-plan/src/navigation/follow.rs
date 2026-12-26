@@ -19,6 +19,17 @@ pub(super) struct Stand<const LEGS: usize> {
     ids: List<LegId, LEGS>,
 }
 
+impl<const LEGS: usize> Stand<LEGS> {
+    /// The same in a plan that is turned round: what lay ahead lies behind.
+    fn turned(mut self) -> Self {
+        let last = self.ids.len().saturating_sub(1);
+        self.place = last.saturating_sub(self.place);
+        let all = 0..self.ids.len();
+        self.ids.get_mut(all).unwrap_or_default().reverse();
+        self
+    }
+}
+
 impl PlanLeg {
     /// As it is flown: `direct`, or as the plan has it.
     pub(super) fn flown(&self, direct: Option<Direct>) -> Self {
@@ -44,6 +55,14 @@ impl<const LEGS: usize> Navigation<LEGS> {
             ids.push(leg.id()).ok()?;
         }
         Some(Stand { leg, place, ids })
+    }
+
+    /// Turns the plan round, and says whether that was done.
+    pub(super) fn turn_round(&mut self, here: Here) -> bool {
+        let was = self.stand().map(Stand::turned);
+        let done = self.plan.turn_round();
+        self.follow(was, here);
+        done.is_ok()
     }
 
     /// The plan has changed, in which the flight stood as `was`.

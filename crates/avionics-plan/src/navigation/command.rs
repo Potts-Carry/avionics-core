@@ -48,6 +48,14 @@ pub enum PlanCommand {
     Remove(LegId),
     /// Takes a part out: see [`Plan::remove_part`].
     RemovePart(Part),
+    /// Turns the plan round: see [`Plan::invert`]. The point that is flown to stays the goal, and
+    /// from there the flight goes on in the new order. That it stays is assumed. If it was in a
+    /// procedure that is left out, [`ActiveRemoved`](crate::ActiveRemoved) decides, and the leg
+    /// that follows is that to the point before it.
+    Invert,
+    /// Takes everything out and flies no leg any more, not even direct to a point outside the
+    /// plan or to one that was taken out.
+    Clear,
 }
 
 /// A change that was decided.
@@ -69,6 +77,8 @@ enum Change<'a> {
     DirectToPoint(&'a NavPoint, Direct),
     Insert(Slot, &'a NavPoint),
     Remove(Removal),
+    Invert,
+    Clear,
 }
 
 /// What a command has done. Whoever else shows the plan has to be told of it.
@@ -118,6 +128,16 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             }
             PlanCommand::Remove(id) => Change::Remove(self.plan.removal(*id)?),
             PlanCommand::RemovePart(part) => Change::Remove(self.plan.removal_of(*part)?),
+            PlanCommand::Invert => {
+                self.plan.check_invert()?;
+                Change::Invert
+            }
+            PlanCommand::Clear => {
+                if self.plan.legs().is_empty() && self.active.is_none() {
+                    return Err(PlanRefusal::NothingThere);
+                }
+                Change::Clear
+            }
         };
         Ok(PlanChange {
             change,
@@ -155,14 +175,25 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 let fill = |plan: &mut Plan<LEGS>, numbers: &mut _| {
                     plan.fill(slot, point.clone(), numbers)
                 };
-                self.change(here, fill).is_ok()
+                self.alter(here, fill).is_ok()
             }
-            Change::Remove(removal) => self.change(here, |plan, _| plan.take_out(removal)).is_ok(),
+            Change::Remove(removal) => self.alter(here, |plan, _| plan.take_out(removal)).is_ok(),
+            Change::Invert => self.turn_round(here),
+            Change::Clear => {
+                let had_legs = !self.plan.legs().is_empty();
+                self.plan.clear();
+                self.active = None;
+                had_legs
+            }
         };
-        PlanOutcome {
+        let outcome = PlanOutcome {
             plan_changed,
             active_changed: active != self.active,
+        };
+        if outcome != PlanOutcome::default() {
+            self.revision = self.revision.next();
         }
+        outcome
     }
 }
 

@@ -10,18 +10,20 @@ use avionics_base::navdata::{
     ApproachGuidance, FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg,
 };
 
-use crate::{ActiveRemoved, DestinationLeg, LegId, PlanRules, UnitNumber};
+use crate::{ActiveRemoved, DestinationLeg, Inverting, LegId, PlanRules, UnitNumber};
 use crate::{EndRunway, LoadedProcedure, Numbers, Part, Plan, PlanEnd, PlanLeg, PlanRefusal};
 
 mod distances;
 mod limits;
 mod order;
+mod turn;
 
 type Small = Plan<12>;
 
 pub(crate) const RULES: PlanRules = PlanRules {
     destination: DestinationLeg::GivesWay,
     active_removed: ActiveRemoved::NextLeg,
+    inverting: Inverting::NoProcedure,
 };
 
 pub(crate) fn numbers() -> Numbers {

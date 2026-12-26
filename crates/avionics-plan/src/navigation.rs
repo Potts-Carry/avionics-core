@@ -87,6 +87,18 @@ pub struct Here {
     pub at: Option<LatLon>,
 }
 
+/// Moves with every change of a navigation: of its plan, or of the leg that is flown. Whoever keeps
+/// what was worked out of them keeps this beside it: as long as it is the same, nothing has
+/// changed. It can also move although all is as before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Revision(u32);
+
+impl Revision {
+    const fn next(self) -> Self {
+        Self(self.0.wrapping_add(1))
+    }
+}
+
 /// A plan and the leg of it that is flown.
 ///
 /// The active leg is known by its number, and stays the active one when others come or go before
@@ -102,6 +114,7 @@ pub struct Navigation<const LEGS: usize> {
     plan: Plan<LEGS>,
     numbers: Numbers,
     active: Option<ActiveLeg>,
+    revision: Revision,
 }
 
 impl<const LEGS: usize> Navigation<LEGS> {
@@ -113,6 +126,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             plan: Plan::new(rules),
             numbers: Numbers::of(unit),
             active: None,
+            revision: Revision(0),
         }
     }
 
@@ -129,6 +143,21 @@ impl<const LEGS: usize> Navigation<LEGS> {
     ///
     /// Those of `change`.
     pub fn change<T>(
+        &mut self,
+        here: Here,
+        change: impl FnOnce(&mut Plan<LEGS>, &mut Numbers) -> Result<T, PlanRefusal>,
+    ) -> Result<T, PlanRefusal> {
+        self.revision = self.revision.next();
+        self.alter(here, change)
+    }
+
+    /// Which state of the plan and the active leg this is.
+    #[must_use]
+    pub const fn revision(&self) -> Revision {
+        self.revision
+    }
+
+    fn alter<T>(
         &mut self,
         here: Here,
         change: impl FnOnce(&mut Plan<LEGS>, &mut Numbers) -> Result<T, PlanRefusal>,
