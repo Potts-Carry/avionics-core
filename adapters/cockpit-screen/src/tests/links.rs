@@ -62,6 +62,27 @@ fn a_new_link_of_the_same_run_takes_over() {
 }
 
 #[test]
+fn two_screens_of_one_place_do_not_throw_each_other_out_for_ever() {
+    let server = server();
+    let screens = [7, 7].map(|run| screen(&server, Place::LEFT, run));
+    let mut arrivals = 0;
+    // Far longer than the time between two calls.
+    let calm = Duration::from_secs(4);
+    let mut since = Instant::now();
+    wait("an end of it", || {
+        let new = server.heard().iter().filter(|heard| arrived(heard)).count();
+        if new > 0 {
+            (arrivals, since) = (arrivals + new, Instant::now());
+        }
+        since.elapsed() > calm
+    });
+    assert!((2..=4).contains(&arrivals), "{arrivals}");
+    let linked = screens.iter().filter(|screen| screen.is_linked()).count();
+    assert_eq!(linked, 1);
+    assert!(server.cockpit(Place::LEFT).is_some());
+}
+
+#[test]
 fn a_run_that_nobody_knows_is_let_in() {
     let server = server();
     let known = screen(&server, Place::LEFT, 7);

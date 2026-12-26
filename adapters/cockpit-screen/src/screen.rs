@@ -4,6 +4,7 @@
 
 mod lent;
 mod link;
+mod rival;
 mod standing;
 
 use std::net::SocketAddr;
@@ -19,6 +20,7 @@ use crate::handover::Handover;
 use crate::{CockpitError, Glass, Image, locked};
 pub use lent::{Came, Offered, Ready};
 use link::Link;
+use rival::Rival;
 use standing::Standing;
 
 /// The time between two calls to a deck that does not answer.
@@ -44,7 +46,9 @@ struct Shared {
     news: Mutex<Option<CockpitError>>,
 }
 
-/// A screen in the cockpit. It looks for the deck for as long as it lives.
+/// A screen in the cockpit. It looks for the deck for as long as it lives, unless another screen of
+/// the same run wants the same place: the one that is replaced twice within a short time stays dark
+/// and calls no more. Without that the two would throw each other out for ever.
 #[derive(Debug)]
 pub struct Screen {
     shared: Arc<Shared>,
@@ -179,8 +183,9 @@ impl Drop for Screen {
 
 /// Calls the deck until the screen is to end.
 fn run(link: &Link<'_>, orders: &Receiver<Order>) {
-    let mut standing = Standing::default();
+    let (mut standing, mut rival) = (Standing::default(), Rival::default());
     loop {
+        let called = Instant::now();
         let ended = link.hold(orders, &mut standing);
         link.shared.linked.store(false, Ordering::Relaxed);
         link.shared.handover.darken();
@@ -188,7 +193,11 @@ fn run(link: &Link<'_>, orders: &Receiver<Order>) {
         let Err(error) = ended else {
             return;
         };
+        let gives_way = rival.has_won(&error, called.elapsed());
         *locked(&link.shared.news) = Some(error);
+        if gives_way {
+            return;
+        }
         let again = Instant::now() + CALL_AGAIN;
         loop {
             match orders.recv_timeout(again.saturating_duration_since(Instant::now())) {
