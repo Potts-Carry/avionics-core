@@ -51,6 +51,7 @@
 
 mod connection;
 mod error;
+pub mod holder;
 mod installation;
 mod line;
 mod list;
