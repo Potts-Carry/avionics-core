@@ -23,7 +23,7 @@ use super::refusal::PlanRefusal;
 use underway::Sequence;
 
 pub use command::{PlanChange, PlanCommand, PlanOutcome};
-pub use phase::{FlightPhase, PhaseReach, TurnAhead};
+pub use phase::{FlightPhase, PhaseReach, TerminalAirports, TurnAhead};
 pub use underway::{Guidance, Waits};
 
 /// How a point is flown direct to.
@@ -128,6 +128,10 @@ pub struct Navigation<const LEGS: usize> {
     leaves_hold: bool,
     /// The crew has chosen the missed approach before its point.
     goes_missed: bool,
+    /// A point behind the final fix was flown direct to, and the approach goes on from there.
+    joined_inside: bool,
+    /// The crew has flown direct to a leg of the plan, and has activated none since.
+    joined_direct: bool,
     revision: Revision,
 }
 
@@ -144,6 +148,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
             sequence: Sequence::Running,
             leaves_hold: false,
             goes_missed: false,
+            joined_inside: false,
+            joined_direct: false,
             revision: Revision(0),
         }
     }
@@ -311,6 +317,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
         self.sequence = Sequence::Running;
         self.leaves_hold = false;
         self.goes_missed = false;
+        self.joined_inside = false;
+        self.joined_direct = false;
     }
 
     fn set_sequence(&mut self, sequence: Sequence) {

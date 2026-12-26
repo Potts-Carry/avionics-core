@@ -13,6 +13,7 @@ use crate::{ActiveRemoved, Direct, Part, PlanOutcome, Waits};
 
 mod missed;
 mod phase;
+mod reach;
 mod waits;
 
 /// How far it flies between two steps, nautical miles.

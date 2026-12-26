@@ -26,7 +26,7 @@ pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
 pub use navigation::{
     ActiveLeg, Direct, FlightPhase, Guidance, Here, Navigation, PhaseReach, PlanChange,
-    PlanCommand, PlanOutcome, Progress, Revision, TurnAhead, Waits,
+    PlanCommand, PlanOutcome, Progress, Revision, TerminalAirports, TurnAhead, Waits,
 };
 pub use numbers::{LegId, Numbers, UnitNumber};
 pub use plan::{
