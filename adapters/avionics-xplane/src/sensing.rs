@@ -43,9 +43,10 @@
 //!
 //! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure altitude
 //! would jump with every setting; the standby altimeter does not, but a static port that is
-//! blocked on the pilot's side alone is not seen by it. And a unit without power is not
-//! silent: X-Plane goes on telling its last attitude, which looks sound. Which unit hangs on
-//! which bus is known to the deck, which has the volts here. X-Plane has a switch for its own
+//! blocked on the pilot's side alone is not seen by it. And X-Plane goes on telling what a unit
+//! says that has no power, so it is silent here only where the installation says what feeds it
+//! ([`Supplies`](crate::Supplies)). How long it takes to align after that is not modelled: it
+//! tells its attitude at once. X-Plane has a switch for its own
 //! receiver, `gps_power`, which is not read: an aircraft that has no such receiver may well have
 //! it off, and a deck with a receiver of its own would then lose its place. That was not measured.
 
@@ -64,7 +65,7 @@ use avionics_base::step::Pacer;
 use avionics_base::time::Time;
 
 use crate::datarefs::{self, BUSES, RADIOS};
-use crate::installation::Installation;
+use crate::installation::{Installation, Supply};
 use crate::moments::{Moments, Went};
 use crate::record::Record;
 
@@ -147,10 +148,20 @@ impl Sensors {
 
     /// What the units say of the moment `at` that `record` tells of.
     pub(crate) fn sense_at(&mut self, record: &Record, at: Time) -> Sensed {
-        let ranges = &self.installation.ranges;
+        let (ranges, supplies) = (&self.installation.ranges, self.installation.supplies);
+        let lies = has_power(record, supplies.attitude);
+        let flies = has_power(record, supplies.air_data);
+        let receives = has_power(record, supplies.receiver);
         let attitude = attitude::attitude(record, ranges);
         let heading = attitude::heading(record, ranges);
-        let air = self.air(record, at, attitude::upward_m_s2(record));
+        let air = if flies {
+            let upward_m_s2 = attitude::upward_m_s2(record).filter(|_| lies);
+            Some(self.air(record, at, upward_m_s2))
+        } else {
+            // It begins anew when its power comes back.
+            self.climb = Climb::default();
+            None
+        };
         let track = self.track(record);
         let position = self.position(record);
         let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
@@ -166,16 +177,20 @@ impl Sensors {
             powerplant, ranges, ..
         } = &self.installation;
         Sensed {
-            attitude: Some(message(one(UnitKind::Attitude), attitude)),
-            heading: Some(message(one(UnitKind::Attitude), heading)),
-            air: Some(message(one(UnitKind::AirData), air)),
-            track: Some(message(one(RECEIVER.kind), track)),
-            position: Some(message(one(RECEIVER.kind), position)),
-            variation: Some(self.variation(record, at)),
+            attitude: lies.then(|| message(one(UnitKind::Attitude), attitude)),
+            heading: lies.then(|| message(one(UnitKind::Attitude), heading)),
+            air: air.map(|air| message(one(UnitKind::AirData), air)),
+            track: receives.then(|| message(one(RECEIVER.kind), track)),
+            position: receives.then(|| message(one(RECEIVER.kind), position)),
+            variation: receives.then(|| self.variation(record, at)),
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
             radios: self.radios(record, at),
             buses: self.buses(record, at),
-            powerplant: powerplant::hear(record, at, powerplant, ranges),
+            powerplant: if has_power(record, supplies.engine_interface) {
+                powerplant::hear(record, at, powerplant, ranges)
+            } else {
+                powerplant::Heard::default()
+            },
         }
     }
 
@@ -255,15 +270,22 @@ impl Sensors {
 
     fn radios(&self, record: &Record, at: Time) -> Vec<Message<Radio>> {
         use datarefs::Radio::{Com, Nav};
-        let Installation { coms, navs, .. } = self.installation;
+        let Installation {
+            coms,
+            navs,
+            supplies,
+            ..
+        } = self.installation;
         let ranges = &self.installation.ranges;
-        let tell = |radio, kind, range| {
-            move |(index, number)| {
-                message((at, kind, number), radio_of(record, radio, index, range))
+        let tell = |radio, kind, supplies: [Option<Supply>; RADIOS], range| {
+            move |(index, number): (usize, u8)| {
+                let fed = has_power(record, supplies.get(index).copied().flatten());
+                let unit = (at, kind, number);
+                message(unit, radio_of(record, radio, index, fed, range))
             }
         };
-        let coms = numbered(coms, RADIOS).map(tell(Com, UnitKind::Com, ranges.com));
-        let navs = numbered(navs, RADIOS).map(tell(Nav, UnitKind::Nav, ranges.nav));
+        let coms = numbered(coms, RADIOS).map(tell(Com, UnitKind::Com, supplies.coms, ranges.com));
+        let navs = numbered(navs, RADIOS).map(tell(Nav, UnitKind::Nav, supplies.navs, ranges.nav));
         coms.chain(navs).collect()
     }
 
@@ -286,6 +308,18 @@ fn numbered(fitted: usize, most: usize) -> impl Iterator<Item = (usize, u8)> {
     (0..fitted.min(most)).zip(1..)
 }
 
+/// Whether something that feeds a unit is alive. A bus of which X-Plane tells no voltage is not.
+fn has_power(record: &Record, supply: Option<Supply>) -> bool {
+    let volts = |bus: &u8| {
+        let index = usize::from(*bus).checked_sub(1)?;
+        record.number(&datarefs::Bus::Volts.of(index))
+    };
+    supply.is_none_or(|Supply { buses, least }| {
+        let mut volts = buses.iter().filter_map(volts);
+        volts.any(|volts| volts >= least.0)
+    })
+}
+
 fn message<T>((at, kind, number): (Time, UnitKind, u8), body: T) -> Message<T> {
     Message::measured(at, kind, number, body)
 }
@@ -298,18 +332,21 @@ fn reading<Q: Quantity>(failed: bool, value: Option<f64>, range: Range<Q>) -> Re
     value.map_or_else(Reading::no_data, |value| Reading::measured(value, range))
 }
 
-/// Radio `index` of a kind. One that is switched off has no data and has not failed, and there
-/// is no frequency of zero.
+/// Radio `index` of a kind. One that is switched off or has no power has no data, and there is no
+/// frequency of zero.
 fn radio_of(
     record: &Record,
     radio: datarefs::Radio,
     index: usize,
+    is_fed: bool,
     range: Range<Kilohertz>,
 ) -> Radio {
     use datarefs::Part::{Active, BoxFails, Fails, Power, Standby};
     let path = |part| radio.of(part, index);
     let failed = record.has_failed(&path(Fails)) || record.has_failed(&path(BoxFails));
-    let is_off = record.number(&path(Power)) == Some(0.0);
+    // A switch that is on is no power, and without power nobody can say that it has failed.
+    let failed = failed && is_fed;
+    let is_off = !is_fed || record.number(&path(Power)) == Some(0.0);
     let tuned = |part| {
         let value = record.value(&path(part));
         let value = value.filter(|value| *value != 0.0 && !is_off);
