@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! What the satellite receivers say.
 
-use avionics_base::readings::{Message, Position, Reading, Track, UnitKind};
+use avionics_base::readings::{Message, Position, Reading, Track, UnitKind, Utc};
 use sim_avionics_bay::SatelliteFix;
 
 use crate::ranges::{bearing_deg, within};
@@ -60,4 +60,10 @@ pub(crate) fn fix(
         Message::measured(at, kind, number, position),
         Message::measured(at, kind, number, track),
     )
+}
+
+/// The time that receiver `number` gives with `fix`.
+pub(crate) fn utc(number: u8, fix: &SatelliteFix) -> Message<Utc> {
+    let utc = Utc::of(fix.utc.unix_seconds());
+    Message::measured(instant(fix.at), UnitKind::SatelliteReceiver, number, utc)
 }
