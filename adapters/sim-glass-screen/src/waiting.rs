@@ -79,7 +79,7 @@ impl<E: Error + 'static> WaitingScreen<E> {
             return Due::Nothing;
         }
         // The old picture has not yet what has just come, and what has just gone is not to be flown by.
-        self.is_flown_by &= offer.is_flown_by;
+        self.is_flown_by |= offer.is_flown_by;
         let steps = offer.steps;
         self.found = Some(Found { offer, size, now });
         match self.screen.shown() {
