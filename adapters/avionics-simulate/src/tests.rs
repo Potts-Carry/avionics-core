@@ -23,6 +23,7 @@ mod equipment;
 mod flight;
 mod powerplant;
 mod satellites;
+mod state;
 mod variation;
 
 fn range<Q: Quantity>(least: f64, greatest: f64) -> Range<Q> {
