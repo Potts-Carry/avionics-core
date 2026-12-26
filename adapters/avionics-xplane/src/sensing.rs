@@ -12,6 +12,8 @@
 //! | side force, load factor | its accelerometers | no |
 //! | airspeed | air data unit 1, a blocked or iced pitot probe in it | yes |
 //! | pressure altitude | air data unit 1, by the standby altimeter | yes |
+//! | Mach number | air data unit 1, by the two above | no |
+//! | outside temperature | the thermometer of air data unit 1 | yes |
 //! | vertical speed | air data unit 1, by [`Climb`] on that altitude and on what the accelerometers of attitude unit 1 feel | no |
 //! | track, speed over the ground | satellite receiver 1 | no |
 //! | place, height and vertical speed over the sea | satellite receiver 1 | no |
@@ -43,6 +45,12 @@
 //! alone, with what of it was measured in a flight. The sign of the current of a battery was
 //! measured there too: it is below zero while the battery is drawn from.
 //!
+//! It is not known yet whether X-Plane's outside temperature is that of the still air, for which
+//! [`AirData`] has it, or that at a probe which the flight warms. X-Plane has another one for the
+//! leading edge of the wing, which speaks for the still air. If it is that at the probe, it is too
+//! warm by 2 degrees at Mach 0.2 and by 28 at Mach 0.8 high up, and a true airspeed reckoned from
+//! it is too fast by half a knot in 132 and by 28 in 459.
+//!
 //! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure
 //! altitude would jump with every setting; the standby altimeter does not, but a static port that
 //! is blocked on the pilot's side alone is not seen by it. And X-Plane goes on telling what a unit
@@ -52,6 +60,7 @@
 //! an aircraft that has no such receiver may well have it off, and a deck with a receiver of its
 //! own would then lose its place. That was not measured.
 
+mod air;
 mod attitude;
 #[cfg(test)]
 pub(crate) use attitude::upward_m_s2;
@@ -74,6 +83,7 @@ use crate::installation::{Installation, Supply};
 use crate::moments::{Moments, Went};
 use crate::record::Record;
 
+use air::{mach, pressure_altitude_ft};
 use receivers::Receivers;
 
 const KT_PER_M_S: f64 = 3_600.0 / 1_852.0;
@@ -255,7 +265,18 @@ impl Sensors {
                 ranges.pressure_altitude,
             ),
             vertical_speed: reading(failed(datarefs::CLIMB_FAILS), climb, ranges.vertical_speed),
-            ..AirData::default()
+            mach: mach(
+                failed(datarefs::AIRSPEED_FAILS) || failed(datarefs::ALTITUDE_FAILS),
+                airspeed.zip(altitude_ft),
+                ranges.mach,
+            ),
+            outside_temperature: ranges.outside_temperature.map_or_else(
+                Reading::no_data,
+                |range| {
+                    let celsius = record.value(datarefs::OUTSIDE_TEMPERATURE);
+                    reading(failed(datarefs::THERMOMETER_FAILS), celsius, range)
+                },
+            ),
         }
     }
 
@@ -444,16 +465,4 @@ fn radio_of(
         active: tuned(Active),
         standby: tuned(Standby),
     }
-}
-
-/// The standby altimeter shows more than the pressure altitude by as much as its setting is
-/// high in the standard atmosphere. That is taken off again by X-Plane's own law, which was
-/// measured. None when it has no setting.
-fn pressure_altitude_ft(record: &Record) -> Option<f64> {
-    let share = record.value(datarefs::ALTITUDE_SETTING)? / 29.921_26;
-    if share <= 0.0 {
-        return None;
-    }
-    let shift = 145_366.45 * (1.0 - share.powf(0.190_284));
-    Some(record.value(datarefs::ALTITUDE)? + shift)
 }

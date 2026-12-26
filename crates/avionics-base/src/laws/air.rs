@@ -124,6 +124,16 @@ pub fn airspeed(impact_pa: f64) -> Option<Knots> {
     Some(Knots(mach * SEA_SOUND_M_S / M_S_PER_KNOT))
 }
 
+/// What a pitot probe has above the static port, pascals, where an indicator shows `airspeed`: the
+/// way back from [`airspeed`](fn@airspeed), for a source that tells the airspeed alone. None below
+/// zero and beyond the speed of sound at sea level.
+#[must_use]
+pub fn impact_pressure(airspeed: Knots) -> Option<f64> {
+    let mach = airspeed.0 * M_S_PER_KNOT / SEA_SOUND_M_S;
+    let impact_pa = SEA_PA * (pow(1.0 + 0.2 * mach * mach, 3.5) - 1.0);
+    (0.0..=1.0).contains(&mach).then_some(impact_pa)
+}
+
 /// The Mach number at `impact_pa` pascals over the static pressure `static_pa`, up to one.
 #[must_use]
 pub fn mach(impact_pa: f64, static_pa: f64) -> Option<Mach> {

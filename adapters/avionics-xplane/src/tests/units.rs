@@ -43,8 +43,10 @@ fn failed(sensed: &Sensed) -> Vec<&'static str> {
         ("heading", heading.magnetic.state()),
         ("magnetometer", heading.magnetometer),
         ("airspeed", air.airspeed.state()),
+        ("mach", air.mach.state()),
         ("altitude", air.pressure_altitude.state()),
         ("climb", air.vertical_speed.state()),
+        ("temperature", air.outside_temperature.state()),
         ("track", track.true_track.state()),
         ("ground speed", track.ground_speed.state()),
         ("latitude", position.latitude.state()),
@@ -76,9 +78,13 @@ fn a_unit_that_xplane_fails_fails_here_and_no_other() {
         // Of the horizon with a needle, and yet the attitude for glass displays stands still.
         ("rel_ss_ahz", &of_attitude[..]),
         ("rel_g_magmtr", &["heading", "magnetometer"]),
-        ("rel_adc_comp", &["airspeed", "altitude", "climb"]),
-        ("rel_g_asi", &["airspeed"]),
-        ("rel_g_alt", &["altitude"]),
+        (
+            "rel_adc_comp",
+            &["airspeed", "mach", "altitude", "climb", "temperature"],
+        ),
+        ("rel_g_asi", &["airspeed", "mach"]),
+        ("rel_g_alt", &["mach", "altitude"]),
+        ("rel_g_oat", &["temperature"]),
         ("rel_g_vvi", &["climb"]),
         (
             "rel_gps",

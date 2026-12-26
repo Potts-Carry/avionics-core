@@ -13,7 +13,8 @@ mod lie;
 mod tests;
 
 pub use air::{
-    above_standard, airspeed, altitude, mach, pressure_altitude, static_pressure, true_airspeed,
+    above_standard, airspeed, altitude, impact_pressure, mach, pressure_altitude, static_pressure,
+    true_airspeed,
 };
 pub use climb::Climb;
 pub use lie::{Lie, load_factor, side_force};

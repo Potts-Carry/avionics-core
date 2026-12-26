@@ -4,8 +4,8 @@
 
 use avionics_base::readings::{
     Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities,
-    InchesOfMercury, Kilohertz, Knots, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch, Range,
-    RevolutionsPerMinute, Volts,
+    InchesOfMercury, Kilohertz, Knots, Mach, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch,
+    Range, RevolutionsPerMinute, Volts,
 };
 
 /// What each unit can measure. These are figures of the units that the deck has, not of X-Plane.
@@ -25,6 +25,10 @@ pub struct Ranges {
     pub bearing: Range<Bearing>,
     /// Airspeed.
     pub airspeed: Range<Knots>,
+    /// Mach number, which is reckoned and costs no value of the datagram.
+    pub mach: Range<Mach>,
+    /// The temperature of the air outside, where a thermometer is fitted.
+    pub outside_temperature: Option<Range<Celsius>>,
     /// Pressure altitude.
     pub pressure_altitude: Range<Feet>,
     /// Vertical speed, of the air data unit and of the satellite receiver.
@@ -208,6 +212,7 @@ pub enum DmeTuning {
 /// | a marker receiver | 4 |
 /// | a transponder | 5 |
 /// | the pitch trim | 1 |
+/// | a thermometer outside | 2 |
 /// | a sensor of an engine | 1, and 1 for its failure in each of the first two engines |
 /// | a sensor of each cylinder | 1 a cylinder, and 1 an engine for its failure as above |
 /// | starter, ignition, fire | 1 each an engine |
@@ -216,15 +221,16 @@ pub enum DmeTuning {
 /// | a battery | 2 |
 ///
 /// Whole aircraft with two radios to navigate by, a unit for distances that goes by one of them, a
-/// marker receiver, a transponder, the trim, and two tanks and batteries an engine:
+/// marker receiver, a transponder, the trim, a thermometer outside, and two tanks and batteries an
+/// engine:
 ///
 /// | Aircraft | Values |
 /// |---|---|
-/// | a single with four cylinders, every sensor but fan, core and turbine | 143 |
-/// | the same with fan, core and turbine | 150 |
-/// | a twin with turbines, every sensor but those of pistons | 165 |
-/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 184: refused |
-/// | the same without letters | 172 |
+/// | a single with four cylinders, every sensor but fan, core and turbine | 145 |
+/// | the same with fan, core and turbine | 152 |
+/// | a twin with turbines, every sensor but those of pistons | 167 |
+/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 186: refused |
+/// | the same without letters | 174 |
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Installation {
     /// What each unit can measure.
