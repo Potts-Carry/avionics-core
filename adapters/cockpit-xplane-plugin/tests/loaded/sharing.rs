@@ -4,15 +4,15 @@
 //! not that a picture arrives.
 
 use std::ffi::{c_int, c_void};
-use std::io::Write;
-use std::net::TcpListener;
 use std::num::NonZeroU64;
 use std::os::windows::io::AsRawHandle;
 
-use cockpit_link::{Device, FromDeck, Offer, Texture, Versions};
+use cockpit_link::{Device, Offer, Texture};
 use cockpit_screen::{STALE, Turn};
 
 use super::*;
+
+mod twice;
 
 /// The graphics processor of the stand-in.
 const DEVICE: Device = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
@@ -153,7 +153,7 @@ pub(crate) fn shared(xplane: &XPlane, mut deck: Deck) {
     xplane.enable();
     way_ends(xplane, &mut deck, real);
     let port = ends(xplane, deck, real);
-    twice(xplane, port, real);
+    twice::told(xplane, port, real);
 }
 
 /// The texture that is waited on in `events`, which are nothing else but `rest`.
@@ -421,61 +421,6 @@ fn ends(xplane: &XPlane, deck: Deck, real: Texture) -> u16 {
     until("the end of the handles", || open_handles() < before + 6);
     xplane.disable();
     port
-}
-
-/// A deck that says of the texture on the screen that it has a new picture. To wait a second time on
-/// a semaphore that was signalled once could hold the graphics processor for good.
-fn twice(xplane: &XPlane, port: u16, real: Texture) {
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).unwrap();
-    xplane.enable();
-    // Both displays call, and are told the same.
-    let mut links = [(); 2].map(|()| listener.accept().unwrap().0);
-    let mut say = |packet: &[u8]| {
-        for link in &mut links {
-            link.write_all(packet).unwrap();
-        }
-    };
-    let mut places = List::new();
-    for bezel in Bezel::ALL {
-        places.push(bezel.place()).unwrap();
-    }
-    let greeting = DeckGreeting {
-        player: Player::Elsewhere,
-        deck: Name::new("a deck").unwrap(),
-        places,
-    };
-    say(greeting.packet(Versions::OURS).as_bytes());
-    // It says that it can open textures in its first frame, and is offered none before.
-    xplane.frame();
-    let textures = [Texture {
-        bytes: 1_024 * 768 * 4,
-        ..real
-    }; 3];
-    xplane.events();
-    say(FromDeck::Offer(offer(textures)).packet().as_bytes());
-    let mut events = String::new();
-    let mut seen = |what: &str, count: usize| {
-        until(what, || {
-            xplane.frame();
-            events.push_str(&xplane.events());
-            events.matches(what).count() == count
-        });
-    };
-    seen("storage", 6);
-    let ready = |number| FromDeck::Ready {
-        texture: 0,
-        number: NonZeroU64::new(number).unwrap(),
-    };
-    say(ready(1).packet().as_bytes());
-    seen("wait", 2);
-    say(ready(2).packet().as_bytes());
-    for _ in 0..40 {
-        xplane.frame();
-        std::thread::sleep(Duration::from_millis(5));
-    }
-    assert!(!xplane.events().contains("wait"), "it waits twice");
-    assert_eq!(xplane.frame(), [false; 2], "the old one passes for the new");
-    xplane.disable();
 }
 
 #[link(name = "kernel32")]

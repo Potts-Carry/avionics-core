@@ -20,7 +20,8 @@ use cockpit_xplane::{Bezel, run_of};
 use crate::display::Display;
 use crate::plugin::{Plugin, settings};
 use crate::raw::{
-    CreateWindow, CustomizeAvionics, DECORATION_SELF, LAYER_FLIGHT_OVERLAY, MESSAGE_PLANE_LOADED,
+    CreateWindow, CustomizeAvionics, DECORATION_SELF, LAYER_FLIGHT_OVERLAY, MESSAGE_AIRPORT_LOADED,
+    MESSAGE_PLANE_LOADED,
 };
 use crate::sim::{Sim, reference};
 
@@ -172,6 +173,9 @@ pub extern "C" fn XPluginReceiveMessage(_from: c_int, message: c_int, param: *mu
     if message == MESSAGE_PLANE_LOADED && param.is_null() {
         with((), Plugin::change_aircraft);
     }
+    if message == MESSAGE_AIRPORT_LOADED {
+        with((), Plugin::begin_flight);
+    }
 }
 
 /// The display of `bezel`, with the callbacks for it. Their reference is its place among all.
@@ -294,6 +298,12 @@ pub(crate) extern "C" fn frame(_: f32, _: f32, _: c_int, _: *mut c_void) -> f32 
 /// 1 lets X-Plane go on with the command.
 pub(crate) extern "C" fn command(_command: *mut c_void, phase: c_int, index: *mut c_void) -> c_int {
     with(1, |plugin| c_int::from(plugin.command(index.addr(), phase)))
+}
+
+/// Only listens: 1 always lets X-Plane go on with the command.
+pub(crate) extern "C" fn yoke(_command: *mut c_void, phase: c_int, index: *mut c_void) -> c_int {
+    with((), |plugin| plugin.yoke(index.addr(), phase));
+    1
 }
 
 /// The number that is its reference.

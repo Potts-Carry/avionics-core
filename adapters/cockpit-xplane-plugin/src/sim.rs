@@ -451,6 +451,11 @@ impl TakenCommands {
     pub(crate) const fn count(&self) -> usize {
         self.taken.len()
     }
+
+    /// The places among the names of those that X-Plane knows.
+    pub(crate) fn places(&self) -> impl Iterator<Item = usize> {
+        self.taken.iter().map(|(_, index)| *index)
+    }
 }
 
 impl Drop for TakenCommands {

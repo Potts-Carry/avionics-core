@@ -52,6 +52,18 @@ impl Instants {
         }
     }
 
+    /// The command `name` of the yoke `does` something. The number of the frame shows whether two
+    /// commands of one hand come in the same.
+    pub(crate) fn yoke(&self, name: &str, does: &str, frame: u32) {
+        if self.wanted {
+            let line = format!(
+                "instant {} yoke {name} {does} in frame {frame}",
+                Stamp::now()
+            );
+            self.log.line(&line);
+        }
+    }
+
     /// The picture is drawn for the first time.
     pub(crate) fn drawn(&self, bezel: Bezel, Fresh { number, came }: Fresh) {
         let pressed = self.pressed.get();

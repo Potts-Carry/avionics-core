@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! The keys and knobs around the displays.
 
-use cockpit_xplane::Commands;
+use cockpit_xplane::{Commands, YOKE_COMMANDS};
 
 use super::*;
 
@@ -55,6 +55,15 @@ pub(crate) fn instants(xplane: &XPlane, deck: &mut Deck) {
     assert!(!xplane.command(Bezel::Left, "menu", 0));
     assert!(!xplane.command(Bezel::Left, "menu", 1));
     assert!(!xplane.command(Bezel::Left, "menu", 2));
+    let (yoke, _) = YOKE_COMMANDS[0];
+    assert!(xplane.any_command(yoke, 0) && xplane.any_command(yoke, 2));
+    let hand = told();
+    let frame = |does: &str| {
+        let what = format!("yoke {yoke} {does} in frame ");
+        let mut found = hand.iter().filter_map(|(_, told)| told.strip_prefix(&what));
+        found.next().unwrap().parse::<u32>().unwrap()
+    };
+    assert_eq!(frame("begins"), frame("ends"));
     until("the picture after the key", || {
         deck.show(Some(95), Some(125));
         // It comes in this time, so before the frame that draws it.

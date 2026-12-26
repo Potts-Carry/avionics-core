@@ -20,6 +20,7 @@ mod loaded {
     mod mouse;
     mod sharing;
     mod simulator;
+    mod yoke;
 
     use std::net::Ipv4Addr;
     use std::time::{Duration, Instant};
@@ -47,9 +48,16 @@ mod loaded {
 
     impl Deck {
         fn at(port: u16) -> Self {
+            Self::of(port, true)
+        }
+
+        fn of(port: u16, has_yoke: bool) -> Self {
             let mut places = List::new();
             for bezel in Bezel::ALL {
                 places.push(bezel.place()).unwrap();
+            }
+            if has_yoke {
+                places.push(Place::YOKE).unwrap();
             }
             let greeting = DeckGreeting {
                 player: Player::Elsewhere,
@@ -141,10 +149,11 @@ mod loaded {
         xplane.enable();
         assert_eq!(xplane.frame(), [false; 2], "it draws without a picture");
         assert!(xplane.command(Bezel::Left, "menu", 0), "a key is X-Plane's");
+        yoke::heard(&xplane, &deck);
         run(&xplane, &deck);
 
+        each_shows_its_own(&xplane, &mut deck);
         both(&xplane, &mut deck);
-        assert_eq!(xplane.shade(), 120, "the right one is drawn last");
         one_display_goes_dark_alone(&xplane, &mut deck);
         a_picture_that_cannot_be_taken_is_no_picture(&xplane, &mut deck);
         mouse::clicks(&xplane, &mut deck);
@@ -171,6 +180,17 @@ mod loaded {
         xplane.stop();
         assert_eq!(xplane.left(), (0, 0), "{}", xplane.log());
         assert!(xplane.log().contains("A deck: drew the left display"));
+    }
+
+    /// Each display alone, since the pictures of the two come over two links, in any order.
+    fn each_shows_its_own(xplane: &XPlane, deck: &mut Deck) {
+        for (left, right) in [(Some(90), None), (None, Some(120))] {
+            let lit = [left.is_some(), right.is_some()];
+            until("the picture of one display", || {
+                deck.show(left, right);
+                xplane.frame() == lit && Some(xplane.shade()) == left.or(right).map(i32::from)
+            });
+        }
     }
 
     fn known(deck: &Deck, place: Place) -> cockpit_screen::Cockpit {
@@ -310,6 +330,9 @@ mod loaded {
         let port = deck.port();
         drop(deck);
         until("X-Plane's own instruments", || xplane.frame() == [false; 2]);
+        yoke::stays_with_x_plane(xplane);
+        yoke::refused(xplane, port);
+        yoke::begins_held(xplane);
         until("the end of the servos", || {
             xplane.frame();
             !xplane.servos(false)
@@ -319,6 +342,7 @@ mod loaded {
         both(xplane, &mut deck);
         // The new one is told what held before.
         assert_eq!(known(&deck, Place::LEFT).power, Power::Share(1.0));
+        yoke::is_free(&deck);
         deck
     }
 
