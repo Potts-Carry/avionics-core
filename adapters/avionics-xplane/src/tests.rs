@@ -42,6 +42,7 @@ impl Datarefs {
             ),
             ("sim/flightmodel/position/groundspeed", 50.0),
             ("sim/flightmodel/position/hpath", -319.0),
+            ("sim/cockpit2/radios/actuators/gps_power", 1.0),
             ("sim/flightmodel/position/latitude", 39.125),
             ("sim/flightmodel/position/longitude", -75.5),
             ("sim/flightmodel/position/elevation", 1_000.0),

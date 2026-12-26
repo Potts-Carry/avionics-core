@@ -77,7 +77,8 @@ pub(crate) const COURSES: [&str; RADIOS] = [
     "sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot",
 ];
 
-const SINGLE: [&str; 35] = [
+const SINGLE: [&str; 36] = [
+    "sim/cockpit2/radios/actuators/gps_power",
     CLOCK,
     PAUSED,
     REPLAY,
