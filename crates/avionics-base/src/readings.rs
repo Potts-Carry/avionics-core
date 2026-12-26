@@ -15,6 +15,7 @@ mod reading;
 #[cfg(test)]
 mod tests;
 mod told;
+mod utc;
 
 pub use age::{Kind, Limits};
 pub use all::Readings;
@@ -28,7 +29,8 @@ pub use position::{Position, Variation};
 pub use quantity::{
     Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities,
     InchesOfMercury, Kilohertz, Knots, Mach, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch,
-    Quantity, RevolutionsPerMinute, Share, Volts,
+    Quantity, RevolutionsPerMinute, SecondsOfDay, Share, Volts,
 };
 pub use reading::{Fact, Failure, Range, Reading, State};
 pub use told::{AirData, Attitude, Heading, Track};
+pub use utc::{Day, Utc};

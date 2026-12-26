@@ -87,6 +87,7 @@ impl Sensors {
                 let (position, track) = satellites::fix(number, fix, geoid_m, &self.ranges);
                 keep(&mut self.sensed.position, position);
                 keep(&mut self.sensed.track, track);
+                keep(&mut self.sensed.utc, satellites::utc(number, fix));
                 variation = variation.or_else(|| Some(variation::variation(number, fix)));
             }
         }

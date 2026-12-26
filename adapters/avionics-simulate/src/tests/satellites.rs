@@ -77,3 +77,52 @@ fn an_aircraft_that_stands_has_a_speed_and_no_track() {
     });
     close(track.true_track.valid().map(|it| it.0), 0.0, 0.0);
 }
+
+/// 31 December 2026, half a second before midnight.
+const LAST_HALF_S: f64 = 1_798_761_599.5;
+
+fn at_utc(at_ms: u64, unix_s: f64) -> SatelliteFix {
+    SatelliteFix {
+        at: sim(at_ms),
+        utc: UtcTime::from_unix_seconds(unix_s),
+        ..fix()
+    }
+}
+
+fn unix_s(said: &Sensed) -> Vec<(Time, Option<f64>)> {
+    let messages = said.readings().utc.iter();
+    messages.map(|it| (it.at(), body(it).unix_s())).collect()
+}
+
+#[test]
+fn each_receiver_gives_the_time_of_its_own_fix() {
+    let mut world = World::new();
+    world.fixes = vec![
+        Some(at_utc(800, LAST_HALF_S)),
+        None,
+        Some(at_utc(900, LAST_HALF_S + 1.0)),
+    ];
+    let said = world.said();
+    let wanted = [
+        (ours(800), Some(LAST_HALF_S)),
+        (ours(900), Some(LAST_HALF_S + 1.0)),
+    ];
+    assert_eq!(unix_s(&said), wanted, "none from the one without a fix");
+    let numbers = said.readings().utc.iter().map(|it| it.from().unit().number);
+    assert!(numbers.eq([1, 3]));
+}
+
+#[test]
+fn the_time_stands_while_there_is_no_new_fix_and_goes_back_with_a_rewind() {
+    let mut world = World::new();
+    let mut sensors = world.sensors();
+    world.fixes = vec![Some(at_utc(800, LAST_HALF_S))];
+    let first = unix_s(&world.step(&mut sensors));
+    world.fixes = vec![None];
+    assert_eq!(unix_s(&world.step(&mut sensors)), first, "it grows old");
+    sensors.hear(&Events::new().happen(ours(100), Of::Deck, Happening::Rewind));
+    assert_eq!(unix_s(&world.step(&mut sensors)), []);
+    world.fixes = vec![Some(at_utc(100, LAST_HALF_S - 0.7))];
+    let again = [(ours(100), Some(LAST_HALF_S - 0.7))];
+    assert_eq!(unix_s(&world.step(&mut sensors)), again);
+}

@@ -3,6 +3,8 @@
 //! What is measured. These types say what a number means where it is handed over. They have
 //! no arithmetic: sums are made with the numbers themselves.
 
+use crate::calendar::DAY_S;
+
 /// What a number measures.
 pub trait Quantity: Copy {
     /// The quantity that is `value` in its unit.
@@ -118,4 +120,11 @@ quantity! {
 quantity! {
     /// What flows by weight, pounds an hour.
     PoundsPerHour
+}
+quantity! {
+    /// A time of day, seconds since midnight, from 0 up to but not 86 400.
+    SecondsOfDay
+    fn exists(value: f64) -> bool {
+        (0.0..DAY_S).contains(&value)
+    }
 }
