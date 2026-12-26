@@ -16,6 +16,7 @@ extern crate std;
 
 pub mod calendar;
 pub mod cause;
+pub mod command;
 #[cfg(test)]
 mod demo;
 pub mod earth;
