@@ -17,6 +17,7 @@ use crate::instants::Instants;
 use crate::raw::{COMMAND_BEGIN, COMMAND_END};
 use crate::servos::Servos;
 use crate::sim::{DataRef, EveryFrame, Offered, Sim, TakenCommands, Window};
+use crate::yoke::YokeLink;
 
 /// The file beside the plugin with the deck's settings.
 const SETTINGS: &str = "deck.txt";
@@ -56,6 +57,7 @@ pub(crate) struct Plugin {
     _loop: EveryFrame,
     _taken: TakenCommands,
     _run: Option<Offered>,
+    yoke: Option<YokeLink>,
     window: Window,
     displays: Vec<Display>,
     log: Log,
@@ -95,6 +97,7 @@ impl Plugin {
             _loop: sim.every_frame(entry::frame),
             _taken: taken,
             _run: offered,
+            yoke: YokeLink::open(&log, &instants, address, run),
             window,
             displays,
             commands: settings.commands,
@@ -132,6 +135,9 @@ impl Plugin {
             } else {
                 self.window.hide();
             }
+        }
+        if let Some(yoke) = &mut self.yoke {
+            yoke.step();
         }
         self.tell_pause();
         self.watch_servos();
@@ -200,6 +206,13 @@ impl Plugin {
         taken == Taken::No
     }
 
+    /// Hears a phase of the command of the yoke at `index`.
+    pub(crate) fn yoke(&mut self, index: usize, phase: c_int) {
+        if let Some(yoke) = &mut self.yoke {
+            yoke.command(index, phase);
+        }
+    }
+
     /// Tells the deck of a hand, over the link of its display if that has one. A key of the
     /// autopilot may be beside a display that the deck does not have.
     fn tell_hand(&self, hand: Hand) {
@@ -210,8 +223,22 @@ impl Plugin {
         }
     }
 
-    /// Lets go of the displays when another aircraft comes.
+    /// X-Plane has placed the aircraft at an airport.
+    pub(crate) fn begin_flight(&mut self) {
+        self.log.line("a flight begins");
+        self.let_go();
+    }
+
+    /// Nothing on the yoke is held any more.
+    fn let_go(&mut self) {
+        if let Some(yoke) = &mut self.yoke {
+            yoke.let_go();
+        }
+    }
+
+    /// Lets go of the displays and the yoke when another aircraft comes.
     pub(crate) fn change_aircraft(&mut self) {
+        self.let_go();
         for display in &mut self.displays {
             display.change_aircraft();
         }

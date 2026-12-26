@@ -15,6 +15,8 @@ pub(crate) const MOUSE_UP: c_int = 3;
 pub(crate) const COMMAND_BEGIN: c_int = 0;
 /// A command ends.
 pub(crate) const COMMAND_END: c_int = 2;
+/// The user's aircraft was placed at an airport, as when a flight begins.
+pub(crate) const MESSAGE_AIRPORT_LOADED: c_int = 103;
 /// An aircraft was loaded.
 pub(crate) const MESSAGE_PLANE_LOADED: c_int = 102;
 /// A window that X-Plane draws nothing around, and through which no click goes.

@@ -31,7 +31,7 @@ const LONGEST_NAME: usize = 32;
 /// Both name them as [`Commands::chosen`] says. `autopilot` says whether the deck moves the servos,
 /// `no` where it is missing: only then does the plugin let go of servos that it left engaged.
 /// `instants` says whether the log tells when a key was pressed and when the pictures after it came,
-/// `no` where it is missing. It is for measuring.
+/// and every command of the yoke, `no` where it is missing. It is for measuring.
 ///
 /// The port is best one below 49152: a system gives those from there on to any program that asks
 /// for one.

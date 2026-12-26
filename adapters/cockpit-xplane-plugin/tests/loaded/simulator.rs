@@ -218,6 +218,13 @@ impl XPlane {
             0, 102, user);
     }
 
+    /// The aircraft is placed at an airport, as when a flight begins.
+    pub(crate) fn new_flight(&self) {
+        let nothing = std::ptr::null_mut::<c_void>();
+        call!(self.plugin, b"XPluginReceiveMessage", (c_int, c_int, *mut c_void) -> (),
+            0, 103, nothing);
+    }
+
     /// Whether X-Plane goes on with a phase of the command `name` of a display.
     pub(crate) fn command(&self, bezel: Bezel, name: &str, phase: c_int) -> bool {
         self.any_command(&format!("{}{name}", bezel.keys()), phase)

@@ -43,3 +43,5 @@ mod servos;
 mod shared;
 #[cfg(all(windows, feature = "plugin"))]
 mod sim;
+#[cfg(all(windows, feature = "plugin"))]
+mod yoke;
