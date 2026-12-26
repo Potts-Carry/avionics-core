@@ -59,8 +59,9 @@ needs `unsafe` belongs in an adapter outside this repository. It cannot see sent
 `cargo run --locked -p frame-picture -- --size 1920x1200 --out page.png page.frame`, where the frame is
 `postcard::to_stdvec(&UnitFrame)` of the same revision.
 
-The simulator, the map engine and their siblings are pinned in `Cargo.toml` at the revisions the simulator
-itself pins, so a deck uses those too.
+The simulator and its siblings are pinned in `Cargo.toml` at the revisions the simulator itself pins, so a
+deck uses those too. The map engine comes from `sim_maplibre::maplibre`: nobody here or in a deck names a
+revision of it.
 
 To work on the core and a deck together, name the checkout in the deck's `.cargo/config.toml`, in a copy
 that git ignores:

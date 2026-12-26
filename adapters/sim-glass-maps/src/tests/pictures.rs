@@ -12,12 +12,12 @@ use std::{
     time::{Duration, Instant},
 };
 
-use maplibre::io::resource_loader::SharedLoader;
 use sim_glass::{
     Chart, ChartFromAbove, ConformalView, MapContent, MapDetail, MapProjection, MapView, Rect,
     UnitFrame,
 };
 use sim_maplibre::HybridTileLoader;
+use sim_maplibre::maplibre::io::resource_loader::SharedLoader;
 use sim_render::HeadlessGpu;
 
 use super::{above, ahead, frame_of, gpu, maps, world::World};

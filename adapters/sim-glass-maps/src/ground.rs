@@ -4,8 +4,8 @@
 
 use std::time::Duration;
 
-use maplibre::coords::{WorldTileCoords, ZoomLevel};
 use sim_glass::ConformalView;
+use sim_maplibre::maplibre::coords::{WorldTileCoords, ZoomLevel};
 
 /// Pictures with nothing awaited it takes, one after the other, until the ground counts as
 /// whole.
