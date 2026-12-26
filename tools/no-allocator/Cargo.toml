@@ -19,3 +19,4 @@ workspace = true
 avionics-base = { path = "../../crates/avionics-base" }
 avionics-scales = { workspace = true }
 avionics-systems = { path = "../../crates/avionics-systems" }
+cockpit-link = { path = "../../crates/cockpit-link" }

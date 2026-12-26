@@ -10,6 +10,7 @@
 use avionics_base as _;
 use avionics_scales as _;
 use avionics_systems as _;
+use cockpit_link as _;
 
 #[cfg(target_os = "none")]
 mod stop;

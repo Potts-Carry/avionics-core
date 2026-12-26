@@ -11,7 +11,7 @@ set -euo pipefail
 export LC_ALL=C
 cd "${1:-$(dirname "$0")/..}"
 
-ours='^(avionics|glass|sim-glass|(frame-picture|no-allocator|rows|source-rules)$)'
+ours='^(avionics|cockpit|glass|sim-glass|(frame-picture|no-allocator|rows|source-rules)$)'
 outside='^(sim|flightdeck|navigate|aviate|pilotage|maplibre|wgpu|winit|tokio|world|flightbag|indicate)'
 failures=0
 seen=' '
@@ -43,13 +43,14 @@ check avionics-record avionics-base none
 check avionics-scales none none
 check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
+check cockpit-link avionics-base none
 check sim-glass none 'indicate-.*'
 check sim-glass-link none none
 check sim-glass-screen sim-glass 'indicate-.*'
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
 check frame-picture 'sim-glass|sim-glass-view' '.*'
-check no-allocator 'avionics-base|avionics-scales|avionics-systems' none
+check no-allocator 'avionics-base|avionics-scales|avionics-systems|cockpit-link' none
 check rows none none
 check source-rules rows none
 
