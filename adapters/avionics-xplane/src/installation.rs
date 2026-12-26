@@ -162,6 +162,8 @@ pub struct Supplies {
     pub coms: [Option<Supply>; 2],
     /// The radios to navigate by.
     pub navs: [Option<Supply>; 2],
+    /// The transponder.
+    pub transponder: Option<Supply>,
 }
 
 impl Supplies {
@@ -173,6 +175,7 @@ impl Supplies {
         engine_interface: None,
         coms: [None; 2],
         navs: [None; 2],
+        transponder: None,
     };
 }
 
@@ -186,6 +189,8 @@ pub struct Installation {
     pub coms: usize,
     /// Radios to navigate by, two at most.
     pub navs: usize,
+    /// Whether there is a transponder.
+    pub transponder: bool,
     /// Buses of the electric system, six at most.
     pub buses: usize,
     /// What feeds the units.

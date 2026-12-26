@@ -82,8 +82,8 @@ pub enum StandInError {
 }
 
 /// A stand-in for X-Plane, with an aircraft in it that keeps its pitch and its bank, over a
-/// windless country at sea level's pressure. Two radios of each kind, two buses, an engine with
-/// four cylinders, two tanks and two batteries work.
+/// windless country at sea level's pressure. Two radios of each kind, a transponder, two buses, an
+/// engine with four cylinders, two tanks and two batteries work.
 ///
 /// It does nothing by itself: a test lets it fly, take what it was asked for, and send. So a
 /// test does not hang on the clock of the computer.
@@ -178,6 +178,8 @@ impl StandIn {
             stand_in.set(&radio.of(Part::Standby, index), standby);
             stand_in.set(&radio.of(Part::Power, index), 1.0);
         }
+        stand_in.set(datarefs::transponder::CODE, 1_200.0);
+        stand_in.set(datarefs::transponder::MODE, 3.0);
         for (path, value) in POWERPLANT {
             stand_in.set(&format!("sim/cockpit2/{path}"), value);
         }

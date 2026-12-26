@@ -9,6 +9,7 @@ mod power;
 mod powerplant;
 mod reading;
 mod record;
+mod transponder;
 mod tuning;
 mod units;
 
@@ -105,7 +106,7 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8(bytes[..end].to_vec()).unwrap()
 }
 
-/// Units of no aircraft there is: two radios of each kind and one bus.
+/// Units of no aircraft there is: two radios of each kind, a transponder and one bus.
 fn installation() -> Installation {
     Installation {
         ranges: Ranges {
@@ -130,6 +131,7 @@ fn installation() -> Installation {
         },
         coms: 2,
         navs: 2,
+        transponder: true,
         buses: 1,
         supplies: Supplies::UNSAID,
         powerplant: Powerplant::NONE,
