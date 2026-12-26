@@ -61,7 +61,7 @@ mod xplane;
 
 pub use dials::Change;
 pub use error::{LinkError, RecordError, TuneError};
-pub use installation::{EngineSensors, Installation, Powerplant, Ranges};
+pub use installation::{EngineSensors, Installation, Powerplant, Ranges, Supplies, Supply};
 pub use link::PATIENCE;
 pub use record::Record;
 pub use sensing::{Sensed, Sensors};
