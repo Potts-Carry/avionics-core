@@ -42,11 +42,23 @@ impl TwoRings {
         Self::Left,
         Self::Audio,
     ];
+
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Nav => "nav",
+            Self::Com => "com",
+            Self::SettingAndCourse => "setting_and_course",
+            Self::Altitude => "altitude",
+            Self::Pages => "pages",
+            Self::Left => "left",
+            Self::Audio => "audio",
+        }
+    }
 }
 
-/// Declares the keys and knobs with their numbers, and [`Key::ALL`].
+/// Declares the keys and knobs with their numbers and names, and [`Key::ALL`].
 macro_rules! keys {
-    ($($(#[doc = $doc:literal])+ $name:ident = $number:literal,)+) => {
+    ($($(#[doc = $doc:literal])+ $name:ident = $number:literal, $text:literal,)+) => {
         /// A key, a knob of one ring, or a stick.
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         #[repr(u16)]
@@ -57,115 +69,121 @@ macro_rules! keys {
         impl Key {
             /// Every one.
             pub const ALL: &'static [Self] = &[$(Self::$name),+];
+
+            pub(crate) const fn name(self) -> &'static str {
+                match self {
+                    $(Self::$name => $text,)+
+                }
+            }
         }
     };
 }
 
 keys! {
     /// The volume of the navigation radios, a knob that can be pressed.
-    NavVolume = 32,
+    NavVolume = 32, "nav_volume",
     /// The volume of the communication radios, a knob that can be pressed.
-    ComVolume = 33,
+    ComVolume = 33, "com_volume",
     /// Swaps the frequencies of the navigation radio.
-    NavTransfer = 34,
+    NavTransfer = 34, "nav_transfer",
     /// Swaps the frequencies of the communication radio.
-    ComTransfer = 35,
+    ComTransfer = 35, "com_transfer",
     /// The selected heading, a knob that can be pressed.
-    Heading = 36,
+    Heading = 36, "heading",
     /// The range and the pointer: a stick that is turned, pressed and tilted.
-    Stick = 37,
+    Stick = 37, "stick",
     /// Direct to a waypoint.
-    DirectTo = 38,
+    DirectTo = 38, "direct_to",
     /// The flight plan.
-    FlightPlan = 39,
+    FlightPlan = 39, "flight_plan",
     /// The menu of the page.
-    Menu = 40,
+    Menu = 40, "menu",
     /// The procedures.
-    Procedures = 41,
+    Procedures = 41, "procedures",
     /// Takes what was entered.
-    Enter = 42,
+    Enter = 42, "enter",
     /// Takes it back.
-    Clear = 43,
+    Clear = 43, "clear",
     /// Back to the page before.
-    Back = 44,
+    Back = 44, "back",
     /// The autopilot.
-    Autopilot = 96,
+    Autopilot = 96, "autopilot",
     /// The flight director.
-    Director = 97,
+    Director = 97, "director",
     /// The heading mode.
-    HeadingMode = 98,
+    HeadingMode = 98, "heading_mode",
     /// The navigation mode.
-    NavMode = 99,
+    NavMode = 99, "nav_mode",
     /// The approach mode.
-    ApproachMode = 100,
+    ApproachMode = 100, "approach_mode",
     /// The altitude mode.
-    AltitudeMode = 101,
+    AltitudeMode = 101, "altitude_mode",
     /// The vertical speed mode.
-    VerticalSpeedMode = 102,
+    VerticalSpeedMode = 102, "vertical_speed_mode",
     /// The vertical navigation mode.
-    VerticalNavMode = 103,
+    VerticalNavMode = 103, "vertical_nav_mode",
     /// The airspeed mode.
-    AirspeedMode = 104,
+    AirspeedMode = 104, "airspeed_mode",
     /// The back course mode.
-    BackCourseMode = 105,
+    BackCourseMode = 105, "back_course_mode",
     /// Raises the nose.
-    NoseUp = 106,
+    NoseUp = 106, "nose_up",
     /// Lowers the nose.
-    NoseDown = 107,
+    NoseDown = 107, "nose_down",
     /// The wheel that lowers the nose, turned clockwise, and raises it.
-    NoseWheel = 108,
+    NoseWheel = 108, "nose_wheel",
     /// The yaw damper.
-    YawDamper = 109,
+    YawDamper = 109, "yaw_damper",
     /// The microphone to the first communication radio.
-    MicCom1 = 128,
+    MicCom1 = 128, "mic_com1",
     /// The microphone to the second one.
-    MicCom2 = 129,
+    MicCom2 = 129, "mic_com2",
     /// The microphone to the third one.
-    MicCom3 = 130,
+    MicCom3 = 130, "mic_com3",
     /// Listens to the first communication radio.
-    HearCom1 = 131,
+    HearCom1 = 131, "hear_com1",
     /// Listens to the second one.
-    HearCom2 = 132,
+    HearCom2 = 132, "hear_com2",
     /// Listens to the third one.
-    HearCom3 = 133,
+    HearCom3 = 133, "hear_com3",
     /// Listens to the first navigation radio.
-    HearNav1 = 134,
+    HearNav1 = 134, "hear_nav1",
     /// Listens to the second one.
-    HearNav2 = 135,
+    HearNav2 = 135, "hear_nav2",
     /// Listens to the distance measuring equipment.
-    HearDme = 136,
+    HearDme = 136, "hear_dme",
     /// Listens to the direction finder.
-    HearAdf = 137,
+    HearAdf = 137, "hear_adf",
     /// Listens to the auxiliary source.
-    HearAuxiliary = 138,
+    HearAuxiliary = 138, "hear_auxiliary",
     /// Listens to the marker beacons, or silences the one that is heard.
-    Marker = 139,
+    Marker = 139, "marker",
     /// The marker receiver hears farther.
-    MarkerSensitivity = 140,
+    MarkerSensitivity = 140, "marker_sensitivity",
     /// The speaker in the cabin.
-    Speaker = 141,
+    Speaker = 141, "speaker",
     /// Speaks to the passengers.
-    Address = 142,
+    Address = 142, "address",
     /// The intercom of the pilot.
-    IntercomPilot = 143,
+    IntercomPilot = 143, "intercom_pilot",
     /// The intercom of the copilot.
-    IntercomCopilot = 144,
+    IntercomCopilot = 144, "intercom_copilot",
     /// The intercom of the passengers.
-    IntercomPassengers = 145,
+    IntercomPassengers = 145, "intercom_passengers",
     /// The telephone.
-    Telephone = 146,
+    Telephone = 146, "telephone",
     /// The first source of music.
-    Music1 = 147,
+    Music1 = 147, "music1",
     /// The second source of music.
-    Music2 = 148,
+    Music2 = 148, "music2",
     /// Plays the last radio call again.
-    Play = 149,
+    Play = 149, "play",
     /// The squelch of the intercom by hand.
-    Squelch = 150,
+    Squelch = 150, "squelch",
     /// Swaps the first two communication radios.
-    ComSwap = 151,
+    ComSwap = 151, "com_swap",
     /// The red one: each display shows what is needed to fly.
-    Backup = 152,
+    Backup = 152, "backup",
 }
 
 /// A control. Its number is never used for another one.
@@ -257,6 +275,19 @@ impl Direction {
 
     pub(crate) const fn number(self) -> u8 {
         self as u8
+    }
+
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Up => "up",
+            Self::UpRight => "up_right",
+            Self::Right => "right",
+            Self::DownRight => "down_right",
+            Self::Down => "down",
+            Self::DownLeft => "down_left",
+            Self::Left => "left",
+            Self::UpLeft => "up_left",
+        }
     }
 
     pub(crate) fn of(number: u8) -> Option<Self> {

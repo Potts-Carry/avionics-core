@@ -34,6 +34,7 @@ mod fault;
 mod greeting;
 mod hand;
 mod head;
+mod part;
 mod picture;
 mod place;
 mod reason;
@@ -53,6 +54,7 @@ pub use greeting::{
 };
 pub use hand::{Hand, Movement, Phase};
 pub use head::{End, HEAD, Head, LONGEST_BODY};
+pub use part::{Part, Way};
 pub use picture::{Form, LARGEST, Picture};
 pub use place::Place;
 pub use reason::Reason;

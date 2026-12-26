@@ -13,6 +13,7 @@ mod control;
 mod deck;
 mod greeting;
 mod head;
+mod part;
 
 fn n(number: u64) -> NonZeroU64 {
     NonZeroU64::new(number).unwrap()
