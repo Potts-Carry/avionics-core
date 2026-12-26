@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! A frame without maps as a picture on the CPU.
 //!
-//! A map may be for the screen alone, so nothing that has had one in it is ever copied:
-//! [`UnitView`] offers no copy of its picture, and a [`UnitCamera`] refuses every frame that
-//! asks for a map. It is also never handed one, unlike a view, which gets the host's maps
-//! with each frame.
+//! A map may be for the screen alone. [`UnitView`] offers no copy of its picture, and a
+//! [`UnitCamera`] refuses every frame that asks for a map. It is also never handed one, unlike a
+//! view, which gets the host's maps with each frame.
 
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -49,7 +48,7 @@ fn quiet(scope: wgpu::ErrorScopeGuard) -> Result<(), GlassViewError> {
 
 /// Does `work`, and fails with the first error that `device` reports meanwhile. It says more
 /// than what `work` makes of it, which may even be a picture.
-fn watched<T>(
+pub(crate) fn watched<T>(
     device: &wgpu::Device,
     work: impl FnOnce() -> Result<T, GlassViewError>,
 ) -> Result<T, GlassViewError> {

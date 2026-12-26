@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! Copies a texture to the CPU. Only a [`UnitCamera`](crate::UnitCamera) asks for it.
+//! Copies a texture to the CPU: that of a [`UnitCamera`](crate::UnitCamera), or one that a host has
+//! drawn itself.
 
 use std::sync::mpsc;
 
-use crate::GlassViewError;
+use crate::{GlassViewError, camera::watched};
 
 const BYTES_PER_PIXEL: u32 = 4;
 
@@ -80,6 +81,34 @@ impl UnitPicture {
     #[must_use]
     pub fn into_rgba(self) -> Vec<u8> {
         self.rgba
+    }
+
+    /// The picture that `draw` records into `film`, a texture of red, green, blue and alpha with
+    /// one byte each that can be copied from, once the GPU has drawn it.
+    ///
+    /// Only for what may leave the screen: the crate's documentation says what never may.
+    ///
+    /// Errors of the device become this one's, and do not reach the host's own handler. A picture
+    /// is given only if the GPU came to the end of its drawing.
+    ///
+    /// # Panics
+    ///
+    /// wgpu 30 panics in its own code if the wait for the GPU fails for another reason than
+    /// time, as it may when a device is lost in the middle of it. A host that has to go on
+    /// catches that.
+    pub fn taken_blocking(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        film: &wgpu::Texture,
+        draw: impl FnOnce(&mut wgpu::CommandEncoder) -> Result<(), GlassViewError>,
+    ) -> Result<Self, GlassViewError> {
+        watched(device, || {
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("host's unit picture"),
+            });
+            draw(&mut encoder)?;
+            Self::read(device, queue, encoder, film)
+        })
     }
 
     /// Submits `encoder`, which draws `film`, and waits for a copy of it.
