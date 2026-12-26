@@ -5,6 +5,7 @@
 //! X-Plane 12.4.4 in a light single.
 
 pub(crate) mod powerplant;
+pub(crate) mod receivers;
 pub(crate) mod transponder;
 
 use crate::installation::Installation;
@@ -221,6 +222,7 @@ pub(crate) fn all(fitted: &Installation) -> Vec<String> {
     if fitted.transponder {
         paths.extend(transponder::ALL.map(ToOwned::to_owned));
     }
+    paths.extend(receivers::all(fitted));
     paths.extend(powerplant::all(&fitted.powerplant));
     paths
 }

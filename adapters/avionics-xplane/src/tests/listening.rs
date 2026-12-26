@@ -298,6 +298,30 @@ fn a_clock_that_goes_back_is_another_flight_and_the_time_goes_on() {
     assert_eq!(together.pitch(), State::Valid);
 }
 
+/// A station that was tuned to in the flight before is not awaited in the next.
+#[test]
+fn in_another_flight_the_receivers_begin_anew() {
+    let mut together = Together::flying();
+    let heard = |together: &Together| {
+        let signal = together.deck.readings().signals[0].read_at(together.deck.now());
+        signal.heard.state()
+    };
+    let frequency = "sim/cockpit2/radios/actuators/nav1_frequency_hz";
+    together.xplane.set(frequency, 11_395.0);
+    let kind = "sim/cockpit2/radios/indicators/nav1_type";
+    together.xplane.set(kind, 4.0);
+    for _ in 0..150 {
+        together.frame();
+    }
+    assert_eq!(heard(&together), State::Valid);
+    together.xplane.set(frequency, 11_140.0);
+    together.frame();
+    assert_eq!(heard(&together), State::NoData);
+    together.xplane.clock_s = 0.5;
+    assert!(together.frame().is_new_flight);
+    assert_eq!(heard(&together), State::Valid);
+}
+
 #[test]
 fn an_xplane_that_is_started_again_is_asked_again() {
     let mut together = Together::flying();
