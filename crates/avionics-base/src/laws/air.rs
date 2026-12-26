@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! Altitude and speed from pressures.
 
-use libm::{log, pow, sqrt};
+use libm::{exp, log, pow, sqrt};
 
 use crate::earth::FEET_PER_METRE;
 use crate::readings::{AltimeterSetting, Celsius, Feet, Knots, Mach};
@@ -45,13 +45,18 @@ const BEHIND_PA: f64 = -250.0;
 const FREEZING_K: f64 = 273.15;
 const AIR_C: [f64; 2] = [-100.0, 70.0];
 
+/// The pressure at the tropopause of the standard atmosphere, pascals.
+fn tropopause_pa() -> f64 {
+    SEA_PA * pow(TROPOPAUSE_K / SEA_K, COLUMN_K_M / LAPSE_K_M)
+}
+
 /// The height in the standard atmosphere, metres, where the pressure is `static_pa`; none out
 /// of its two lowest layers.
 pub(super) fn height_m(static_pa: f64) -> Option<f64> {
     if !(LEAST_PA..=GREATEST_PA).contains(&static_pa) {
         return None;
     }
-    let tropopause_pa = SEA_PA * pow(TROPOPAUSE_K / SEA_K, COLUMN_K_M / LAPSE_K_M);
+    let tropopause_pa = tropopause_pa();
     Some(if static_pa >= tropopause_pa {
         let ratio = pow(static_pa / SEA_PA, LAPSE_K_M / COLUMN_K_M);
         SEA_K / LAPSE_K_M * (1.0 - ratio)
@@ -65,6 +70,23 @@ pub(super) fn height_m(static_pa: f64) -> Option<f64> {
 #[must_use]
 pub fn pressure_altitude(static_pa: f64) -> Option<Feet> {
     Some(Feet(height_m(static_pa)? * FEET_PER_METRE))
+}
+
+/// The pressure at the static port, pascals, where the pressure altitude is `altitude`: the way
+/// back from [`pressure_altitude`], for a source that tells the altitude alone. None out of the
+/// same range.
+#[must_use]
+pub fn static_pressure(altitude: Feet) -> Option<f64> {
+    let metres = altitude.0 / FEET_PER_METRE;
+    let static_pa = if metres <= TROPOPAUSE_M {
+        let ratio = 1.0 - metres * LAPSE_K_M / SEA_K;
+        SEA_PA * pow(ratio, COLUMN_K_M / LAPSE_K_M)
+    } else {
+        tropopause_pa() * exp((TROPOPAUSE_M - metres) * COLUMN_K_M / TROPOPAUSE_K)
+    };
+    (LEAST_PA..=GREATEST_PA)
+        .contains(&static_pa)
+        .then_some(static_pa)
 }
 
 /// What an altimeter set to `setting` shows at the pressure altitude `pressure`; none for a
