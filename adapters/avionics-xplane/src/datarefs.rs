@@ -41,9 +41,14 @@ pub(crate) const BUSES: usize = 6;
 /// Radios of a kind.
 pub(crate) const RADIOS: usize = 2;
 
-/// Failures of the units of a glass cockpit. The instruments with a vacuum pump and a needle
-/// have others, `rel_ss_...`, which are not meant here.
-pub(crate) const ATTITUDE_FAILS: &str = "sim/operation/failures/rel_g_arthorz";
+/// Failures of the units of a glass cockpit. The attitude has two: that of the unit, and that
+/// of the pilot's horizon with a needle, `rel_ss_ahz`. With either of them [`PITCH`] and
+/// [`ROLL`] stood still on X-Plane 12.4.4 while the aircraft went on rolling and pitching. The
+/// other instruments with a needle have `rel_ss_...` too, which are not read.
+pub(crate) const ATTITUDE_FAILS: [&str; 2] = [
+    "sim/operation/failures/rel_g_arthorz",
+    "sim/operation/failures/rel_ss_ahz",
+];
 pub(crate) const MAGNETOMETER_FAILS: &str = "sim/operation/failures/rel_g_magmtr";
 pub(crate) const AIR_DATA_FAILS: &str = "sim/operation/failures/rel_adc_comp";
 pub(crate) const AIRSPEED_FAILS: &str = "sim/operation/failures/rel_g_asi";
@@ -65,7 +70,7 @@ pub(crate) const COURSES: [&str; RADIOS] = [
     "sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot",
 ];
 
-const SINGLE: [&str; 30] = [
+const SINGLE: [&str; 31] = [
     CLOCK,
     PAUSED,
     REPLAY,
@@ -84,7 +89,8 @@ const SINGLE: [&str; 30] = [
     ON_GROUND,
     TRUE_HEADING,
     MAGNETIC_HEADING,
-    ATTITUDE_FAILS,
+    ATTITUDE_FAILS[0],
+    ATTITUDE_FAILS[1],
     MAGNETOMETER_FAILS,
     AIR_DATA_FAILS,
     AIRSPEED_FAILS,

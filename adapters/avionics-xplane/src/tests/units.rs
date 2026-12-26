@@ -67,6 +67,8 @@ fn a_unit_that_xplane_fails_fails_here_and_no_other() {
     let of_attitude = ["pitch", "bank", "side", "turn", "heading"];
     for (failure, names) in [
         ("rel_g_arthorz", &of_attitude[..]),
+        // Of the horizon with a needle, and yet the attitude for glass displays stands still.
+        ("rel_ss_ahz", &of_attitude[..]),
         ("rel_g_magmtr", &["heading", "magnetometer"]),
         ("rel_adc_comp", &["airspeed", "altitude", "climb"]),
         ("rel_g_asi", &["airspeed"]),
@@ -76,8 +78,6 @@ fn a_unit_that_xplane_fails_fails_here_and_no_other() {
         ("rel_com1", &["com 1"]),
         ("rel_nav2", &["nav 2"]),
         ("rel_navcom2", &["com 2", "nav 2"]),
-        // Of the instruments with a needle.
-        ("rel_ss_ahz", &[]),
     ] {
         let mut datarefs = Datarefs::flying();
         let path = format!("sim/operation/failures/{failure}");
