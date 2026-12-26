@@ -2,28 +2,45 @@
 // Copyright (C) 2026 Fang Luo
 //! A plan that is flown: which of its legs is the active one, and what is still ahead.
 
+mod command;
+mod follow;
 #[cfg(test)]
 mod tests;
 
-use avionics_base::command::{Decide, Decided};
 use avionics_base::earth::LatLon;
 use avionics_base::legs::Path;
+use avionics_base::navdata::AltitudeLimit;
 
-use super::figures::{Distance, LegFigures};
-use super::leg::{Part, PlanLeg};
+use super::figures::{Before, Distance, LegFigures, along_row};
+use super::leg::PlanLeg;
 use super::numbers::{LegId, Numbers, UnitNumber};
 use super::plan::{Plan, PlanRules};
 use super::refusal::PlanRefusal;
+
+pub use command::{PlanChange, PlanCommand, PlanOutcome};
+
+/// How a point is flown direct to.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Direct {
+    /// The true course to it that the crew has chosen, degrees. None: straight from where the
+    /// aircraft was.
+    pub course_deg: Option<f64>,
+    /// The altitude there that the crew has chosen. None: that of the plan, if it has one.
+    pub altitude: Option<AltitudeLimit>,
+}
 
 /// The leg that is flown.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ActiveLeg {
     leg: PlanLeg,
     from: Option<LatLon>,
+    direct: Option<Direct>,
+    /// The leg the plan goes on with, when this one is not in the plan itself.
+    then: Option<LegId>,
 }
 
 impl ActiveLeg {
-    /// The leg as it is flown. It has the number of the one in the plan.
+    /// The leg as it is flown. It has the number of the one in the plan, if it is one.
     #[must_use]
     pub const fn leg(&self) -> &PlanLeg {
         &self.leg
@@ -34,6 +51,21 @@ impl ActiveLeg {
     #[must_use]
     pub const fn from(&self) -> Option<LatLon> {
         self.from
+    }
+
+    /// Its course where it begins and its length, as it is flown. They differ from those in the
+    /// plan when it began at the aircraft, or when the leg before it has changed since. Without a
+    /// known beginning only a course is told that the leg has by itself.
+    #[must_use]
+    pub fn figures(&self) -> LegFigures {
+        let before = self.from.map_or(Before::Unknown, Before::Place);
+        self.leg.figures(before)
+    }
+
+    /// How its point is flown direct to. None: it is flown as the plan has it.
+    #[must_use]
+    pub const fn direct(&self) -> Option<Direct> {
+        self.direct
     }
 }
 
@@ -57,29 +89,13 @@ pub struct Here {
     pub at: Option<LatLon>,
 }
 
-/// What the crew can ask of a plan that is flown.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum PlanCommand {
-    /// Flies this leg of the plan, whichever is flown now.
-    Activate(LegId),
-}
-
-/// A change that was decided.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum PlanChange {
-    /// The leg at this place becomes the active one.
-    Fly {
-        /// The place in the plan.
-        place: usize,
-        /// Where the aircraft is.
-        here: Option<LatLon>,
-    },
-}
-
 /// A plan and the leg of it that is flown.
 ///
-/// The active leg is known by its number. It stays the active one when others come or go before
-/// it. When a change takes it out itself, the leg that comes to its place is flown.
+/// The active leg is known by its number, and stays the active one when others come or go before
+/// it. When a change takes it out itself, a new leg to the same point in the same part of the plan
+/// becomes the active one: a procedure was loaded again. Without such a leg the deck's rule
+/// decides, [`ActiveRemoved`](crate::ActiveRemoved). The plan then goes on with the next leg of
+/// that part that is still there, or else with the first one where the part lies.
 ///
 /// It gives the numbers of its legs. Each navigation of a unit, and each of another unit that
 /// shares the plan, needs a [`UnitNumber`] of its own, so that no two legs have one number.
@@ -91,7 +107,8 @@ pub struct Navigation<const LEGS: usize> {
 }
 
 impl<const LEGS: usize> Navigation<LEGS> {
-    /// Without legs, for a plan that is worked by `rules`. It is as large as its [`Plan`]: make it in a static, or behind a pointer.
+    /// Without legs, for a plan that is worked by `rules`. It is as large as its [`Plan`]: make
+    /// it in a static, or behind a pointer.
     #[must_use]
     pub const fn new(rules: PlanRules, unit: UnitNumber) -> Self {
         Self {
@@ -108,8 +125,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
     }
 
     /// Lets `change` work on the plan with the numbers for new legs, and finds the active leg
-    /// again. When it is gone, the one at its place is flown, from `here` where nothing before it
-    /// tells where it begins.
+    /// again. For what is no [`PlanCommand`], such as loading a procedure.
     ///
     /// # Errors
     ///
@@ -119,10 +135,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
         here: Here,
         change: impl FnOnce(&mut Plan<LEGS>, &mut Numbers) -> Result<T, PlanRefusal>,
     ) -> Result<T, PlanRefusal> {
-        let was_at = self.active_place();
+        let was = self.stand();
         let done = change(&mut self.plan, &mut self.numbers);
         // Also after a refusal: something may have been done before it.
-        self.follow(was_at, here);
+        self.follow(was, here);
         done
     }
 
@@ -132,38 +148,49 @@ impl<const LEGS: usize> Navigation<LEGS> {
         self.active.as_ref()
     }
 
-    /// The place of the active leg in the plan.
+    /// The place of the active leg in the plan. None also when a point outside it is flown to.
     #[must_use]
     pub fn active_place(&self) -> Option<usize> {
         self.plan.place_of(self.active.as_ref()?.leg.id())
+    }
+
+    /// The first place that is still ahead. None when the plan does not go on behind the active
+    /// leg, because a point outside it was chosen.
+    fn first_ahead(&self) -> Option<usize> {
+        let active = self.active.as_ref()?;
+        let Some(place) = self.active_place() else {
+            return self.plan.place_of(active.then?);
+        };
+        // Flown direct to its fix, a hold itself is still ahead.
+        let is_ahead = !active.leg.is_hold() && self.plan.legs().get(place)?.is_hold();
+        Some(place.saturating_add(usize::from(!is_ahead)))
     }
 
     /// The place of the leg that follows the active one. One that ends where the active one does
     /// leads nowhere and is passed over, unless it is a hold.
     #[must_use]
     pub fn next_place(&self) -> Option<usize> {
-        let active = self.active_place()?;
+        let ahead = self.first_ahead()?;
         let end = self.active.as_ref()?.leg.ends_at();
         let is_new = |leg: &PlanLeg| {
-            let is_hold = matches!(leg.leg().path(), Path::Hold { .. });
             let ends = end.zip(leg.ends_at());
-            is_hold || ends.is_none_or(|(a, b)| a.ident != b.ident || a.at != b.at)
+            leg.is_hold() || ends.is_none_or(|(a, b)| a.ident != b.ident || a.at != b.at)
         };
-        let mut behind = self.plan.legs().iter().enumerate();
-        let next = behind.find(|(place, leg)| *place > active && is_new(leg));
+        let mut legs = self.plan.legs().iter().enumerate();
+        let next = legs.find(|(place, leg)| *place >= ahead && is_new(leg));
         next.map(|(place, _)| place)
     }
 
-    /// Where the leg at `place` stands. None when no leg is active, or the plan has no such
-    /// place.
+    /// Where the leg at `place` stands. None when no leg of the plan is flown or will be, or the
+    /// plan has no such place.
     #[must_use]
     pub fn progress(&self, place: usize) -> Option<Progress> {
-        let active = self.active_place()?;
+        let ahead = self.first_ahead()?;
         self.plan.legs().get(place)?;
-        Some(if place < active {
-            Progress::Behind
-        } else if place == active {
+        Some(if self.active_place() == Some(place) {
             Progress::Active
+        } else if place < ahead {
+            Progress::Behind
         } else if self.next_place() == Some(place) {
             Progress::Next
         } else {
@@ -183,89 +210,51 @@ impl<const LEGS: usize> Navigation<LEGS> {
     /// one, and along the plan from there. None for a leg behind, whose way is flown already.
     #[must_use]
     pub fn distance_to(&self, place: usize, here: Here) -> Option<Distance> {
-        let active = self.active_place()?;
-        if place < active || place >= self.plan.legs().len() {
+        let to_active = self.to_active(here);
+        if self.active_place() == Some(place) {
+            return Some(Distance::along(to_active.into_iter()));
+        }
+        let ahead = self.first_ahead()?;
+        let later = self.plan.legs().get(ahead..=place)?;
+        if later.is_empty() {
             return None;
         }
-        let behind = active.saturating_add(1);
-        let later = self.plan.figures().skip(behind);
-        let later = later.take(place.saturating_sub(active));
-        Some(Distance::along(
-            self.to_active(here).into_iter().chain(later),
-        ))
+        let before = Before::behind(&self.active.as_ref()?.leg);
+        let way = to_active.into_iter().chain(along_row(later, before));
+        Some(Distance::along(way))
     }
 
     /// The way that is left to the landing, or to the end of the plan once the missed approach is
-    /// flown. None when no leg is active.
+    /// flown. To a point outside the plan it is the way to that point. None when no leg is active.
     #[must_use]
     pub fn remaining(&self, here: Here) -> Option<Distance> {
-        let active = self.active_place()?;
-        let landing = Some(self.plan.to_landing().end).filter(|end| *end > active);
+        let to_active = self.to_active(here)?;
+        let ahead = self.first_ahead();
+        let now = self.active_place().or(ahead);
+        let landing = self.plan.to_landing().end;
+        let landing = Some(landing).filter(|end| now.is_some_and(|now| *end > now));
         let end = landing.unwrap_or(self.plan.legs().len());
-        self.distance_to(end.checked_sub(1)?, here)
+        let last = end.checked_sub(1).filter(|last| Some(*last) >= ahead);
+        let all = last.and_then(|last| self.distance_to(last, here));
+        Some(all.unwrap_or_else(|| Distance::along([to_active].into_iter())))
     }
 
-    /// The plan has changed: finds the active leg again, which `was_at` this place, or flies the
-    /// one that is there now.
-    fn follow(&mut self, was_at: Option<usize>, here: Here) {
-        let Some(old) = self.active.take() else {
-            return;
-        };
-        let there = self.plan.place_of(old.leg.id());
-        let leg = there.and_then(|there| self.plan.legs().get(there));
-        match (leg.map(PlanLeg::as_flown), was_at) {
-            // It began somewhere already: what stands before it now does not move its line.
-            (Some(leg), _) => self.active = Some(ActiveLeg { leg, ..old }),
-            (None, Some(place)) => self.fly(place, here.at),
-            (None, None) => {}
-        }
-    }
-
-    /// Flies the leg at `place`, or none where the plan has none.
+    /// Flies the leg at `place` as the plan has it, or none where the plan has none.
     fn fly(&mut self, place: usize, here: Option<LatLon>) {
         let legs = self.plan.legs();
-        let Some(leg) = legs.get(place).map(PlanLeg::as_flown) else {
-            return;
-        };
         let before = place.checked_sub(1).and_then(|before| legs.get(before));
-        let from = match leg.leg().path() {
-            Path::Track | Path::Arc { .. } => before.and_then(PlanLeg::known_end).or(here),
-            Path::Direct => here,
-            _ => None,
-        };
-        self.active = Some(ActiveLeg { leg, from });
-    }
-}
-
-impl<const LEGS: usize> Decide for Navigation<LEGS> {
-    type Command = PlanCommand;
-    type Given<'g> = Here;
-    type Change<'a> = PlanChange;
-    type Outcome = ();
-    type Refusal = PlanRefusal;
-
-    fn decide<'a>(
-        &self,
-        command: &'a PlanCommand,
-        given: &'a Here,
-    ) -> Result<PlanChange, PlanRefusal> {
-        match command {
-            PlanCommand::Activate(id) => {
-                let place = self.plan.place_of(*id).ok_or(PlanRefusal::NoSuchLeg)?;
-                if self.plan.places(Part::Origin).contains(&place) {
-                    return Err(PlanRefusal::BeginsThere);
-                }
-                Ok(PlanChange::Fly {
-                    place,
-                    here: given.at,
-                })
+        self.active = legs.get(place).map(PlanLeg::as_flown).map(|leg| {
+            let from = match leg.leg().path() {
+                Path::Track | Path::Arc { .. } => before.and_then(PlanLeg::known_end).or(here),
+                Path::Direct => here,
+                _ => None,
+            };
+            ActiveLeg {
+                leg,
+                from,
+                direct: None,
+                then: None,
             }
-        }
-    }
-
-    fn make(&mut self, change: Decided<PlanChange>) {
-        match change.into_change() {
-            PlanChange::Fly { place, here } => self.fly(place, here),
-        }
+        });
     }
 }

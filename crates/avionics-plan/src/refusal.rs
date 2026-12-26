@@ -25,6 +25,17 @@ pub enum PlanRefusal {
     NoSuchLeg,
     /// The plan begins with that leg: nothing is flown to it.
     BeginsThere,
-    /// A place is not on the Earth, or a leg lacks what it is flown by.
+    /// The legs of an approach from its final fix to the missed approach point cannot be taken
+    /// out one by one, and nothing can be put between those of an approach.
+    PartOfApproach,
+    /// That part of the plan is empty already.
+    NothingThere,
+    /// The leg ends at no point that can be flown to.
+    NoPoint,
+    /// It is not known where the aircraft is.
+    NoPosition,
+    /// Nothing is flown direct to.
+    NoDirect,
+    /// A place is not on the Earth, a figure is no number, or a leg lacks what it is flown by.
     NotSound,
 }

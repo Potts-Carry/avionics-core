@@ -77,6 +77,15 @@ impl Before {
     }
 }
 
+/// The figures of `legs` in a row behind what lies `before` them.
+pub(crate) fn along_row(legs: &[PlanLeg], mut before: Before) -> impl Iterator<Item = LegFigures> {
+    legs.iter().map(move |leg| {
+        let figures = leg.figures(before);
+        before = Before::behind(leg);
+        figures
+    })
+}
+
 impl PlanLeg {
     /// Its figures behind what lies `before`.
     pub(crate) fn figures(&self, before: Before) -> LegFigures {

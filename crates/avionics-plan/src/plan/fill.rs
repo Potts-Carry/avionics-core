@@ -77,10 +77,10 @@ impl<const LEGS: usize> Plan<LEGS> {
     ///
     /// # Errors
     ///
-    /// It is the point before it again, it is not on the Earth, or there is no room or no number
+    /// It is the point beside it again, it is not on the Earth, or there is no room or no number
     /// for its leg.
     pub fn add(&mut self, point: NavPoint, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
-        self.add_to(Part::Enroute, point, numbers)
+        self.insert(point, None, numbers)
     }
 
     /// Adds `point` before the departure, behind those that stand there already.
@@ -96,7 +96,9 @@ impl<const LEGS: usize> Plan<LEGS> {
         if self.departure.is_none() {
             return Err(PlanRefusal::NoDeparture);
         }
-        self.add_to(Part::BeforeDeparture, point, numbers)
+        let slot = self.slot_behind(Part::BeforeDeparture);
+        self.check_slot(slot, &point, numbers)?;
+        self.fill(slot, point, numbers)
     }
 
     /// Puts `procedure` with its `legs` where its kind belongs, in the place of the one of that
@@ -208,34 +210,6 @@ impl<const LEGS: usize> Plan<LEGS> {
         Ok(())
     }
 
-    fn add_to(
-        &mut self,
-        part: Part,
-        point: NavPoint,
-        numbers: &mut Numbers,
-    ) -> Result<(), PlanRefusal> {
-        if !point.at.is_on_earth() {
-            return Err(PlanRefusal::NotSound);
-        }
-        let at = self.places(part).end;
-        // Procedures stay whole, so the crew may well begin at the point where one ends.
-        let before = at.checked_sub(1).and_then(|before| self.legs.get(before));
-        let is_loose = |leg: &&PlanLeg| {
-            let loose = [Part::Origin, Part::BeforeDeparture, Part::Enroute];
-            loose.contains(&leg.part())
-        };
-        let before = before.filter(is_loose).and_then(PlanLeg::point);
-        if before.is_some_and(|there| there.ident == point.ident && there.at == point.at) {
-            return Err(PlanRefusal::SamePoint);
-        }
-        if self.legs.len() >= LEGS {
-            return Err(PlanRefusal::Full);
-        }
-        let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
-        let leg = PlanLeg::to(id, part, point);
-        self.legs.insert(at, leg).map_err(|_| PlanRefusal::Full)
-    }
-
     fn set_end(
         &mut self,
         part: Part,
@@ -262,7 +236,7 @@ impl<const LEGS: usize> Plan<LEGS> {
     }
 
     /// Brings the one leg of `part` up to its end, or takes it out.
-    fn put_end(&mut self, part: Part) -> Result<(), PlanRefusal> {
+    pub(super) fn put_end(&mut self, part: Part) -> Result<(), PlanRefusal> {
         let approaches = self.approach.is_some();
         let has_leg =
             part == Part::Origin || self.leads_to_destination(self.arrival.is_some(), approaches);
@@ -295,7 +269,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         }
     }
 
-    const fn loaded(&mut self, kind: ProcedureKind) -> &mut Option<LoadedProcedure> {
+    pub(super) const fn loaded(&mut self, kind: ProcedureKind) -> &mut Option<LoadedProcedure> {
         match kind {
             ProcedureKind::Departure => &mut self.departure,
             ProcedureKind::Arrival => &mut self.arrival,

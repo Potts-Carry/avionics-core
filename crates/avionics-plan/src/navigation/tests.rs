@@ -8,7 +8,13 @@ use avionics_base::legs::{Code, Given, Leg, Path};
 use avionics_base::navdata::{ProcedureKind, ProcedureLeg};
 
 use crate::plan::tests::{RULES, airport, approach_legs, fix, leg, procedure};
-use crate::{Here, LegId, Navigation, Numbers, PlanCommand, PlanRefusal, Progress, UnitNumber};
+use crate::{
+    Here, LegId, Navigation, Numbers, PlanCommand, PlanRefusal, PlanRules, Progress, UnitNumber,
+};
+
+mod direct;
+mod edits;
+mod replaced;
 
 type Small = Navigation<12>;
 
@@ -22,7 +28,11 @@ fn at(lat_deg: f64) -> Here {
 
 /// From AAAA at the equator over ONE and TWO to BBBB four degrees north of it.
 fn small() -> Small {
-    let mut flown = Small::new(RULES, UnitNumber::ONLY);
+    small_by(RULES)
+}
+
+fn small_by(rules: PlanRules) -> Small {
+    let mut flown = Small::new(rules, UnitNumber::ONLY);
     let filled = flown.change(NOWHERE, |plan, numbers| {
         plan.set_origin(Some(airport("AAAA", 0.0)), numbers)?;
         plan.set_destination(Some(airport("BBBB", 4.0)), numbers)?;
@@ -39,7 +49,8 @@ fn id(flown: &Small, place: usize) -> LegId {
 
 fn activate(flown: &mut Small, place: usize, here: Here) {
     let command = PlanCommand::Activate(id(flown, place));
-    carry_out(flown, &command, &here).unwrap();
+    let outcome = carry_out(flown, &command, &here).unwrap();
+    assert!(!outcome.plan_changed);
     assert_eq!(flown.active_place(), Some(place));
 }
 
@@ -244,8 +255,28 @@ fn what_takes_the_place_of_the_active_leg_is_flown() {
     let active = flown.active().unwrap();
     assert_eq!(&*active.leg().point().unwrap().ident, "IAFIX");
     assert_eq!(active.from(), Some(LatLon::new(2.0, 0.0)));
-    // Another approach that is too short to have a leg there leaves nothing to fly.
+    // Another approach without that point is begun at its first fix.
     activate(&mut flown, 6, NOWHERE);
     load(&mut flown, "R18", &legs[..2]);
-    assert!(flown.active().is_none());
+    assert_eq!(flown.active_place(), Some(3));
+}
+
+#[test]
+fn the_active_leg_has_its_own_course_and_length() {
+    let mut flown = small();
+    activate(&mut flown, 2, NOWHERE);
+    let figures = flown.active().unwrap().figures();
+    close(figures.course_deg.unwrap(), 0.0);
+    close(figures.nm.unwrap(), degree_nm());
+    // A point that is put before it changes the plan's figures of it, and not its line.
+    let east = crate::plan::tests::point("EAST", avionics_base::navdata::PointKind::Fix, 1.0, 1.0);
+    let before = Some(id(&flown, 2));
+    flown
+        .change(NOWHERE, |plan, numbers| plan.insert(east, before, numbers))
+        .unwrap();
+    assert_eq!(flown.active_place(), Some(3));
+    let in_plan = flown.plan().figures().nth(3).unwrap();
+    let course = LatLon::new(1.0, 1.0).course_deg(LatLon::new(2.0, 0.0));
+    close(in_plan.course_deg.unwrap(), course);
+    assert_eq!(flown.active().unwrap().figures(), figures);
 }

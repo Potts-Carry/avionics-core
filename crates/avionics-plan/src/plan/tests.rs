@@ -10,7 +10,7 @@ use avionics_base::navdata::{
     ApproachGuidance, FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg,
 };
 
-use crate::{DestinationLeg, LegId, PlanRules, UnitNumber};
+use crate::{ActiveRemoved, DestinationLeg, LegId, PlanRules, UnitNumber};
 use crate::{EndRunway, LoadedProcedure, Numbers, Part, Plan, PlanEnd, PlanLeg, PlanRefusal};
 
 mod distances;
@@ -21,6 +21,7 @@ type Small = Plan<12>;
 
 pub(crate) const RULES: PlanRules = PlanRules {
     destination: DestinationLeg::GivesWay,
+    active_removed: ActiveRemoved::NextLeg,
 };
 
 pub(crate) fn numbers() -> Numbers {
@@ -61,6 +62,7 @@ pub(crate) fn procedure(kind: ProcedureKind, airport: &str, key: &str) -> Loaded
         guidance: ApproachGuidance::Lpv,
         transition: None,
         runway: None,
+        is_changed: false,
     }
 }
 
@@ -109,7 +111,7 @@ fn small_by(rules: PlanRules, numbers: &mut Numbers) -> Small {
     plan
 }
 
-fn idents<const LEGS: usize>(plan: &Plan<LEGS>) -> Vec<&str> {
+pub(crate) fn idents<const LEGS: usize>(plan: &Plan<LEGS>) -> Vec<&str> {
     let ident = |leg: &'_ PlanLeg| leg.point().map(|point| point.ident);
     assert!(plan.legs().iter().all(|leg| ident(leg).is_some()));
     let points = plan.legs().iter().filter_map(PlanLeg::point);

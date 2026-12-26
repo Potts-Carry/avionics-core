@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! Points put into a plan by hand, and legs taken out of it.
+//!
+//! What is asked is first looked at, which gives a [`Slot`] or a [`Removal`] or a refusal, and
+//! then done.
+
+use avionics_base::navdata::{FixRole, NavPoint, ProcedureKind};
+
+use super::Plan;
+use crate::leg::{Part, PlanLeg};
+use crate::numbers::{LegId, Numbers};
+use crate::refusal::PlanRefusal;
+
+/// Where a new leg goes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Slot {
+    place: usize,
+    part: Part,
+}
+
+/// What goes out.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Removal {
+    /// One leg.
+    Leg {
+        /// Its place.
+        place: usize,
+        /// Its part.
+        part: Part,
+    },
+    /// A part with all that belongs to it.
+    Part(Part),
+}
+
+impl<const LEGS: usize> Plan<LEGS> {
+    /// Puts `point` before the leg `before`, or at the end of the enroute part.
+    ///
+    /// Before the first leg of a departure it comes into the part before that, and before what
+    /// follows the enroute part to the end of that part. Within a departure or an arrival, and
+    /// behind an arrival, it becomes a leg of the procedure, which is a changed one then.
+    ///
+    /// # Errors
+    ///
+    /// The plan has no such leg or begins with it, it is within an approach or before one that
+    /// follows the destination, the point would stand beside itself, it is not on the Earth, or
+    /// there is no room or no number for its leg.
+    pub fn insert(
+        &mut self,
+        point: NavPoint,
+        before: Option<LegId>,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let slot = self.slot(&point, before, numbers)?;
+        self.fill(slot, point, numbers)
+    }
+
+    /// Takes the leg `id` out. The last leg of a procedure takes the procedure along, and the leg
+    /// at an end of the plan that end.
+    ///
+    /// It can leave a point beside itself. The leg between them has no length.
+    ///
+    /// # Errors
+    ///
+    /// The plan has no such leg, it is one of the final course of an approach, or a procedure
+    /// belongs to that end of the plan.
+    pub fn remove(&mut self, id: LegId) -> Result<(), PlanRefusal> {
+        let removal = self.removal(id)?;
+        self.take_out(removal)
+    }
+
+    /// Takes out all of `part`: its procedure, its end or the points of the crew. Points that
+    /// stood before a departure then begin the enroute part.
+    ///
+    /// # Errors
+    ///
+    /// It is empty, or a procedure belongs to that end of the plan.
+    pub fn remove_part(&mut self, part: Part) -> Result<(), PlanRefusal> {
+        let removal = self.removal_of(part)?;
+        self.take_out(removal)
+    }
+
+    /// Where `point` would go.
+    pub(crate) fn slot(
+        &self,
+        point: &NavPoint,
+        before: Option<LegId>,
+        numbers: &Numbers,
+    ) -> Result<Slot, PlanRefusal> {
+        let slot = match before {
+            Some(id) => self.slot_before(id)?,
+            None => self.slot_behind(Part::Enroute),
+        };
+        self.check_slot(slot, point, numbers)?;
+        Ok(slot)
+    }
+
+    /// At the end of `part`.
+    pub(super) fn slot_behind(&self, part: Part) -> Slot {
+        let place = self.places(part).end;
+        Slot { place, part }
+    }
+
+    pub(super) fn check_slot(
+        &self,
+        slot: Slot,
+        point: &NavPoint,
+        numbers: &Numbers,
+    ) -> Result<(), PlanRefusal> {
+        if !point.at.is_on_earth() {
+            return Err(PlanRefusal::NotSound);
+        }
+        let is_beside = |place: Option<usize>| {
+            let leg = place.and_then(|place| self.legs.get(place));
+            // Procedures stay whole, so the crew may well begin at the point where one ends.
+            let leg = leg.filter(|leg| leg.part() == slot.part || is_loose(leg.part()));
+            let there = leg.and_then(PlanLeg::point);
+            there.is_some_and(|there| there.ident == point.ident && there.at == point.at)
+        };
+        if is_beside(slot.place.checked_sub(1)) || is_beside(Some(slot.place)) {
+            return Err(PlanRefusal::SamePoint);
+        }
+        if self.legs.len() >= LEGS {
+            return Err(PlanRefusal::Full);
+        }
+        if !numbers.has(1) {
+            return Err(PlanRefusal::NoNumber);
+        }
+        Ok(())
+    }
+
+    fn slot_before(&self, id: LegId) -> Result<Slot, PlanRefusal> {
+        let place = self.place_of(id).ok_or(PlanRefusal::NoSuchLeg)?;
+        let leg = self.legs.get(place).ok_or(PlanRefusal::NoSuchLeg)?;
+        let is_first = self.places(leg.part()).start == place;
+        let behind = place
+            .checked_sub(1)
+            .and_then(|before| self.legs.get(before));
+        let part = match leg.part() {
+            Part::Origin => return Err(PlanRefusal::BeginsThere),
+            Part::BeforeDeparture | Part::Enroute => leg.part(),
+            Part::Departure | Part::Arrival if !is_first => leg.part(),
+            Part::Departure => Part::BeforeDeparture,
+            Part::Approach if !is_first => return Err(PlanRefusal::PartOfApproach),
+            Part::Arrival | Part::Destination | Part::Approach => match behind.map(PlanLeg::part) {
+                Some(Part::Arrival) => Part::Arrival,
+                Some(Part::Destination) => return Err(PlanRefusal::PartOfApproach),
+                _ => Part::Enroute,
+            },
+        };
+        Ok(Slot { place, part })
+    }
+
+    pub(crate) fn fill(
+        &mut self,
+        slot: Slot,
+        point: NavPoint,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
+        let leg = PlanLeg::to(id, slot.part, point);
+        let done = self.legs.insert(slot.place, leg);
+        self.mark_changed(slot.part);
+        done.map_err(|_| PlanRefusal::Full)
+    }
+
+    /// What goes out with the leg `id`.
+    pub(crate) fn removal(&self, id: LegId) -> Result<Removal, PlanRefusal> {
+        let place = self.place_of(id).ok_or(PlanRefusal::NoSuchLeg)?;
+        let leg = self.legs.get(place).ok_or(PlanRefusal::NoSuchLeg)?;
+        let part = leg.part();
+        if part == Part::Approach && self.is_on_final_course(place) {
+            return Err(PlanRefusal::PartOfApproach);
+        }
+        if self.places(part).len() > 1 {
+            Ok(Removal::Leg { place, part })
+        } else {
+            self.removal_of(part)
+        }
+    }
+
+    /// What goes out with `part`.
+    pub(crate) fn removal_of(&self, part: Part) -> Result<Removal, PlanRefusal> {
+        let is_bound = match part {
+            Part::Origin => self.departure.is_some(),
+            Part::Destination => self.arrival.is_some() || self.approach.is_some(),
+            _ => false,
+        };
+        if is_bound {
+            return Err(PlanRefusal::HasProcedure);
+        }
+        if self.places(part).is_empty() {
+            return Err(PlanRefusal::NothingThere);
+        }
+        Ok(Removal::Part(part))
+    }
+
+    pub(crate) fn take_out(&mut self, removal: Removal) -> Result<(), PlanRefusal> {
+        let part = match removal {
+            Removal::Leg { place, part } => {
+                let gone = self.legs.remove(place);
+                self.mark_changed(part);
+                return gone.map(drop).ok_or(PlanRefusal::NoSuchLeg);
+            }
+            Removal::Part(part) => part,
+        };
+        self.legs.retain(|leg| leg.part() != part);
+        match part {
+            Part::Origin => self.origin = None,
+            Part::Destination => self.destination = None,
+            Part::BeforeDeparture | Part::Enroute => {}
+            Part::Departure => {
+                self.departure = None;
+                let places = self.places(Part::BeforeDeparture);
+                let legs = self.legs.get_mut(places).unwrap_or_default();
+                legs.iter_mut().for_each(PlanLeg::join_enroute);
+            }
+            Part::Arrival => self.arrival = None,
+            Part::Approach => self.approach = None,
+        }
+        // The leg to the destination may come back. The legs that went have left room for it.
+        self.put_end(Part::Destination)
+    }
+
+    /// The leg at `place` is one from the final fix to the missed approach point.
+    fn is_on_final_course(&self, place: usize) -> bool {
+        let of = |role| self.legs.iter().position(|leg| leg.role() == role);
+        match (of(FixRole::Final), of(FixRole::MissedApproachPoint)) {
+            (Some(first), Some(last)) => (first..=last).contains(&place),
+            (Some(only), None) | (None, Some(only)) => only == place,
+            (None, None) => false,
+        }
+    }
+
+    const fn mark_changed(&mut self, part: Part) {
+        let procedure = match part {
+            Part::Departure => self.loaded(ProcedureKind::Departure),
+            Part::Arrival => self.loaded(ProcedureKind::Arrival),
+            Part::Approach => self.loaded(ProcedureKind::Approach),
+            _ => return,
+        };
+        if let Some(procedure) = procedure {
+            procedure.is_changed = true;
+        }
+    }
+}
+
+/// Legs of `part` stand alone, and none of a procedure.
+const fn is_loose(part: Part) -> bool {
+    matches!(
+        part,
+        Part::Origin | Part::BeforeDeparture | Part::Enroute | Part::Destination
+    )
+}
