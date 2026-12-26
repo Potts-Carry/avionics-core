@@ -28,6 +28,10 @@ pub enum UnitKind {
     Com,
     /// A radio to navigate by.
     Nav,
+    /// What measures the distance to a station.
+    Dme,
+    /// What hears the marker beacons.
+    MarkerReceiver,
     /// What answers the radar.
     Transponder,
     /// What the crew hears and speaks through.

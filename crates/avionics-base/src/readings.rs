@@ -12,6 +12,7 @@ mod message;
 mod position;
 mod quantity;
 mod reading;
+mod signal;
 #[cfg(test)]
 mod tests;
 mod told;
@@ -27,10 +28,11 @@ pub use equipment::{
 pub use message::{Axis, Message, Part, Source, Told, Unit, UnitKind};
 pub use position::{Position, Variation};
 pub use quantity::{
-    Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities,
-    InchesOfMercury, Kilohertz, Knots, Mach, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch,
-    Quantity, RevolutionsPerMinute, SecondsOfDay, Share, Volts,
+    Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, FullScales,
+    Gravities, InchesOfMercury, Kilohertz, Knots, Mach, NauticalMiles, Percent, Pounds,
+    PoundsPerHour, PoundsPerSquareInch, Quantity, RevolutionsPerMinute, SecondsOfDay, Share, Volts,
 };
 pub use reading::{Fact, Failure, Range, Reading, State};
+pub use signal::{Deflection, Dme, Heard, Markers, NavSignal};
 pub use told::{AirData, Attitude, Heading, Track};
 pub use utc::{Day, Utc};

@@ -22,6 +22,8 @@ pub enum Kind {
     Controls,
     /// What is known of a display.
     Display,
+    /// What the receivers hear of the stations on the ground.
+    Signal,
     /// What a radio is tuned to, how a transponder is set, what a bus gives, and the
     /// engines, tanks and batteries.
     Equipment,
@@ -40,13 +42,14 @@ pub struct Limits {
 
 impl Kind {
     /// Every kind.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Attitude,
         Self::Heading,
         Self::AirData,
         Self::Position,
         Self::Controls,
         Self::Display,
+        Self::Signal,
         Self::Equipment,
     ];
 
@@ -55,7 +58,7 @@ impl Kind {
     pub const fn limits(self) -> Limits {
         let [new_after, no_data_after, failed_after] = match self {
             Self::Attitude | Self::Heading => [20, 250, 500],
-            Self::AirData | Self::Controls | Self::Display => [20, 500, 1_000],
+            Self::AirData | Self::Controls | Self::Display | Self::Signal => [20, 500, 1_000],
             Self::Position | Self::Equipment => [1_000, 2_000, 4_000],
         };
         Limits {
