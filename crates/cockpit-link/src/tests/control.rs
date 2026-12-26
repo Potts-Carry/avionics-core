@@ -8,7 +8,7 @@ use super::*;
 use crate::{Control, Direction, Key, Ring, TwoRings};
 
 /// Every control that is known here.
-fn all() -> Vec<Control> {
+pub(super) fn all() -> Vec<Control> {
     let rings = [Ring::Large, Ring::Small];
     let knobs = TwoRings::ALL
         .into_iter()
