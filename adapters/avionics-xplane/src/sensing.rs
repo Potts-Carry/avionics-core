@@ -17,6 +17,7 @@
 //! | place, height and vertical speed over the sea | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
 //! | frequencies | the radio itself | yes |
+//! | code, mode, answers and identification | the transponder itself | yes |
 //! | volts and load | the bus | yes |
 //! | on the ground | the switches on the wheels | yes |
 //! | pitch trim | its own sensor | yes |
@@ -54,12 +55,13 @@ mod attitude;
 #[cfg(test)]
 pub(crate) use attitude::upward_m_s2;
 mod powerplant;
+mod transponder;
 
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Bus, Failure, Feet, Heading, Kilohertz, Message, Part, Position,
-    Quantity, Radio, Range, Reading, Readings, Track, Unit, UnitKind, Variation,
+    Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit, UnitKind, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -88,6 +90,7 @@ pub struct Sensed {
     variation: Option<Message<Variation>>,
     airframe: Option<Message<Airframe>>,
     radios: Vec<Message<Radio>>,
+    transponder: Option<Message<Transponder>>,
     buses: Vec<Message<Bus>>,
     powerplant: powerplant::Heard,
 }
@@ -105,6 +108,7 @@ impl Sensed {
             position: self.position.as_slice(),
             airframe: self.airframe,
             radios: &self.radios,
+            transponders: self.transponder.as_slice(),
             buses: &self.buses,
             engines: &self.powerplant.engines,
             cylinders: &self.powerplant.cylinders,
@@ -185,6 +189,11 @@ impl Sensors {
             variation: receives.then(|| self.variation(record, at)),
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
             radios: self.radios(record, at),
+            transponder: self.installation.transponder.then(|| {
+                let is_fed = has_power(record, supplies.transponder);
+                let says = transponder::transponder(record, is_fed);
+                message(one(UnitKind::Transponder), says)
+            }),
             buses: self.buses(record, at),
             powerplant: if has_power(record, supplies.engine_interface) {
                 powerplant::hear(record, at, powerplant, ranges)
