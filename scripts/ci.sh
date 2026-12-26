@@ -33,6 +33,8 @@ gate cargo check --locked -p avionics-base -p avionics-systems --target thumbv7e
 # Nothing in the core allocates.
 gate cargo build --locked -p no-allocator --target thumbv7em-none-eabihf
 gate cargo clippy --locked --workspace --all-targets -- -D warnings
+# The stand-in for X-Plane as others get it, without the tests around it.
+gate cargo clippy --locked -p avionics-xplane --features stand-in -- -D warnings
 if [ -n "$slow_maps" ]; then
     gate cargo test --locked --workspace --all-targets --exclude sim-glass-view --exclude frame-picture
 else
@@ -48,7 +50,7 @@ fi
 gate env RUST_TEST_THREADS=1 cargo test --locked -p sim-glass-view -p frame-picture --all-targets
 # Examples are no target. Those of the base show what must not compile, that of the recordings the
 # bytes of a digest.
-gate cargo test --locked -p avionics-base -p avionics-record -p avionics-xplane --doc
+gate cargo test --locked -p avionics-base -p avionics-record -p avionics-xplane --features avionics-xplane/stand-in --doc
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --release --workspace
 if [ -z "$slow_maps" ]; then

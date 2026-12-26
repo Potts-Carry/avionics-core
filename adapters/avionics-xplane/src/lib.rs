@@ -35,6 +35,8 @@
 //! What X-Plane does not have it sends as zero, without a word. A dataref that an aircraft
 //! lacks can therefore not be told from one that reads nothing, and the installation says what
 //! is fitted.
+//!
+//! With the feature `stand-in` there is a stand-in for X-Plane, for the tests of a program.
 
 mod datarefs;
 mod dials;
@@ -44,7 +46,7 @@ mod link;
 mod moments;
 mod record;
 mod sensing;
-#[cfg(test)]
+#[cfg(any(test, feature = "stand-in"))]
 mod stand_in;
 #[cfg(test)]
 mod tests;
@@ -57,4 +59,6 @@ pub use installation::{Installation, Ranges};
 pub use link::PATIENCE;
 pub use record::Record;
 pub use sensing::{Sensed, Sensors};
+#[cfg(any(test, feature = "stand-in"))]
+pub use stand_in::{StandIn, StandInError};
 pub use xplane::{LATE, STANDS_STILL, Simulation, Turn, XPlane};

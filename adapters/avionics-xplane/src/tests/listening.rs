@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! X-Plane, as a stand-in, heard over the network of this computer.
 
+use std::net::UdpSocket;
 use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
@@ -10,8 +11,7 @@ use avionics_base::step::{Events, Pacer};
 use avionics_base::time::Time;
 
 use super::{close, installation};
-use crate::stand_in::StandIn;
-use crate::{Change, LinkError, Sensed, Sensors, Simulation, Turn, XPlane};
+use crate::{Change, LinkError, Sensed, Sensors, Simulation, StandIn, StandInError, Turn, XPlane};
 
 const FRAME: Duration = Duration::from_millis(20);
 
@@ -54,7 +54,7 @@ struct Together {
 
 impl Together {
     fn start() -> Self {
-        let xplane = StandIn::start();
+        let xplane = StandIn::start().unwrap();
         let link = XPlane::open(xplane.address()).unwrap();
         let deck = Deck {
             pacer: Pacer::new(0),
@@ -100,8 +100,8 @@ impl Together {
 
     /// X-Plane sends what it has now.
     fn say(&mut self) -> Turn {
-        self.xplane.take();
-        self.xplane.send();
+        self.xplane.take().unwrap();
+        self.xplane.send().unwrap();
         self.wait(FRAME)
     }
 
@@ -232,8 +232,8 @@ fn a_coarse_clock_is_no_pause_and_costs_no_time() {
         for _ in 0..3_000 {
             together.xplane.altitude_ft += 0.045;
             together.xplane.fly(0.0045);
-            together.xplane.take();
-            together.xplane.send();
+            together.xplane.take().unwrap();
+            together.xplane.send().unwrap();
             let turn = together.wait(Duration::from_micros(4_500));
             assert_eq!(turn.simulation, Simulation::Flies);
         }
@@ -337,6 +337,37 @@ fn xplane_is_told_when_nobody_listens_any_more() {
     } = together;
     assert!(xplane.is_asked());
     drop(link);
-    xplane.take();
+    xplane.take().unwrap();
     assert!(!xplane.is_asked());
+}
+
+/// Whatever a program sends it by mistake is told, and the stand-in goes on.
+#[test]
+fn a_stand_in_refuses_what_is_no_request() {
+    let mut xplane = StandIn::start().unwrap();
+    let program = UdpSocket::bind("127.0.0.1:0").unwrap();
+    let mut unended = b"RREF\0".to_vec();
+    unended.resize(413, b'x');
+    let short = b"RREF\0\x01\0\0\0\0\0\0\0sim/time/paused\0";
+    for datagram in [&b"DREF\0"[..], b"RREF\0\x01", short, &unended] {
+        program.send_to(datagram, xplane.address()).unwrap();
+        let refused = xplane.take().unwrap_err();
+        let StandInError::NoRequest { length } = refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!(length, datagram.len());
+        xplane.take().unwrap();
+        assert!(!xplane.is_asked());
+    }
+}
+
+#[test]
+fn a_stand_in_has_radios_and_buses_that_work() {
+    let together = Together::flying();
+    let now = together.deck.now();
+    let readings = together.deck.readings();
+    let tuned = |index: usize| readings.radios[index].read_at(now).active;
+    close(tuned(0), 118_005.0);
+    close(tuned(3), 109_950.0);
+    close(readings.buses[0].read_at(now).volts, 28.0);
 }

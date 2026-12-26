@@ -8,6 +8,10 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# A stand-in for X-Plane, for the tests of a program that listens to one.
+stand-in = []
+
 [lints]
 workspace = true
 
