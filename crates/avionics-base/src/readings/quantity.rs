@@ -67,6 +67,10 @@ quantity! {
     Mach
 }
 quantity! {
+    /// A distance, nautical miles.
+    NauticalMiles
+}
+quantity! {
     /// A height, feet.
     Feet
 }
@@ -96,6 +100,10 @@ quantity! {
     fn exists(value: f64) -> bool {
         (-1.0..=1.0).contains(&value)
     }
+}
+quantity! {
+    /// How far a needle is moved, in parts of its full scale. It can be more than all of it.
+    FullScales
 }
 quantity! {
     /// A speed of rotation, revolutions a minute.
