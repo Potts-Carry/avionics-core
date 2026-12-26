@@ -72,6 +72,11 @@ impl Link {
         })
     }
 
+    /// What is fitted in the aircraft.
+    pub(crate) const fn fitted(&self) -> &Installation {
+        &self.fitted
+    }
+
     /// Sends some of what is still to be asked, and asks for everything again if X-Plane has
     /// sent no whole record for long.
     fn ask(&mut self, now: Instant, deaf: bool) {
@@ -85,11 +90,16 @@ impl Link {
         self.send(&some);
     }
 
+    /// Sends `datagrams` once. What is lost is not said again.
+    pub(crate) fn write(&mut self, datagrams: &[Vec<u8>]) {
+        self.send(datagrams);
+    }
+
     fn send(&mut self, datagrams: &[Vec<u8>]) {
         for datagram in datagrams {
             match self.socket.send_to(datagram, self.xplane) {
                 Ok(_) => self.told = false,
-                // It is all said again before long.
+                // What is asked for is asked for again before long.
                 Err(error) if !self.told => {
                     warn!(%error, "X-Plane cannot be reached");
                     self.told = true;

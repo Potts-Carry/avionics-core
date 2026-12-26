@@ -73,6 +73,12 @@ pub enum StandInError {
         /// Its length.
         length: usize,
     },
+    /// Somebody writes what no deck is to write.
+    #[error("{path} is not to be written")]
+    NotWritten {
+        /// The dataref.
+        path: String,
+    },
 }
 
 /// A stand-in for X-Plane, with an aircraft in it that keeps its pitch and its bank, over a
@@ -111,6 +117,8 @@ pub struct StandIn {
     /// The datarefs that were asked for by number, and by whom.
     asked: BTreeMap<u32, String>,
     from: Option<SocketAddr>,
+    /// What was written to it, in the order in which it came.
+    pub written: Vec<(String, f32)>,
     /// Requests it is still to lose.
     pub loses: usize,
     /// How long the flight has lasted, seconds.
@@ -147,6 +155,7 @@ impl StandIn {
             answers: UdpSocket::bind("127.0.0.1:0")?,
             asked: BTreeMap::new(),
             from: None,
+            written: Vec::new(),
             loses: 0,
             clock_s: 40.0,
             altitude_ft: 3_000.0,
@@ -221,6 +230,15 @@ impl StandIn {
             let datagram = buffer.get(..length).unwrap_or_default();
             if datagram == LAST {
                 return refused.map_or(Ok(()), Err);
+            }
+            if let Some((path, value)) = written(datagram) {
+                if is_a_frequency(&path) {
+                    self.written.push((path.clone(), value));
+                    self.set(&path, value);
+                } else {
+                    refused = Some(StandInError::NotWritten { path });
+                }
+                continue;
             }
             let Some(request) = Request::read(datagram) else {
                 refused = Some(StandInError::NoRequest { length });
@@ -356,6 +374,22 @@ impl Request {
             path: path.to_owned(),
         })
     }
+}
+
+/// The dataref that is written, and its value. None when X-Plane would not take it for that.
+fn written(datagram: &[u8]) -> Option<(String, f32)> {
+    let rest = datagram.strip_prefix(b"DREF\0")?;
+    let (value, path) = rest.split_first_chunk()?;
+    let path = CStr::from_bytes_until_nul(path).ok()?.to_str().ok()?;
+    (datagram.len() == 509).then(|| (path.to_owned(), f32::from_le_bytes(*value)))
+}
+
+/// Whether the dataref at `path` is a frequency of one of the radios. Only they are written.
+fn is_a_frequency(path: &str) -> bool {
+    let mut parts = RADIOS.iter().flat_map(|(radio, index, _)| {
+        [Part::Active, Part::Standby].map(|part| radio.of(part, *index))
+    });
+    parts.any(|its| its == path)
 }
 
 fn received(socket: &UdpSocket, buffer: &mut [u8]) -> Result<(usize, SocketAddr), Error> {

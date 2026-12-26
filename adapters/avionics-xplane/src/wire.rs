@@ -6,6 +6,8 @@
 
 /// Bytes of the path in a request.
 const ASKED: usize = 400;
+/// Bytes of the path in what is written.
+const WRITTEN: usize = 500;
 /// Bytes before the first value, and of a value with its number.
 const HEAD: usize = 5;
 const PAIR: usize = 8;
@@ -17,6 +19,14 @@ pub(crate) fn ask(path: &str, index: usize, per_s: u32) -> Vec<u8> {
     datagram.extend(per_s.to_le_bytes());
     datagram.extend(u32::try_from(index).unwrap_or(u32::MAX).to_le_bytes());
     pad(&mut datagram, path, ASKED);
+    datagram
+}
+
+/// Gives the dataref `path` a `value`.
+pub(crate) fn write(path: &str, value: f32) -> Vec<u8> {
+    let mut datagram = b"DREF\0".to_vec();
+    datagram.extend(value.to_le_bytes());
+    pad(&mut datagram, path, WRITTEN);
     datagram
 }
 

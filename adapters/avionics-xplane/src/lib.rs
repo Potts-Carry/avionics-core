@@ -7,8 +7,12 @@
 //! frame: a [`Record`] is one datagram, so everything in it is of the same moment. [`XPlane`]
 //! listens on this computer alone, and [`Sensors`] make
 //! [`Readings`](avionics_base::readings::Readings) of a record, by what the deck says of its
-//! [`Installation`]. Nothing is written to X-Plane: the settings of the deck and its servos are
-//! to come beside it.
+//! [`Installation`].
+//!
+//! One thing is written to X-Plane, and only when a deck asks for it by [`XPlane::tune`]: the
+//! frequencies in use and waiting of the two radios of each kind. Nothing is written by itself,
+//! nothing while X-Plane is silent or shows what is past, and nothing is written twice. The other
+//! settings of the deck and its servos are to come beside it.
 //!
 //! ```no_run
 //! # use std::time::Instant;
@@ -51,11 +55,12 @@ mod stand_in;
 mod temperature;
 #[cfg(test)]
 mod tests;
+mod tuning;
 mod wire;
 mod xplane;
 
 pub use dials::Change;
-pub use error::{LinkError, RecordError};
+pub use error::{LinkError, RecordError, TuneError};
 pub use installation::{EngineSensors, Installation, Powerplant, Ranges};
 pub use link::PATIENCE;
 pub use record::Record;

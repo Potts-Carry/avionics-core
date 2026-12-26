@@ -7,6 +7,7 @@ mod listening;
 mod powerplant;
 mod reading;
 mod record;
+mod tuning;
 mod units;
 
 use std::collections::BTreeMap;
