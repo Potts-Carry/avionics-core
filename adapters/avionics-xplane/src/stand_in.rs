@@ -4,8 +4,12 @@
 //! simple aircraft in it.
 
 use std::collections::BTreeMap;
+use std::ffi::CStr;
+use std::io::{Error, ErrorKind};
 use std::net::{SocketAddr, UdpSocket};
 use std::time::Duration;
+
+use crate::datarefs::{Part, Radio};
 
 /// Far longer than a datagram takes on this computer.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -22,42 +26,97 @@ const FEET_PER_S2: f64 = 32.174;
 const FEET_PER_NM: f64 = 6_076.12;
 const FEET_PER_M: f64 = 1.0 / 0.3048;
 
-/// X-Plane running, with an aircraft in it that keeps its pitch and its bank, over a windless
-/// country at sea level's pressure.
+/// The frequencies of its radios: in use and waiting, in the units of X-Plane.
+const RADIOS: [(Radio, usize, [f32; 2]); 4] = [
+    (Radio::Com, 0, [118_005.0, 121_500.0]),
+    (Radio::Com, 1, [124_350.0, 119_100.0]),
+    (Radio::Nav, 0, [11_395.0, 11_230.0]),
+    (Radio::Nav, 1, [10_995.0, 11_170.0]),
+];
+
+/// Why the stand-in cannot go on.
+#[derive(Debug, thiserror::Error)]
+pub enum StandInError {
+    /// Its sockets on this computer do not work.
+    #[error("the stand-in for X-Plane cannot send or receive")]
+    Socket(#[from] Error),
+    /// It was sent something that X-Plane would not take for a request.
+    #[error("a datagram of {length} bytes is no request for a dataref")]
+    NoRequest {
+        /// Its length.
+        length: usize,
+    },
+}
+
+/// A stand-in for X-Plane, with an aircraft in it that keeps its pitch and its bank, over a
+/// windless country at sea level's pressure. Two radios of each kind and two buses work.
+///
+/// It does nothing by itself: a test lets it fly, take what it was asked for, and send. So a
+/// test does not hang on the clock of the computer.
+///
+/// ```
+/// use std::time::Instant;
+/// use avionics_xplane::{Simulation, StandIn, XPlane};
+///
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// let mut stand_in = StandIn::start()?;
+/// let mut xplane = XPlane::open(stand_in.address())?;
+/// let mut heard = Simulation::Silent;
+/// for _ in 0..400 {
+///     stand_in.fly(0.02);
+///     stand_in.take()?;
+///     stand_in.send()?;
+///     heard = xplane.turn_blocking(Instant::now())?.simulation;
+/// }
+/// assert_eq!(heard, Simulation::Flies);
+/// # Ok(())
+/// # }
+/// ```
 #[derive(Debug)]
-pub(crate) struct StandIn {
+pub struct StandIn {
     /// Those that are not named X-Plane does not have; it sends them as zero.
-    pub(crate) datarefs: BTreeMap<String, f32>,
+    datarefs: BTreeMap<String, f32>,
     /// It listens here, and answers from another port.
     listens: UdpSocket,
+    address: SocketAddr,
     answers: UdpSocket,
     /// The datarefs that were asked for by number, and by whom.
     asked: BTreeMap<u32, String>,
     from: Option<SocketAddr>,
     /// Requests it is still to lose.
-    pub(crate) loses: usize,
-    pub(crate) clock_s: f64,
-    pub(crate) altitude_ft: f64,
-    pub(crate) latitude_deg: f64,
+    pub loses: usize,
+    /// How long the flight has lasted, seconds.
+    pub clock_s: f64,
+    /// Altitude, feet.
+    pub altitude_ft: f64,
+    latitude_deg: f64,
     longitude_deg: f64,
     /// True heading, degrees.
-    pub(crate) heading_deg: f64,
-    pub(crate) roll_deg: f64,
-    pitch_deg: f64,
+    pub heading_deg: f64,
+    /// Bank, degrees, to the right. It turns by it.
+    pub roll_deg: f64,
+    /// Pitch, degrees. With 2 degrees it flies level.
+    pub pitch_deg: f64,
     /// What its two buses have.
-    pub(crate) volts: [f64; 2],
+    pub volts: [f64; 2],
     /// Its rate of turn, degrees per second.
     turn: f64,
 }
 
 impl StandIn {
-    pub(crate) fn start() -> Self {
-        let listens = UdpSocket::bind("127.0.0.1:0").unwrap();
-        listens.set_read_timeout(Some(PATIENCE)).unwrap();
+    /// It runs, and listens on this computer at a port that was free.
+    ///
+    /// # Errors
+    ///
+    /// When there is no socket to be had.
+    pub fn start() -> Result<Self, StandInError> {
+        let listens = UdpSocket::bind("127.0.0.1:0")?;
+        listens.set_read_timeout(Some(PATIENCE))?;
         let mut stand_in = Self {
             datarefs: BTreeMap::new(),
+            address: listens.local_addr()?,
             listens,
-            answers: UdpSocket::bind("127.0.0.1:0").unwrap(),
+            answers: UdpSocket::bind("127.0.0.1:0")?,
             asked: BTreeMap::new(),
             from: None,
             loses: 0,
@@ -71,82 +130,100 @@ impl StandIn {
             volts: [28.0; 2],
             turn: 0.0,
         };
+        for (radio, index, [active, standby]) in RADIOS {
+            stand_in.set(&radio.of(Part::Active, index), active);
+            stand_in.set(&radio.of(Part::Standby, index), standby);
+            stand_in.set(&radio.of(Part::Power, index), 1.0);
+        }
         stand_in.show();
-        stand_in
+        Ok(stand_in)
     }
 
     /// X-Plane is started again: it knows of nobody who asked.
-    pub(crate) fn start_again(&mut self) {
+    pub fn start_again(&mut self) {
         self.asked.clear();
         self.from = None;
         self.clock_s = 0.0;
         self.show();
     }
 
-    pub(crate) fn address(&self) -> SocketAddr {
-        self.listens.local_addr().unwrap()
+    /// Where it listens.
+    #[must_use]
+    pub const fn address(&self) -> SocketAddr {
+        self.address
     }
 
-    pub(crate) fn get(&self, path: &str) -> f32 {
+    /// The dataref at `path`, zero if it has none there.
+    #[must_use]
+    pub fn get(&self, path: &str) -> f32 {
         self.datarefs.get(path).copied().unwrap_or_default()
     }
 
-    pub(crate) fn set(&mut self, path: &str, value: f32) {
+    /// Gives the dataref at `path` a `value`. Those that follow from the flight, such as its
+    /// attitude, are written anew with every [`fly`](Self::fly).
+    pub fn set(&mut self, path: &str, value: f32) {
         self.datarefs.insert(path.to_owned(), value);
     }
 
     /// Whether anybody is sent datarefs.
-    pub(crate) fn is_asked(&self) -> bool {
+    #[must_use]
+    pub fn is_asked(&self) -> bool {
         !self.asked.is_empty()
     }
 
     /// Takes all that was sent until now. A datagram may still be on its way when it has been
     /// sent, but one of its own comes behind it.
-    pub(crate) fn take(&mut self) {
+    ///
+    /// # Errors
+    ///
+    /// When nothing can be received, or something was no request. All the others are taken then.
+    pub fn take(&mut self) -> Result<(), StandInError> {
         let mut buffer = [0; 1_024];
-        self.answers.send_to(LAST, self.address()).unwrap();
+        let mut refused = None;
+        self.answers.send_to(LAST, self.address)?;
         loop {
-            let (length, from) = received(&self.listens, &mut buffer);
-            let datagram = &buffer[..length];
+            let (length, from) = received(&self.listens, &mut buffer)?;
+            let datagram = buffer.get(..length).unwrap_or_default();
             if datagram == LAST {
-                return;
+                return refused.map_or(Ok(()), Err);
             }
-            let word = |at: usize| -> [u8; 4] { datagram[at..at + 4].try_into().unwrap() };
-            match &datagram[..5] {
-                b"RREF\0" => {
-                    assert_eq!(length, 413);
-                    if self.loses > 0 {
-                        self.loses -= 1;
-                        continue;
-                    }
-                    let index = u32::from_le_bytes(word(9));
-                    self.from = Some(from);
-                    if word(5) == [0; 4] {
-                        self.asked.remove(&index);
-                    } else {
-                        self.asked.insert(index, text(&datagram[13..]));
-                    }
-                }
-                other => panic!("{other:?}"),
+            let Some(request) = Request::read(datagram) else {
+                refused = Some(StandInError::NoRequest { length });
+                continue;
+            };
+            if self.loses > 0 {
+                self.loses -= 1;
+                continue;
+            }
+            self.from = Some(from);
+            if request.per_second == 0 {
+                self.asked.remove(&request.index);
+            } else {
+                self.asked.insert(request.index, request.path);
             }
         }
     }
 
     /// Sends what was asked for, all in one datagram.
-    pub(crate) fn send(&self) {
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be sent.
+    pub fn send(&self) -> Result<(), StandInError> {
         let Some(from) = self.from.filter(|_| self.is_asked()) else {
-            return;
+            return Ok(());
         };
         let mut datagram = b"RREF,".to_vec();
         for (index, path) in &self.asked {
             datagram.extend(index.to_le_bytes());
             datagram.extend(self.get(path).to_le_bytes());
         }
-        self.answers.send_to(&datagram, from).unwrap();
+        self.answers.send_to(&datagram, from)?;
+        Ok(())
     }
 
     /// Flies for `dt_s`.
-    pub(crate) fn fly(&mut self, dt_s: f64) {
+    pub fn fly(&mut self, dt_s: f64) {
         let speed = TAS_KT * FEET_PER_NM / 3_600.0;
         self.turn = (FEET_PER_S2 * self.roll_deg.to_radians().tan() / speed).to_degrees();
         self.heading_deg = (self.heading_deg + self.turn * dt_s).rem_euclid(360.0);
@@ -229,18 +306,35 @@ impl StandIn {
     }
 }
 
-fn received(socket: &UdpSocket, buffer: &mut [u8]) -> (usize, SocketAddr) {
-    loop {
-        match socket.recv_from(buffer) {
-            // Windows tells here that a host is gone.
-            Err(error) if error.kind() == std::io::ErrorKind::ConnectionReset => {}
-            other => return other.unwrap(),
-        }
+/// A request for a dataref.
+struct Request {
+    /// None any more when it is zero.
+    per_second: u32,
+    index: u32,
+    path: String,
+}
+
+impl Request {
+    /// None when X-Plane would not take it for one.
+    fn read(datagram: &[u8]) -> Option<Self> {
+        let rest = datagram.strip_prefix(b"RREF\0")?;
+        let (per_second, rest) = rest.split_first_chunk()?;
+        let (index, path) = rest.split_first_chunk()?;
+        let path = CStr::from_bytes_until_nul(path).ok()?.to_str().ok()?;
+        (datagram.len() == 413).then(|| Self {
+            per_second: u32::from_le_bytes(*per_second),
+            index: u32::from_le_bytes(*index),
+            path: path.to_owned(),
+        })
     }
 }
 
-/// The text up to the first zero.
-fn text(bytes: &[u8]) -> String {
-    let end = bytes.iter().position(|byte| *byte == 0).unwrap();
-    String::from_utf8(bytes[..end].to_vec()).unwrap()
+fn received(socket: &UdpSocket, buffer: &mut [u8]) -> Result<(usize, SocketAddr), Error> {
+    loop {
+        match socket.recv_from(buffer) {
+            // Windows tells here that a host is gone.
+            Err(error) if error.kind() == ErrorKind::ConnectionReset => {}
+            other => return other,
+        }
+    }
 }
