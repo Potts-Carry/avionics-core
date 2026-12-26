@@ -4,7 +4,7 @@
 
 use avionics_base::laws::{Climb, Lie, airspeed, load_factor, mach, side_force};
 use avionics_base::readings::{
-    AirData, Attitude, Failure, FeetPerMinute, Heading, Message, Quantity, Reading, State, UnitKind,
+    AirData, Attitude, Failure, FeetPerMinute, Heading, Message, Quantity, Reading, State, Unit,
 };
 use sim_avionics_bay::{AirData as Air, Attitude as Turned};
 use sim_core::StampedReading;
@@ -19,9 +19,9 @@ fn lie_of(turned: &Turned) -> Option<Lie> {
     Lie::of([level.w, level.x, level.y, level.z])
 }
 
-/// What unit `number` says of how the aircraft lies.
+/// What `unit` says of how the aircraft lies.
 pub(crate) fn lie(
-    number: u8,
+    unit: Unit,
     reading: &StampedReading<Turned>,
     ranges: &Ranges,
 ) -> (Message<Attitude>, Message<Heading>) {
@@ -51,7 +51,7 @@ pub(crate) fn lie(
         magnetic: angle(lie.map(|lie| lie.heading().0), 0.0, 360.0),
         magnetometer: State::Valid,
     };
-    let kind = UnitKind::Attitude;
+    let Unit { kind, number } = unit;
     (
         Message::measured(at, kind, number, attitude),
         Message::measured(at, kind, number, heading),
@@ -71,10 +71,10 @@ pub(crate) fn upward_m_s2(reading: &StampedReading<Turned>) -> Option<f64> {
     lie_of(&reading.value)?.upward_m_s2(force.to_array())
 }
 
-/// What air data unit `number` says. The altitude and the vertical speed come from one filter,
+/// What `unit` says of the air. The altitude and the vertical speed come from one filter,
 /// `climb`, so they go together.
 pub(crate) fn air(
-    number: u8,
+    unit: Unit,
     reading: &StampedReading<Air>,
     upward_m_s2: Option<f64>,
     (climb, begins_at): (&mut Climb, Option<FeetPerMinute>),
@@ -103,5 +103,5 @@ pub(crate) fn air(
             Reading::measured(kelvin - FREEZING_K, ranges.outside_temperature)
         }),
     };
-    Message::measured(at, UnitKind::AirData, number, body)
+    Message::measured(at, unit.kind, unit.number, body)
 }

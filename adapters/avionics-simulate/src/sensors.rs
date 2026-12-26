@@ -3,7 +3,7 @@
 //! One step of all sensors.
 
 use avionics_base::laws::Climb;
-use avionics_base::readings::UnitKind;
+use avionics_base::readings::{Unit, UnitKind};
 use avionics_base::step::{Event, Happening};
 use avionics_base::time::Time;
 use avionics_base::transponder::{Code, Mode, Squawk};
@@ -128,7 +128,9 @@ impl Sensors {
         for (number, reading) in (1..=u8::MAX).zip(readings.attitudes) {
             let kind = UnitKind::Attitude;
             let (attitude, heading) = match reading.as_ref().map(says) {
-                Some(Says::Measured(reading)) => flight::lie(number, reading, &self.ranges),
+                Some(Says::Measured(reading)) => {
+                    flight::lie(Unit { kind, number }, reading, &self.ranges)
+                }
                 Some(Says::Only(state)) => (
                     only(now, kind, number, state),
                     only(now, kind, number, state),
@@ -166,7 +168,9 @@ impl Sensors {
             let air = match reading.as_ref().map(says) {
                 Some(Says::Measured(reading)) => {
                     let upward = beside.and_then(flight::upward_m_s2);
-                    flight::air(number, reading, upward, (climb, begins_at), &self.ranges)
+                    let kind = UnitKind::AirData;
+                    let unit = Unit { kind, number };
+                    flight::air(unit, reading, upward, (climb, begins_at), &self.ranges)
                 }
                 Some(Says::Only(state)) => {
                     *climb = Climb::default();

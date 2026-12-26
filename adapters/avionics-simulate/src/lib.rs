@@ -21,8 +21,8 @@
 //! simulator tells of no power and no failure of them.
 //!
 //! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
-//! and buttons, and its standby instrument. For that one the simulator gives how the aircraft
-//! really moves, and the errors are the deck's to add.
+//! and buttons, and its standby instrument. [`Standby`] is one: for it the simulator gives how
+//! the aircraft really moves, and the deck says what it errs by.
 //!
 //! ```
 //! # use avionics_base::{readings::{Bus, Message, Readings}, step::Event};
@@ -50,6 +50,7 @@ mod ranges;
 mod satellites;
 mod sensed;
 mod sensors;
+mod standby;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -62,4 +63,5 @@ pub use ranges::Ranges;
 pub use sensed::Sensed;
 pub use sensors::{Sensors, instant};
 pub use sim_navaids::MarkerSensitivity;
+pub use standby::{Standby, StandbyErrors};
 pub use transponder::NoTransponder;

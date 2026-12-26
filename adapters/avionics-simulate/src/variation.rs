@@ -10,6 +10,7 @@
 use avionics_base::earth::LatLon;
 use avionics_base::readings::{Message, Part, Reading, Unit, UnitKind, Variation};
 use sim_avionics_bay::SatelliteFix;
+use sim_geo::Geodetic;
 
 use crate::instant;
 use crate::ranges::within;
@@ -17,7 +18,8 @@ use crate::ranges::within;
 /// What the model says where receiver `number` has `fix`.
 pub(crate) fn variation(number: u8, fix: &SatelliteFix) -> Message<Variation> {
     let kind = UnitKind::SatelliteReceiver;
-    let east = east_deg(fix).map_or(Reading::no_data(), |east| within(east, -180.0, 180.0));
+    let east =
+        east_deg(&fix.position).map_or(Reading::no_data(), |east| within(east, -180.0, 180.0));
     let body = Variation { east };
     Message::worked_out(
         Part::FieldModel,
@@ -28,10 +30,10 @@ pub(crate) fn variation(number: u8, fix: &SatelliteFix) -> Message<Variation> {
     )
 }
 
-/// How far magnetic north lies to the east of true north at `fix`, degrees. None around the
+/// How far magnetic north lies to the east of true north at `position`, degrees. None around the
 /// poles, where the simulator tells the heading from true north.
-fn east_deg(fix: &SatelliteFix) -> Option<f64> {
-    let place = fix.position.to_world_position();
+pub(crate) fn east_deg(position: &Geodetic) -> Option<f64> {
+    let place = position.to_world_position();
     let at = LatLon {
         lat_deg: place.latitude_deg,
         lon_deg: place.longitude_deg,
