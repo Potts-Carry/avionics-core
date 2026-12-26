@@ -3,6 +3,7 @@
 //! Pictures in memory of frames with maps of open data.
 
 use std::{
+    mem,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -21,14 +22,16 @@ use super::{
 };
 use crate::camera::picture_size;
 
-/// How long the camera goes without ground after the display's device could not draw it.
+/// How long the camera goes without ground after the display's device could not draw it, and how
+/// long it keeps a view before it makes another.
 const REST: Duration = Duration::from_secs(1);
 
 /// What a map shows of the ground.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GroundState {
-    /// All there is.
+    /// All there is: no request for it is open, and none has failed. A tile that a server says it
+    /// does not have counts as empty, and so do the places in it.
     Whole,
     /// More of it is on its way.
     Coming,
@@ -85,6 +88,8 @@ pub struct OpenMapCamera {
     brought: Vec<(Arc<Ground>, wgpu::TextureView)>,
     /// When the ground could last not be drawn.
     failed_at: Option<Instant>,
+    /// When the view was last made anew.
+    renewed_at: Option<Instant>,
 }
 
 /// The maps of `frame`, if all of them are from above and of open data.
@@ -112,6 +117,11 @@ const fn state(progress: Option<Progress>) -> GroundState {
         Some(Progress::Coming) => GroundState::Coming,
         Some(Progress::Lacking(_)) | None => GroundState::Lacking,
     }
+}
+
+/// What is left of the rest after `then`.
+fn rest_after(then: Option<Instant>) -> Option<Duration> {
+    Some(REST.saturating_sub(then?.elapsed()))
 }
 
 fn film(device: &wgpu::Device, [width, height]: [u32; 2]) -> wgpu::Texture {
@@ -154,6 +164,7 @@ impl OpenMapCamera {
             ground,
             brought: Vec::new(),
             failed_at: None,
+            renewed_at: None,
         })
     }
 
@@ -220,17 +231,43 @@ impl OpenMapCamera {
             Err(error) => error,
         };
         // A view keeps its buffers. One that it got when there was no memory is good for nothing,
-        // and would spoil every picture after this one.
+        // and would spoil every picture after this one. But the frame may be at fault, or memory
+        // still be short, and then another view at every picture would only make it worse.
+        if rest_after(self.renewed_at).is_some_and(|rest| !rest.is_zero()) {
+            return Err(error);
+        }
+        self.renewed_at = Some(Instant::now());
         tracing::warn!(error = %error, "a picture without ground failed, and is taken anew");
-        let size = [self.film.width(), self.film.height()];
-        self.view = pollster::block_on(UnitView::new(at.0, self.faces, size))?;
-        self.take_blocking(at, frame, &[], scale)
+        self.with_new_view_blocking(at, frame, scale)
+    }
+
+    /// The picture of `frame` with its symbols alone, drawn by another view. The camera keeps that
+    /// one only if the picture is good.
+    fn with_new_view_blocking(
+        &mut self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        frame: &UnitFrame,
+        scale: f64,
+    ) -> Result<UnitPicture, GlassViewError> {
+        let film = self.film.clone();
+        let size = [film.width(), film.height()];
+        let mut old = None;
+        // The view is made where errors of the device are watched for. Elsewhere they would reach
+        // the host's handler, and that of wgpu panics.
+        let taken = UnitPicture::taken_blocking(device, queue, &film, |encoder| {
+            let new = pollster::block_on(UnitView::new(device, self.faces, size))?;
+            old = Some(mem::replace(&mut self.view, new));
+            self.record((device, queue), encoder, (frame, &[]), scale)
+        });
+        if let (Err(_), Some(old)) = (&taken, old) {
+            self.view = old;
+        }
+        taken
     }
 
     /// How long the ground is not tried yet, if it failed.
     fn rests_for(&self) -> Option<Duration> {
-        let failed_at = self.failed_at?;
-        Some(REST.saturating_sub(failed_at.elapsed()))
+        rest_after(self.failed_at)
     }
 
     /// The picture of `frame` with the ground of `laid`, if there is any and it can be drawn.
@@ -333,34 +370,45 @@ impl OpenMapCamera {
     ) -> Result<UnitPicture, GlassViewError> {
         let film = self.film.clone();
         UnitPicture::taken_blocking(device, queue, &film, |encoder| {
-            self.bring((device, queue), laid);
-            let mut drawn = Vec::with_capacity(laid.len());
-            for map in laid {
-                let brought = self.brought.iter();
-                let mut same = brought.filter(|(ground, _)| Arc::ptr_eq(ground, &map.ground));
-                let Some((_, picture)) = same.next() else {
-                    continue;
-                };
-                let size = picture_size(map.asked.rect, scale);
-                let at = (device, queue);
-                let view = self.layer.draw(at, encoder, (picture, map.laid), size)?;
-                drawn.push((map.asked.id.as_str(), view));
-            }
-            let pictures: Vec<_> = drawn
-                .iter()
-                .map(|(id, view)| MapPicture { id, view })
-                .collect();
-            self.view.encode(device, queue, encoder, frame, &pictures)?;
-            let screen = OverlayQuad::vector_overlay(ViewportRect::FULL, self.view.screen());
-            let target = CompositorTarget {
-                view: &self.film_view,
-                clear: Some(wgpu::Color::BLACK),
-                size_px: [film.width(), film.height()],
-            };
-            self.copier
-                .encode(device, queue, encoder, target, &[screen]);
-            Ok(())
+            self.record((device, queue), encoder, (frame, laid), scale)
         })
+    }
+
+    /// Records the drawing of `frame` on the ground of `laid` into the film.
+    fn record(
+        &mut self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        encoder: &mut wgpu::CommandEncoder,
+        (frame, laid): (&UnitFrame, &[OnGround<'_>]),
+        scale: f64,
+    ) -> Result<(), GlassViewError> {
+        self.bring((device, queue), laid);
+        let mut drawn = Vec::with_capacity(laid.len());
+        for map in laid {
+            let brought = self.brought.iter();
+            let mut same = brought.filter(|(ground, _)| Arc::ptr_eq(ground, &map.ground));
+            let Some((_, picture)) = same.next() else {
+                continue;
+            };
+            let size = picture_size(map.asked.rect, scale);
+            let at = (device, queue);
+            let view = self.layer.draw(at, encoder, (picture, map.laid), size)?;
+            drawn.push((map.asked.id.as_str(), view));
+        }
+        let pictures: Vec<_> = drawn
+            .iter()
+            .map(|(id, view)| MapPicture { id, view })
+            .collect();
+        self.view.encode(device, queue, encoder, frame, &pictures)?;
+        let screen = OverlayQuad::vector_overlay(ViewportRect::FULL, self.view.screen());
+        let target = CompositorTarget {
+            view: &self.film_view,
+            clear: Some(wgpu::Color::BLACK),
+            size_px: [self.film.width(), self.film.height()],
+        };
+        self.copier
+            .encode(device, queue, encoder, target, &[screen]);
+        Ok(())
     }
 }
 
