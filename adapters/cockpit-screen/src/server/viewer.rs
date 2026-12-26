@@ -247,7 +247,10 @@ impl Viewer {
                     ring();
                 }
                 FromCockpit::WantsWhole => self.post(|outbox| outbox.again = true),
-                FromCockpit::Hand(_) | FromCockpit::Touch { .. } | FromCockpit::Wheel { .. } => {
+                FromCockpit::Hand(_)
+                | FromCockpit::Touch { .. }
+                | FromCockpit::Wheel { .. }
+                | FromCockpit::Yoke(_) => {
                     hear(message);
                 }
                 FromCockpit::Closing(_) => return Ok(()),

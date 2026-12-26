@@ -39,6 +39,7 @@ mod place;
 mod reason;
 #[cfg(test)]
 mod tests;
+mod yoke;
 
 use avionics_base::memory::Name;
 
@@ -55,6 +56,7 @@ pub use head::{End, HEAD, Head, LONGEST_BODY};
 pub use picture::{Form, LARGEST, Picture};
 pub use place::Place;
 pub use reason::Reason;
+pub use yoke::{Yoke, YokeChange, YokeInput, YokeSide};
 
 /// A name for the log, of 32 bytes at most.
 pub type Label = Name<32>;

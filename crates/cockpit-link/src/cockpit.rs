@@ -10,7 +10,7 @@ use core::num::NonZeroU64;
 use crate::bytes::{Fields, Packet};
 use crate::deck::{CLOSING, read_texture};
 use crate::picture::read_number;
-use crate::{Fault, Hand, Head, Phase, Reason};
+use crate::{Fault, Hand, Head, Phase, Reason, Yoke};
 
 const HERE: u8 = 65;
 const PAUSED: u8 = 66;
@@ -24,9 +24,10 @@ const WHEEL: u8 = 73;
 const DEVICE: u8 = 74;
 const OPENED: u8 = 75;
 const FREE: u8 = 76;
+const YOKE: u8 = 79;
 
 pub(crate) const fn is_kind(kind: u8) -> bool {
-    matches!(kind, HERE..=FREE | CLOSING)
+    matches!(kind, HERE..=FREE | YOKE | CLOSING)
 }
 
 /// What a graphics processor is known by in every program that uses it.
@@ -107,6 +108,8 @@ pub enum FromCockpit {
     Opened(bool),
     /// It has done with this texture, from 0 in the order of the offer.
     Free(u8),
+    /// A button or a switch of the yoke.
+    Yoke(Yoke),
     /// The cockpit closes the link. What is held at its place is let go without having meant
     /// anything, as after an end without a word.
     Closing(Reason),
@@ -133,12 +136,13 @@ impl FromCockpit {
             Self::Device(device) => (DEVICE, empty.with(device)),
             Self::Opened(opened) => (OPENED, empty.with(&[u8::from(*opened)])),
             Self::Free(texture) => (FREE, empty.with(&[*texture])),
+            Self::Yoke(yoke) => (YOKE, yoke.body()),
             Self::Closing(reason) => (CLOSING, empty.with(&[reason.number()])),
         };
         // A deck that does not know one of these does nothing wrong.
         let matters = !matches!(
             self,
-            Self::Here | Self::Brightness(_) | Self::Shown(_) | Self::Wheel { .. }
+            Self::Here | Self::Brightness(_) | Self::Shown(_) | Self::Wheel { .. } | Self::Yoke(_)
         );
         Head::before(kind, matters, &body, 0)
     }
@@ -178,6 +182,10 @@ impl FromCockpit {
             DEVICE => Self::Device(fields.array()?),
             OPENED => Self::Opened(fields.flag()?),
             FREE => Self::Free(read_texture(&mut fields)?),
+            YOKE => match Yoke::read(&mut fields)? {
+                Some(yoke) => Self::Yoke(yoke),
+                None => return Ok(None),
+            },
             CLOSING => Self::Closing(Reason::of(fields.byte()?)),
             _ => return Ok(None),
         }))
