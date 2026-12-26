@@ -173,11 +173,13 @@ fn follow(xplane: &XPlane, deck: &mut Deck) -> c_int {
         lend(deck, texture, 200 + u64::from(texture));
         let mut events = String::new();
         frames(xplane, deck, "the next picture", |_, drawn| {
-            events = xplane.events();
-            let is_new = events.contains("wait");
-            // Until then it is the one before.
-            assert!(!is_new || drawn == [true, false]);
-            is_new
+            if !events.contains("wait") {
+                events.clear();
+            }
+            events.push_str(&xplane.events());
+            // Until then it is the one before. After the dark it may take a frame more.
+            assert!(texture == 0 || drawn == [true, false]);
+            events.contains("wait") && drawn[0]
         });
         let bound = xplane.bound();
         assert_eq!(waited(&events, rest), bound);
@@ -278,10 +280,11 @@ fn over_to_memory(xplane: &XPlane, deck: &mut Deck, shade: u8) {
 fn way_ends(xplane: &XPlane, deck: &mut Deck, real: Texture) {
     let next = |deck: &mut Deck, texture, number| {
         lend(deck, texture, number);
+        let mut is_new = false;
         frames(xplane, deck, "the shared picture", |_, drawn| {
-            let is_new = xplane.events().contains("wait");
-            assert!(!is_new || drawn[0]);
-            is_new
+            is_new |= xplane.events().contains("wait");
+            assert!(texture == 0 || drawn[0], "it is dark between two");
+            is_new && drawn[0]
         });
     };
     // The graphics processor is so slow that no texture comes back in a quarter of a second.
