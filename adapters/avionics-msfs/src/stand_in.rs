@@ -67,6 +67,18 @@ const STEADY: [(&str, &str, f64); 40] = [
     ("FUEL WEIGHT PER GALLON", "pounds", 6.0),
 ];
 
+/// The events that tune a radio, and the frequency that each sets.
+const TUNES: [(&str, &str); 8] = [
+    ("COM_RADIO_SET_HZ", "COM ACTIVE FREQUENCY:1"),
+    ("COM_STBY_RADIO_SET_HZ", "COM STANDBY FREQUENCY:1"),
+    ("COM2_RADIO_SET_HZ", "COM ACTIVE FREQUENCY:2"),
+    ("COM2_STBY_RADIO_SET_HZ", "COM STANDBY FREQUENCY:2"),
+    ("NAV1_RADIO_SET_HZ", "NAV ACTIVE FREQUENCY:1"),
+    ("NAV1_STBY_SET_HZ", "NAV STANDBY FREQUENCY:1"),
+    ("NAV2_RADIO_SET_HZ", "NAV ACTIVE FREQUENCY:2"),
+    ("NAV2_STBY_SET_HZ", "NAV STANDBY FREQUENCY:2"),
+];
+
 /// How the aircraft flies.
 #[derive(Debug, Clone, Copy)]
 struct Flight {
@@ -94,6 +106,9 @@ struct Inside {
     waiting: VecDeque<Heard>,
     is_met: bool,
     sent: Vec<Event>,
+    /// What it has not done yet of that.
+    to_do: Vec<Event>,
+    is_deaf: bool,
 }
 
 /// A stand-in for the simulator, whose aircraft keeps its pitch and its bank over a windless country
@@ -142,6 +157,8 @@ impl StandIn {
             waiting: VecDeque::new(),
             is_met: false,
             sent: Vec::new(),
+            to_do: Vec::new(),
+            is_deaf: false,
         };
         inside.fly(0.0);
         Self(Arc::new(Mutex::new(inside)))
@@ -238,6 +255,11 @@ impl StandIn {
         locked(&self.0).send();
     }
 
+    /// Takes events from now on and does nothing of what they ask.
+    pub fn turn_a_deaf_ear(&mut self) {
+        locked(&self.0).is_deaf = true;
+    }
+
     /// What was sent to it, in the order in which it came.
     #[must_use]
     pub fn events(&self) -> Vec<Event> {
@@ -300,6 +322,15 @@ impl Inside {
         }
     }
 
+    /// It does only what tunes a radio.
+    fn obey(&mut self, event: Event) {
+        let tuned = TUNES.iter().find(|(name, _)| *name == event.name);
+        let place = tuned.and_then(|(_, name)| self.variables.get_mut(*name));
+        if let Some((_, khz)) = place {
+            *khz = f64::from(event.value) / 1_000.0;
+        }
+    }
+
     /// Nobody hears it who has not asked.
     fn send(&mut self) {
         if !self.is_met {
@@ -316,6 +347,10 @@ impl Inside {
             frame.aircraft = Some(self.aircraft.clone());
         }
         self.waiting.push_back(Heard::Frame(frame));
+        // What was asked for shows a frame later.
+        for event in std::mem::take(&mut self.to_do) {
+            self.obey(event);
+        }
         if self.waiting.len() > MOST_HELD {
             let mut heard = self.waiting.iter();
             let oldest = heard.position(|heard| matches!(heard, Heard::Frame(_)));
@@ -346,6 +381,9 @@ impl Simulator for Way {
             return Err(NotSent);
         }
         inside.sent.push(event);
+        if !inside.is_deaf {
+            inside.to_do.push(event);
+        }
         Ok(())
     }
 }

@@ -5,13 +5,16 @@
 use std::time::{Duration, Instant};
 
 use avionics_base::step::{Event, Events, Pacer, Steps};
+use avionics_base::tuning::Tune;
 
+use crate::error::TuneError;
 use crate::installation::Installation;
 use crate::moments::{Flown, Went};
 use crate::names;
 use crate::record::Record;
 use crate::simulator::{Frame, Heard, Simulator};
 use crate::standstill::{Frames, LATE};
+use crate::tuning;
 
 /// The longest wait for a frame.
 pub const PATIENCE: Duration = Duration::from_millis(20);
@@ -189,6 +192,24 @@ impl<S: Simulator> Msfs<S> {
         }
         self.turned = Some(now);
         Ok(turn)
+    }
+
+    /// Sends the frequencies that `tune` asks for, once, to one of the radios that are fitted. It is
+    /// `now` as this begins. Whether the radio has taken them the next records tell.
+    ///
+    /// # Errors
+    ///
+    /// When the simulation neither flies nor is paused, or there is no such radio or no such frequency:
+    /// then nothing is sent. Also when the connection breaks. Nothing of it is sent later.
+    pub fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), TuneError> {
+        let simulation = self.simulation(now);
+        if !matches!(simulation, Simulation::Flies | Simulation::Paused) {
+            return Err(TuneError::NoFlight);
+        }
+        for event in tuning::events(tune, &self.fitted)? {
+            self.way.send(event)?;
+        }
+        Ok(())
     }
 
     fn take(&mut self, frame: &Frame, now: Instant, turn: &mut Turn) {
