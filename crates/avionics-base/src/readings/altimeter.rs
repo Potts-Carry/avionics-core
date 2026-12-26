@@ -93,7 +93,7 @@ impl AltimeterSetting {
                 }
             }
             (Self::Hectopascals { whole }, PressureUnit::Inches) => {
-                let hundredths = f64::from(whole) / HPA_PER_INHG * 100.0 + 0.5;
+                let hundredths = f64::from(whole) / HPA_PER_INHG * 100.0;
                 Self::InchesOfMercury {
                     hundredths: hundredths as u16,
                 }
