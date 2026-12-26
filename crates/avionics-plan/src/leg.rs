@@ -25,7 +25,8 @@ pub enum Part {
     /// The arrival.
     Arrival,
     /// Where it ends: one leg, or none. An approach leads there in its place, or follows it: see
-    /// [`DestinationLeg`](crate::DestinationLeg).
+    /// [`DestinationLeg`](crate::DestinationLeg). In a plan without ends the airport of the
+    /// arrival can stand here: see [`ProcedureAirport::ItsOwn`](crate::ProcedureAirport::ItsOwn).
     Destination,
     /// The approach with its missed approach.
     Approach,
@@ -121,6 +122,11 @@ impl PlanLeg {
     /// It stands in the enroute part from now on.
     pub(crate) const fn join_enroute(&mut self) {
         self.part = Part::Enroute;
+    }
+
+    /// It stands behind the arrival from now on.
+    pub(crate) const fn join_destination(&mut self) {
+        self.part = Part::Destination;
     }
 
     /// It stands before the departure from now on.

@@ -175,7 +175,8 @@ impl<const LEGS: usize> Plan<LEGS> {
         let arrives = self.arrival.is_some() || kind == ProcedureKind::Arrival;
         let approaches = self.approach.is_some() || kind == ProcedureKind::Approach;
         let has_leg = at_end == Part::Origin || self.leads_to_destination(arrives, approaches);
-        let stays = |leg: &&PlanLeg| leg.part() != part && leg.part() != at_end;
+        let keeps_airport = at_end == Part::Destination && self.has_airport_behind();
+        let stays = |leg: &&PlanLeg| leg.part() != part && (leg.part() != at_end || keeps_airport);
         let stay = self.legs.iter().filter(stays).count();
         let come = legs
             .len()
@@ -187,8 +188,12 @@ impl<const LEGS: usize> Plan<LEGS> {
         if !numbers.has(legs.len().saturating_add(usize::from(is_new))) {
             return Err(PlanRefusal::NoNumber);
         }
-        if let Some(end) = end {
-            *self.end_mut(at_end) = Some(numbered(old, end, numbers)?);
+        let placed = end.map(|end| numbered(old, end, numbers)).transpose()?;
+        if kind == ProcedureKind::Arrival || (keeps_airport && placed.is_some()) {
+            self.put_airport_back();
+        }
+        if placed.is_some() {
+            *self.end_mut(at_end) = placed;
         }
         if kind == ProcedureKind::Departure && !self.ends_are_bound() {
             self.part_at(procedure.airport);
@@ -196,7 +201,11 @@ impl<const LEGS: usize> Plan<LEGS> {
         *self.loaded(kind) = Some(procedure);
         self.legs.retain(|leg| leg.part() != part);
         self.put_end(at_end)?;
-        self.put_legs(part, legs, numbers)
+        self.put_legs(part, legs, numbers)?;
+        if kind == ProcedureKind::Arrival {
+            self.put_airport_behind(procedure.airport);
+        }
+        Ok(())
     }
 
     /// Puts `legs` where the empty `part` lies.
@@ -232,6 +241,12 @@ impl<const LEGS: usize> Plan<LEGS> {
             return Err(PlanRefusal::Full);
         }
         let placed = end.map(|end| numbered(old, end, numbers)).transpose()?;
+        if part == Part::Destination && placed.is_some() {
+            self.put_airport_back();
+        }
+        if let Some(old) = self.end_mut(part).take() {
+            self.legs.retain(|leg| leg.id() != old.id);
+        }
         *self.end_mut(part) = placed;
         self.put_end(part)
     }
@@ -245,6 +260,9 @@ impl<const LEGS: usize> Plan<LEGS> {
 
     /// Brings the one leg of `part` up to its end, or takes it out.
     pub(super) fn put_end(&mut self, part: Part) -> Result<(), PlanRefusal> {
+        if part == Part::Destination && self.has_airport_behind() {
+            return Ok(());
+        }
         let approaches = self.approach.is_some();
         let has_leg =
             part == Part::Origin || self.leads_to_destination(self.arrival.is_some(), approaches);

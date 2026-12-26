@@ -54,7 +54,7 @@ fn an_approach_follows_the_whole_row() {
         numbers,
     );
     plan.add(fix("BEHIND", 4.5), numbers).unwrap();
-    let all = ["AAAA", "ONE", "TWO", "BBBB", "BEHIND", "STAR", "IAF"];
+    let all = ["AAAA", "ONE", "TWO", "BEHIND", "STAR", "BBBB", "IAF"];
     assert_eq!(idents(&plan), all);
     // Another one takes its place, wherever it leads.
     load(
@@ -64,7 +64,7 @@ fn an_approach_follows_the_whole_row() {
         &["ELSE"],
         numbers,
     );
-    let all = ["AAAA", "ONE", "TWO", "BBBB", "BEHIND", "STAR", "ELSE"];
+    let all = ["AAAA", "ONE", "TWO", "BEHIND", "STAR", "BBBB", "ELSE"];
     assert_eq!(idents(&plan), all);
 }
 
@@ -225,4 +225,175 @@ fn ends_that_are_set_can_be_changed_and_taken_out() {
     plan.remove_part(Part::Origin).unwrap();
     assert_eq!(idents(&plan), ["OUT", "ONE", "TWO", "STAR", "IAF"]);
     assert_eq!(plan.destination(), Some(&airport("BBBB", 4.0)));
+}
+
+#[test]
+fn an_arrival_leads_to_the_airport_the_row_ends_with() {
+    let numbers = &mut numbers();
+    let mut plan = row(numbers);
+    let there = ids(plan.legs());
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "BBBB",
+        &["STAR"],
+        numbers,
+    );
+    assert_eq!(idents(&plan), ["AAAA", "ONE", "TWO", "STAR", "BBBB"]);
+    assert_eq!(plan.legs()[4].id(), there[3]);
+    assert!(plan.destination().is_none());
+    // Another one to the same airport, and one to an airport the row does not end with.
+    load(&mut plan, ProcedureKind::Arrival, "BBBB", &["NEW"], numbers);
+    assert_eq!(idents(&plan), ["AAAA", "ONE", "TWO", "NEW", "BBBB"]);
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "AAAA",
+        &["BACK"],
+        numbers,
+    );
+    assert_eq!(idents(&plan), ["AAAA", "ONE", "TWO", "BBBB", "BACK"]);
+    assert_eq!(parts(&plan)[..4], [Part::Enroute; 4]);
+    // It goes, and the airport is the last of the row again.
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "BBBB",
+        &["STAR"],
+        numbers,
+    );
+    plan.remove_part(Part::Arrival).unwrap();
+    assert_eq!(ids(plan.legs()), there);
+    assert_eq!(parts(&plan), [Part::Enroute; 4]);
+}
+
+#[test]
+fn an_airport_behind_the_arrival_goes_alone() {
+    let numbers = &mut numbers();
+    let mut plan = row(numbers);
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "BBBB",
+        &["STAR"],
+        numbers,
+    );
+    let airport = plan.legs()[4].id();
+    plan.remove(airport).unwrap();
+    assert_eq!(idents(&plan), ["AAAA", "ONE", "TWO", "STAR"]);
+    assert!(plan.procedure(ProcedureKind::Arrival).is_some());
+    plan.remove_part(Part::Arrival).unwrap();
+    assert_eq!(idents(&plan), ["AAAA", "ONE", "TWO"]);
+}
+
+#[test]
+fn a_departure_does_not_move_the_airport_behind_the_arrival() {
+    let numbers = &mut numbers();
+    let mut plan = row(numbers);
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "BBBB",
+        &["STAR"],
+        numbers,
+    );
+    load(
+        &mut plan,
+        ProcedureKind::Departure,
+        "AAAA",
+        &["OUT"],
+        numbers,
+    );
+    let all = ["AAAA", "OUT", "ONE", "TWO", "STAR", "BBBB"];
+    assert_eq!(idents(&plan), all);
+}
+
+#[test]
+fn an_airport_behind_the_arrival_gives_way_to_an_end() {
+    for by_approach in [true, false] {
+        let numbers = &mut numbers();
+        let mut plan = row(numbers);
+        load(
+            &mut plan,
+            ProcedureKind::Arrival,
+            "BBBB",
+            &["STAR"],
+            numbers,
+        );
+        let end = airport("DDDD", 4.3);
+        if by_approach {
+            let loaded = procedure(ProcedureKind::Approach, "DDDD", "KEY");
+            plan.load_at(end.clone(), loaded, &[leg("IAF", 3.5)], numbers)
+                .unwrap();
+            plan.remove_part(Part::Approach).unwrap();
+        } else {
+            plan.set_destination(None, numbers).unwrap();
+            assert_eq!(plan.legs().len(), 5);
+            plan.set_destination(Some(end.clone()), numbers).unwrap();
+        }
+        let all = ["AAAA", "ONE", "TWO", "BBBB", "STAR", "DDDD"];
+        assert_eq!(idents(&plan), all);
+        assert_eq!(plan.destination(), Some(&end));
+        plan.set_destination(None, numbers).unwrap();
+        assert_eq!(idents(&plan), all[..5]);
+    }
+}
+
+#[test]
+fn an_airport_behind_the_arrival_counts_when_the_plan_is_full() {
+    let numbers = &mut numbers();
+    let mut plan = Plan::<4>::new(ROW);
+    plan.add(fix("ONE", 1.0), numbers).unwrap();
+    plan.add(airport("BBBB", 4.0).airport, numbers).unwrap();
+    let arrival = procedure(ProcedureKind::Arrival, "BBBB", "KEY");
+    let two = [leg("INA", 3.0), leg("INB", 3.5)];
+    plan.load(arrival, &two, numbers).unwrap();
+    assert_eq!(idents(&plan), ["ONE", "INA", "INB", "BBBB"]);
+    let approach = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    let before = plan.clone();
+    let refused = plan.load(approach, &[leg("IAF", 3.7)], numbers);
+    assert_eq!(refused, Err(PlanRefusal::Full));
+    assert_eq!(plan, before);
+    plan.load(arrival, &two, numbers).unwrap();
+    assert_eq!(idents(&plan), ["ONE", "INA", "INB", "BBBB"]);
+}
+
+#[test]
+fn a_row_with_an_arrival_is_turned_round_with_its_airport() {
+    let numbers = &mut numbers();
+    let mut plan = Small::new(PlanRules {
+        inverting: Inverting::LeavesThemOut,
+        ..ROW
+    });
+    plan.add(fix("ONE", 1.0), numbers).unwrap();
+    plan.add(airport("BBBB", 4.0).airport, numbers).unwrap();
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "BBBB",
+        &["STAR"],
+        numbers,
+    );
+    plan.invert().unwrap();
+    assert_eq!(idents(&plan), ["BBBB", "ONE"]);
+    assert_eq!(parts(&plan), [Part::Enroute; 2]);
+}
+
+#[test]
+fn a_destination_that_is_set_keeps_the_airport_of_an_arrival_in_the_row() {
+    let numbers = &mut numbers();
+    let mut plan = row(numbers);
+    let end = airport("DDDD", 4.3);
+    plan.set_destination(Some(end.clone()), numbers).unwrap();
+    load(
+        &mut plan,
+        ProcedureKind::Arrival,
+        "BBBB",
+        &["STAR"],
+        numbers,
+    );
+    let all = ["AAAA", "ONE", "TWO", "BBBB", "STAR", "DDDD"];
+    assert_eq!(idents(&plan), all);
+    assert_eq!(parts(&plan)[..4], [Part::Enroute; 4]);
+    assert_eq!(plan.destination(), Some(&end));
 }

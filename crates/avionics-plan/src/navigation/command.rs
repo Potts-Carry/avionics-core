@@ -15,7 +15,8 @@ use crate::refusal::PlanRefusal;
 /// What the crew can ask of a plan that is flown.
 #[derive(Debug, Clone, PartialEq)]
 pub enum PlanCommand {
-    /// Flies this leg of the plan, whichever is flown now.
+    /// Flies this leg of the plan, whichever is flown now. In a plan without an origin the first
+    /// point counts as a leg too, which is flown to from where the aircraft is. That is assumed.
     Activate(LegId),
     /// Flies direct from where the aircraft is to the end of this leg of the plan, which goes on
     /// from there. Asked for again, it begins again from the present place.
@@ -35,7 +36,11 @@ pub enum PlanCommand {
     },
     /// Leaves a direct course and flies the leg of the plan that is closest. Those of the missed
     /// approach count only when one of them was flown to. Without a position it is the leg that
-    /// was flown direct to, or the first one of the plan after a point outside it.
+    /// was flown direct to, or the first one of the plan after a point outside it, where that is
+    /// assumed for a plan without an origin.
+    ///
+    /// With [`ProcedureAirport::ItsOwn`](crate::ProcedureAirport::ItsOwn) nothing is flown any
+    /// more when the plan has no leg between two points: a single point is nothing to come back to.
     CancelDirect,
     /// Puts a point into the plan: see [`Plan::insert`].
     Insert {
@@ -54,7 +59,7 @@ pub enum PlanCommand {
     /// that follows is that to the point before it.
     Invert,
     /// Takes everything out and flies no leg any more, not even direct to a point outside the
-    /// plan or to one that was taken out.
+    /// plan or to one that was taken out. That those courses end too is assumed.
     Clear,
 }
 
@@ -242,6 +247,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let active = self.active.as_ref();
         let active = active.filter(|active| active.direct.is_some());
         active.ok_or(PlanRefusal::NoDirect)?;
+        if !self.plan.ends_are_bound() && !self.plan.has_way() {
+            return Ok(Change::Stop);
+        }
         let now = self.active_place();
         let nearest = here.at.and_then(|at| self.nearest(at, now));
         let place = nearest.or(now).or_else(|| {

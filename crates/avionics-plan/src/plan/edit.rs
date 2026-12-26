@@ -63,7 +63,7 @@ impl<const LEGS: usize> Plan<LEGS> {
     /// # Errors
     ///
     /// The plan has no such leg, it is one of the final course of an approach, or a procedure
-    /// belongs to that end of the plan.
+    /// belongs to that end of the plan. That those of the final course stay is assumed.
     pub fn remove(&mut self, id: LegId) -> Result<(), PlanRefusal> {
         let removal = self.removal(id)?;
         self.take_out(removal)
@@ -215,7 +215,10 @@ impl<const LEGS: usize> Plan<LEGS> {
                 let legs = self.legs.get_mut(places).unwrap_or_default();
                 legs.iter_mut().for_each(PlanLeg::join_enroute);
             }
-            Part::Arrival => self.arrival = None,
+            Part::Arrival => {
+                self.arrival = None;
+                self.put_airport_back();
+            }
             Part::Approach => self.approach = None,
         }
         // The leg to the destination may come back. The legs that went have left room for it.
