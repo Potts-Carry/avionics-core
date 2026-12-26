@@ -66,7 +66,8 @@ pub enum Heard {
     /// Somebody called who cannot be understood, or a link ended because of this.
     Unfit(Fault),
     /// A [hand](FromCockpit::Hand), a [finger](FromCockpit::Touch) or the
-    /// [wheel](FromCockpit::Wheel) at the screen of a place.
+    /// [wheel](FromCockpit::Wheel) at the screen of a place, or a button of the
+    /// [yoke](FromCockpit::Yoke).
     Said(Place, FromCockpit),
     /// The link of a place has ended. What is held there is let go without having meant anything.
     Left(Place),

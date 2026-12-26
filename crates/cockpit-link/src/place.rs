@@ -16,7 +16,7 @@ impl Place {
     pub const THIRD: Self = Self(2);
     /// The audio panel, which has lamps and no picture.
     pub const AUDIO: Self = Self(16);
-    /// The yoke.
+    /// The yoke. It has no picture, and its link tells of its [buttons](crate::Yoke).
     pub const YOKE: Self = Self(17);
     /// The controller of the autopilot's modes, where it is a unit of its own, or where the
     /// simulator does not tell on which one a key was pressed.

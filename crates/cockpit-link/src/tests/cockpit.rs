@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::{Control, Direction, Hand, Key, Movement, Phase, Place, Power, Ring, TwoRings};
+use crate::{Yoke, YokeChange, YokeInput, YokeSide};
 
 /// One half, and minus two, as they are written.
 const HALF: [u8; 4] = [0, 0, 0, 63];
@@ -68,6 +69,57 @@ fn a_hand_says_where_and_what_and_how() {
     let tilt = Movement::Tilt(Direction::UpLeft);
     hand(stick, tilt, &[1, 37, 0, 3, 7, 0]);
     hand(Control::Other(999), Movement::Held, &[1, 231, 3, 4, 0, 0]);
+}
+
+#[test]
+fn a_button_of_the_yoke_says_whose_and_which_and_what() {
+    let yoke = |side, input, change, body: &[u8]| {
+        let yoke = Yoke {
+            side,
+            input,
+            change,
+        };
+        keeps(FromCockpit::Yoke(yoke), 0, 79, body);
+    };
+    let sides = [YokeSide::Unknown, YokeSide::Left, YokeSide::Right];
+    for (number, side) in (0..).zip(sides) {
+        let change = YokeChange::Pressed;
+        yoke(side, YokeInput::Disconnect, change, &[number, 1, 1]);
+    }
+    for (number, input) in (1..).zip(YokeInput::ALL) {
+        yoke(YokeSide::Left, input, YokeChange::Released, &[1, number, 2]);
+    }
+    for (number, change) in [
+        (0, YokeChange::Listens { ends: true }),
+        (1, YokeChange::Pressed),
+        (2, YokeChange::Released),
+        (3, YokeChange::StillHeld),
+        (4, YokeChange::Listens { ends: false }),
+    ] {
+        yoke(
+            YokeSide::Unknown,
+            YokeInput::TrimUp,
+            change,
+            &[0, 2, number],
+        );
+    }
+}
+
+#[test]
+fn an_input_of_a_later_cockpit_is_passed_over_and_the_link_goes_on() {
+    // An input, and a change, that are not known here.
+    for later in [[0, 5, 1], [0, 1, 5]] {
+        assert_eq!(from_cockpit(&message(79, &later)), Ok(None));
+    }
+    // A deck that does not know the message at all goes by its mark.
+    let yoke = Yoke {
+        side: YokeSide::Unknown,
+        input: YokeInput::Disconnect,
+        change: YokeChange::Pressed,
+    };
+    let mut packet = FromCockpit::Yoke(yoke).packet().as_bytes().to_vec();
+    packet[0] = 126;
+    assert_eq!(from_cockpit(&packet), Ok(None));
 }
 
 #[test]
