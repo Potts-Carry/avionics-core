@@ -99,7 +99,11 @@ fn a_leg_that_ends_at_an_altitude_waits_for_it() {
         let guidance = flight.plan.guidance(flight.at).unwrap();
         assert!(guidance.to_go_nm > 0.0);
         assert_eq!(guidance.is_to, code == Code::Ca);
-        flight.refused(&PlanCommand::GoOn, PlanRefusal::NothingWaits);
+        // The crew can end it before, as it has to where no altitude is known.
+        let mut ended = flight.clone();
+        ended.altitude_ft = None;
+        ended.command(&PlanCommand::GoOn);
+        assert_eq!(ended.goal(), "ONE");
         flight.altitude_ft = Some(1_000.0);
         assert!(flight.step().active_changed);
         assert_eq!(flight.goal(), "ONE");

@@ -4,6 +4,7 @@
 
 use avionics_base::memory::List;
 
+use super::underway::Sequence;
 use super::{ActiveLeg, Direct, Here, Navigation};
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
@@ -79,6 +80,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
                 self.flown = None;
                 self.leaves_hold = false;
             }
+        }
+        // Outside the plan its point is one like any other.
+        if self.sequence == Sequence::AtMissedPoint && self.active_place().is_none() {
+            self.sequence = Sequence::Running;
         }
     }
 

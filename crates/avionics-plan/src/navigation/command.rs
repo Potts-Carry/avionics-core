@@ -61,9 +61,10 @@ pub enum PlanCommand {
     Invert,
     /// Stops the plan on the active leg, which is flown on beyond its end.
     Stop,
-    /// Lets the plan go on. From the missed approach point the leg behind it is flown, a hold that
-    /// waits for the crew is left, and otherwise a plan that was stopped goes on by itself again:
-    /// with the next leg, if the end of the one that is flown is behind already.
+    /// Lets the plan go on. From the missed approach point the leg behind it is flown, and so it
+    /// is from a leg that ends at an altitude or that only the crew ends. A hold that waits for
+    /// the crew is left. Otherwise a plan that was stopped goes on by itself again: with the next
+    /// leg, if the end of the one that is flown is behind already.
     GoOn,
     /// Takes everything out and flies no leg any more, not even direct to a point outside the
     /// plan or to one that was taken out. That those courses end too is assumed.
@@ -249,12 +250,12 @@ impl<const LEGS: usize> Navigation<LEGS> {
     fn decide_go_on(&self, here: &Here) -> Result<Change<'static>, PlanRefusal> {
         let next = self.next_place().map(Change::Fly);
         let change = match self.waits() {
-            Some(Waits::AtMissedPoint | Waits::ForCrew) => next,
+            Some(Waits::AtMissedPoint | Waits::ForAltitude | Waits::ForCrew) => next,
             // The end of the leg can lie so far behind that it would not be come past again.
             Some(Waits::Stopped) if self.is_beyond(here) => next.or(Some(Change::Run)),
             Some(Waits::Stopped) => Some(Change::Run),
             Some(Waits::Holding) => Some(Change::LeaveHold),
-            Some(Waits::ForAltitude) | None => None,
+            None => None,
         };
         change.ok_or(PlanRefusal::NothingWaits)
     }

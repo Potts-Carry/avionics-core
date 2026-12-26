@@ -34,7 +34,7 @@ pub enum Waits {
     AtMissedPoint,
     /// The crew, who leaves the hold, or the altitude at which the hold ends.
     Holding,
-    /// The altitude that ends the leg.
+    /// The altitude that ends the leg, or the crew, who can end it before.
     ForAltitude,
     /// The crew, who alone ends the leg, or a line of the next leg that this one does not meet.
     ForCrew,
@@ -53,7 +53,8 @@ pub struct Guidance {
     pub across_nm: Option<f64>,
     /// The side to turn to while the turn onto a heading is flown.
     pub turn: Option<Side>,
-    /// What is left of the line, nautical miles. Below nothing beyond its end.
+    /// What is left of the line, nautical miles. Below nothing beyond its end. On a leg without a
+    /// length it is the distance to its point, on both sides of that.
     pub to_go_nm: f64,
     /// The end of the leg lies ahead. False beyond it, and on a leg that leads away from its fix.
     pub is_to: bool,
@@ -78,7 +79,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
     /// To be called at every step while it is known where the aircraft is. Without a position
     /// nothing is over.
     pub fn step(&mut self, moving: &Moving) -> PlanOutcome {
-        let was = (self.active_place(), self.sequence);
+        let was = (self.active_place(), self.sequence, self.waits());
         // A leg can be shorter than the turn onto it, so that several are over in one step.
         for _ in 0..LEGS {
             let Some(begin) = self.over(moving) else {
@@ -95,7 +96,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             self.take_up(&begin, moving);
         }
         let active_changed = was.0 != self.active_place();
-        if active_changed || was.1 != self.sequence {
+        if active_changed || (was.1, was.2) != (self.sequence, self.waits()) {
             self.revision = self.revision.next();
         }
         PlanOutcome {
@@ -157,8 +158,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
     pub fn waits(&self) -> Option<Waits> {
         match self.sequence {
             Sequence::Stopped => return Some(Waits::Stopped),
-            Sequence::AtMissedPoint => return Some(Waits::AtMissedPoint),
-            Sequence::Running => {}
+            // While the line is drawn again it is not known whether the point is still behind.
+            Sequence::AtMissedPoint if self.flown.is_some() => return Some(Waits::AtMissedPoint),
+            Sequence::AtMissedPoint | Sequence::Running => {}
         }
         let (leg, flown) = (&self.active.as_ref()?.leg, self.flown.as_ref()?);
         match leg.leg().end() {
@@ -173,10 +175,11 @@ impl<const LEGS: usize> Navigation<LEGS> {
         }
     }
 
-    /// The leg that is flown ends at the missed approach point, where the plan always waits.
+    /// The leg that is flown ends at the missed approach point of the plan, where that always waits.
     fn is_at_missed_point(&self) -> bool {
         let active = self.active.as_ref();
         active.is_some_and(|active| active.leg.role() == FixRole::MissedApproachPoint)
+            && self.active_place().is_some()
     }
 
     /// Goes on along the active leg. How the next one is come to, once this one is over.
@@ -184,6 +187,12 @@ impl<const LEGS: usize> Navigation<LEGS> {
         if self.flown.is_none() {
             let begin = self.active.as_ref()?.beginning();
             self.take_up(&begin.unwrap_or_else(|| moving.here()), moving);
+            // The leg has changed, and its new line may lead to the missed approach point again.
+            let guidance = self.guidance(moving.at);
+            let leads_there = guidance.is_some_and(|guidance| guidance.is_to);
+            if self.sequence == Sequence::AtMissedPoint && leads_there {
+                self.sequence = Sequence::Running;
+            }
         }
         let next = self.goes_on_to();
         let leg = self.active.as_ref()?.leg.leg();

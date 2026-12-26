@@ -11,6 +11,7 @@ use super::*;
 use crate::plan::tests::{idents, point};
 use crate::{ActiveRemoved, Direct, Part, PlanOutcome, Waits};
 
+mod missed;
 mod waits;
 
 /// How far it flies between two steps, nautical miles.
@@ -34,6 +35,7 @@ const PACE: Pace = Pace {
     },
 };
 
+#[derive(Clone)]
 struct Flight {
     plan: Small,
     at: LatLon,
