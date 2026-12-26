@@ -19,15 +19,15 @@ mod order;
 
 type Small = Plan<12>;
 
-const RULES: PlanRules = PlanRules {
+pub(crate) const RULES: PlanRules = PlanRules {
     destination: DestinationLeg::GivesWay,
 };
 
-fn numbers() -> Numbers {
+pub(crate) fn numbers() -> Numbers {
     Numbers::of(UnitNumber::ONLY)
 }
 
-fn point(ident: &str, kind: PointKind, lat_deg: f64, lon_deg: f64) -> NavPoint {
+pub(crate) fn point(ident: &str, kind: PointKind, lat_deg: f64, lon_deg: f64) -> NavPoint {
     NavPoint::new(
         Ident::new(ident).unwrap(),
         kind,
@@ -35,15 +35,15 @@ fn point(ident: &str, kind: PointKind, lat_deg: f64, lon_deg: f64) -> NavPoint {
     )
 }
 
-fn fix(ident: &str, lat_deg: f64) -> NavPoint {
+pub(crate) fn fix(ident: &str, lat_deg: f64) -> NavPoint {
     point(ident, PointKind::Fix, lat_deg, 0.0)
 }
 
-fn airport(ident: &str, lat_deg: f64) -> PlanEnd {
+pub(crate) fn airport(ident: &str, lat_deg: f64) -> PlanEnd {
     PlanEnd::at(point(ident, PointKind::Airport, lat_deg, 0.0))
 }
 
-fn runway(ident: &str, lat_deg: f64) -> EndRunway {
+pub(crate) fn runway(ident: &str, lat_deg: f64) -> EndRunway {
     EndRunway {
         ident: Ident::new(ident).unwrap(),
         threshold: LatLon::new(lat_deg, 0.0),
@@ -52,7 +52,7 @@ fn runway(ident: &str, lat_deg: f64) -> EndRunway {
     }
 }
 
-fn procedure(kind: ProcedureKind, airport: &str, key: &str) -> LoadedProcedure {
+pub(crate) fn procedure(kind: ProcedureKind, airport: &str, key: &str) -> LoadedProcedure {
     LoadedProcedure {
         airport: Ident::new(airport).unwrap(),
         key: Name::new(key).unwrap(),
@@ -64,12 +64,12 @@ fn procedure(kind: ProcedureKind, airport: &str, key: &str) -> LoadedProcedure {
     }
 }
 
-fn leg(ident: &str, lat_deg: f64) -> ProcedureLeg {
+pub(crate) fn leg(ident: &str, lat_deg: f64) -> ProcedureLeg {
     ProcedureLeg::to(fix(ident, lat_deg), FixRole::Enroute)
 }
 
 /// Straight in from the south, over the runway, and a hold behind it.
-fn approach_legs() -> Vec<ProcedureLeg> {
+pub(crate) fn approach_legs() -> Vec<ProcedureLeg> {
     let hold_fix = fix("HOLDS", 4.3);
     let mut hold = Leg::hold(
         Fix {

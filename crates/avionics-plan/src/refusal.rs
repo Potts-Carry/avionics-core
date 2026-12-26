@@ -21,6 +21,10 @@ pub enum PlanRefusal {
     NoDeparture,
     /// The procedure has no legs.
     NoLegs,
+    /// The plan has no such leg, or not any more.
+    NoSuchLeg,
+    /// The plan begins with that leg: nothing is flown to it.
+    BeginsThere,
     /// A place is not on the Earth, or a leg lacks what it is flown by.
     NotSound,
 }

@@ -154,6 +154,19 @@ impl PlanLeg {
         self.leg.ends_at().and(self.point.as_ref())
     }
 
+    /// The same as it is flown. Where a procedure begins behind another leg there is still a way
+    /// to its first fix.
+    pub(crate) fn as_flown(&self) -> Self {
+        let leg = match self.leg.path() {
+            Path::Start => self.leg.clone().straight(),
+            _ => self.leg.clone(),
+        };
+        Self {
+            leg,
+            ..self.clone()
+        }
+    }
+
     /// What its fix is for.
     #[must_use]
     pub const fn role(&self) -> FixRole {
