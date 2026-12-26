@@ -11,6 +11,11 @@
 //! is stale has said nothing new. That a unit is degraded is not passed on: its value counts as
 //! valid.
 //!
+//! One unit is no sensor and stands here all the same: the transponder, for a deck that has one
+//! ([`Sensors::with_transponder`]). [`Sensors::squawk`] hands on what the deck asks of it. It is
+//! the deck's own, so that it lies in the aircraft wherever the deck does; one that the aircraft
+//! of the simulator has beside it knows nothing of it.
+//!
 //! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
 //! and buttons, and its standby instrument. For that one the simulator gives how the aircraft
 //! really moves, and the errors are the deck's to add.
@@ -43,9 +48,11 @@ mod sensors;
 mod state;
 #[cfg(test)]
 mod tests;
+mod transponder;
 mod variation;
 
 pub use powerplant::{EngineSensors, Powerplant};
 pub use ranges::Ranges;
 pub use sensed::Sensed;
 pub use sensors::{Sensors, instant};
+pub use transponder::NoTransponder;
