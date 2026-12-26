@@ -3,7 +3,7 @@
 use core::time::Duration;
 
 use super::*;
-use crate::readings::{AltimeterSetting, Feet};
+use crate::readings::{AltimeterSetting, Celsius, Feet, Mach};
 use crate::time::Time;
 
 fn close(value: f64, wanted: f64, by: f64) {

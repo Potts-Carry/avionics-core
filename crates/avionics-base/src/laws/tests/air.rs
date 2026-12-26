@@ -120,3 +120,28 @@ fn a_little_wind_from_behind_is_no_airspeed_and_no_fault() {
     close(airspeed(-100.0).expect("at rest").0, 0.0, 0.0);
     close(mach(-100.0, SEA).expect("at rest").0, 0.0, 0.0);
 }
+
+#[test]
+fn the_true_airspeed_follows_the_speed_of_sound_in_air_of_that_temperature() {
+    // U.S. Standard Atmosphere 1976, table I: degrees Celsius and metres a second.
+    for (celsius, sound) in [(15.0, 340.294), (-17.474, 320.545), (-56.5, 295.069)] {
+        for part in [0.0, 0.5, 1.0] {
+            let shown = true_airspeed(Mach(part), Celsius(celsius)).expect("subsonic");
+            close(shown.0, part * sound * 3_600.0 / 1_852.0, 0.02);
+        }
+    }
+}
+
+#[test]
+fn a_temperature_or_a_mach_number_out_of_reason_has_no_true_airspeed() {
+    for mach in [-0.1, 1.1, f64::NAN, f64::INFINITY] {
+        assert_eq!(true_airspeed(Mach(mach), Celsius(15.0)), None, "{mach}");
+    }
+    for celsius in [-273.15, -300.0, 288.15, f64::NAN, f64::INFINITY] {
+        assert_eq!(
+            true_airspeed(Mach(0.5), Celsius(celsius)),
+            None,
+            "{celsius}"
+        );
+    }
+}

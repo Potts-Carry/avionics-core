@@ -5,7 +5,7 @@
 use libm::{log, pow, sqrt};
 
 use crate::earth::FEET_PER_METRE;
-use crate::readings::{AltimeterSetting, Feet, Knots, Mach};
+use crate::readings::{AltimeterSetting, Celsius, Feet, Knots, Mach};
 
 /// The air at sea level in the standard atmosphere, ICAO Doc 7488: pascals, kelvin, and the
 /// speed of sound in metres a second.
@@ -39,6 +39,11 @@ const SONIC: f64 = 0.892_929_2;
 /// A pitot probe may have this much less than the static pressure, pascals: wind from behind on
 /// the ground and the noise of a sensor. With still less it is blocked. Basis: assumed.
 const BEHIND_PA: f64 = -250.0;
+
+/// The freezing point of water, kelvin, and the temperatures that air can have where an aircraft
+/// flies, degrees Celsius: beyond them the probe is wrong. Basis of the limits: assumed.
+const FREEZING_K: f64 = 273.15;
+const AIR_C: [f64; 2] = [-100.0, 70.0];
 
 /// The height in the standard atmosphere, metres, where the pressure is `static_pa`; none out
 /// of its two lowest layers.
@@ -102,4 +107,16 @@ pub fn airspeed(impact_pa: f64) -> Option<Knots> {
 pub fn mach(impact_pa: f64, static_pa: f64) -> Option<Mach> {
     height_m(static_pa)?;
     subsonic(impact_pa, static_pa).map(Mach)
+}
+
+/// The speed through the air at the Mach number `mach`, up to one, in still air of the
+/// temperature `outside`: that of the air, not that at a probe which the flight warms.
+#[must_use]
+pub fn true_airspeed(mach: Mach, outside: Celsius) -> Option<Knots> {
+    let [least, greatest] = AIR_C;
+    if !(0.0..=1.0).contains(&mach.0) || !(least..=greatest).contains(&outside.0) {
+        return None;
+    }
+    let sound_m_s = SEA_SOUND_M_S * sqrt((outside.0 + FREEZING_K) / SEA_K);
+    Some(Knots(mach.0 * sound_m_s / M_S_PER_KNOT))
 }
