@@ -171,3 +171,31 @@ fn a_temperature_or_a_mach_number_out_of_reason_has_no_true_airspeed() {
         );
     }
 }
+
+#[test]
+fn the_standard_atmosphere_is_no_warmer_than_itself() {
+    // U.S. Standard Atmosphere 1976, table I: metres and degrees Celsius.
+    for (metres, celsius) in [
+        (-1_000.0, 21.5),
+        (0.0, 15.0),
+        (5_000.0, -17.5),
+        (11_000.0, -56.5),
+        (15_000.0, -56.5),
+    ] {
+        let there = Feet(metres / 0.304_8);
+        for warmer in [-12.0, 0.0, 20.0] {
+            let told = above_standard(there, Celsius(celsius + warmer)).expect("in its layers");
+            close(told.0, warmer, 1e-9);
+        }
+    }
+}
+
+#[test]
+fn air_out_of_reason_is_not_compared_with_the_standard() {
+    for feet in [-9_000.0, 70_000.0, f64::NAN, f64::INFINITY] {
+        assert_eq!(above_standard(Feet(feet), Celsius(0.0)), None, "{feet}");
+    }
+    for celsius in [-101.0, 71.0, f64::NAN] {
+        assert_eq!(above_standard(Feet(0.0), Celsius(celsius)), None);
+    }
+}

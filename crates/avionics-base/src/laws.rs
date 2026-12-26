@@ -12,7 +12,9 @@ mod lie;
 #[cfg(test)]
 mod tests;
 
-pub use air::{airspeed, altitude, mach, pressure_altitude, static_pressure, true_airspeed};
+pub use air::{
+    above_standard, airspeed, altitude, mach, pressure_altitude, static_pressure, true_airspeed,
+};
 pub use climb::Climb;
 pub use lie::{Lie, side_force};
 
