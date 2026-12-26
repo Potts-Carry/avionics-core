@@ -8,6 +8,7 @@ members = [
     "adapters/cockpit-screen",
     "adapters/cockpit-xplane",
     "adapters/cockpit-xplane-plugin",
+    "adapters/glass-shared",
     "adapters/sim-glass-link",
     "adapters/sim-glass-maps",
     "adapters/sim-glass-screen",
