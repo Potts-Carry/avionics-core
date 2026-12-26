@@ -14,6 +14,7 @@
 //! | pressure altitude | air data unit 1, by the standby altimeter | yes |
 //! | vertical speed | air data unit 1, by [`Climb`] on that altitude, as a unit works it out | yes |
 //! | track, speed over the ground | satellite receiver 1 | no |
+//! | place, height and vertical speed over the sea | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
 //! | frequencies | the radio itself | yes |
 //! | volts and load | the bus | yes |
@@ -25,17 +26,25 @@
 //! The heading fails with both as well. Whether it stands still too was not measured; it is
 //! taken to, since it comes from the same unit.
 //!
+//! X-Plane tells no place that its receiver has found, only where the aircraft is. It is assumed
+//! that the receiver measures that without error. How sure the receiver is of it, and whether it
+//! has checked its satellites, X-Plane does not tell, and so neither does the receiver here.
+//! X-Plane sends latitude and longitude with 32 bits: the place moves in steps of about a metre,
+//! and of up to two near 180 degrees of longitude.
+//!
 //! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure altitude
 //! would jump with every setting; the standby altimeter does not, but a static port that is
 //! blocked on the pilot's side alone is not seen by it. And a unit without power is not
 //! silent: X-Plane goes on telling its last attitude, which looks sound. Which unit hangs on
-//! which bus is known to the deck, which has the volts here.
+//! which bus is known to the deck, which has the volts here. X-Plane has a switch for its own
+//! receiver, `gps_power`, which is not read: an aircraft that has no such receiver may well have
+//! it off, and a deck with a receiver of its own would then lose its place. That was not measured.
 
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, Lie, static_pressure};
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Bus, Failure, Feet, Heading, Kilohertz, Message, Part, Quantity,
-    Radio, Range, Reading, Readings, State, Track, Unit, UnitKind, Variation,
+    AirData, Airframe, Attitude, Bus, Failure, Feet, Heading, Kilohertz, Message, Part, Position,
+    Quantity, Radio, Range, Reading, Readings, State, Track, Unit, UnitKind, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -46,6 +55,7 @@ use crate::moments::{Moments, Went};
 use crate::record::Record;
 
 const KT_PER_M_S: f64 = 3_600.0 / 1_852.0;
+const FT_PER_M: f64 = 1.0 / 0.304_8;
 const RECEIVER: Unit = Unit {
     kind: UnitKind::SatelliteReceiver,
     number: 1,
@@ -59,6 +69,7 @@ pub struct Sensed {
     heading: Option<Message<Heading>>,
     air: Option<Message<AirData>>,
     track: Option<Message<Track>>,
+    position: Option<Message<Position>>,
     variation: Option<Message<Variation>>,
     airframe: Option<Message<Airframe>>,
     radios: Vec<Message<Radio>>,
@@ -75,6 +86,7 @@ impl Sensed {
             air: self.air.as_slice(),
             variation: self.variation,
             track: self.track.as_slice(),
+            position: self.position.as_slice(),
             airframe: self.airframe,
             radios: &self.radios,
             buses: &self.buses,
@@ -120,6 +132,7 @@ impl Sensors {
         let heading = self.heading(record);
         let air = self.air(record, at);
         let track = self.track(record);
+        let position = self.position(record);
         let on_ground = record.number(datarefs::ON_GROUND).map(|on| on != 0.0);
         let airframe = Airframe {
             on_ground: on_ground.map_or_else(Reading::no_data, Reading::told),
@@ -131,6 +144,7 @@ impl Sensors {
             heading: Some(message(one(UnitKind::Attitude), heading)),
             air: Some(message(one(UnitKind::AirData), air)),
             track: Some(message(one(RECEIVER.kind), track)),
+            position: Some(message(one(RECEIVER.kind), position)),
             variation: Some(self.variation(record, at)),
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
             radios: self.radios(record, at),
@@ -201,6 +215,28 @@ impl Sensors {
         Track {
             true_track: reading(failed, track.filter(|_| moves), ranges.bearing),
             ground_speed: reading(failed, speed, ranges.ground_speed),
+        }
+    }
+
+    fn position(&self, record: &Record) -> Position {
+        let ranges = &self.installation.ranges;
+        let failed = record.has_failed(datarefs::RECEIVER_FAILS);
+        let height = record.value(datarefs::HEIGHT);
+        let climb = record.value(datarefs::CLIMB);
+        Position {
+            latitude: reading(failed, record.value(datarefs::LATITUDE), ranges.latitude),
+            longitude: reading(failed, record.value(datarefs::LONGITUDE), ranges.longitude),
+            height_above_sea: reading(
+                failed,
+                height.map(|metres| metres * FT_PER_M),
+                ranges.height_above_sea,
+            ),
+            vertical_speed: reading(
+                failed,
+                climb.map(|metres| metres * FT_PER_M * 60.0),
+                ranges.vertical_speed,
+            ),
+            ..Position::default()
         }
     }
 

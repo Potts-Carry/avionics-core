@@ -32,6 +32,7 @@ fn failed(sensed: &Sensed) -> Vec<&'static str> {
     let heading = readings.heading[0].read_at(AT);
     let air = readings.air[0].read_at(AT);
     let track = readings.track[0].read_at(AT);
+    let position = readings.position[0].read_at(AT);
     let radio = |index: usize| readings.radios[index].read_at(AT).active.state();
     let all = [
         ("pitch", attitude.pitch.state()),
@@ -45,6 +46,10 @@ fn failed(sensed: &Sensed) -> Vec<&'static str> {
         ("climb", air.vertical_speed.state()),
         ("track", track.true_track.state()),
         ("ground speed", track.ground_speed.state()),
+        ("latitude", position.latitude.state()),
+        ("longitude", position.longitude.state()),
+        ("height", position.height_above_sea.state()),
+        ("sinking", position.vertical_speed.state()),
         (
             "variation",
             readings.variation.unwrap().read_at(AT).east.state(),
@@ -74,7 +79,18 @@ fn a_unit_that_xplane_fails_fails_here_and_no_other() {
         ("rel_g_asi", &["airspeed"]),
         ("rel_g_alt", &["altitude"]),
         ("rel_g_vvi", &["climb"]),
-        ("rel_gps", &["track", "ground speed", "variation"]),
+        (
+            "rel_gps",
+            &[
+                "track",
+                "ground speed",
+                "latitude",
+                "longitude",
+                "height",
+                "sinking",
+                "variation",
+            ],
+        ),
         ("rel_com1", &["com 1"]),
         ("rel_nav2", &["nav 2"]),
         ("rel_navcom2", &["com 2", "nav 2"]),

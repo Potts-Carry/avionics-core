@@ -24,10 +24,16 @@ pub struct Ranges {
     pub airspeed: Range<Knots>,
     /// Pressure altitude.
     pub pressure_altitude: Range<Feet>,
-    /// Vertical speed.
+    /// Vertical speed, of the air data unit and of the satellite receiver.
     pub vertical_speed: Range<FeetPerMinute>,
     /// Speed over the ground.
     pub ground_speed: Range<Knots>,
+    /// Latitude of the place that the satellite receiver finds.
+    pub latitude: Range<Degrees>,
+    /// Longitude of that place.
+    pub longitude: Range<Degrees>,
+    /// Its height above the mean sea level.
+    pub height_above_sea: Range<Feet>,
     /// Magnetic variation.
     pub variation: Range<Degrees>,
     /// What a radio to talk with can be tuned to.
