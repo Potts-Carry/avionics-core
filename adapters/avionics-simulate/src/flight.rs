@@ -94,7 +94,7 @@ pub(crate) fn air(
             made(climb.pressure_altitude(), ranges.pressure_altitude)
         }),
         vertical_speed: match (climb.pressure_altitude(), climb.vertical_speed()) {
-            // The second measurement is still to come.
+            // The filter has not measured for long enough yet.
             (Some(_), None) => Reading::no_data(),
             (None, _) if air.static_pa.is_none() => Reading::no_data(),
             (_, climb) => made(climb, ranges.vertical_speed),

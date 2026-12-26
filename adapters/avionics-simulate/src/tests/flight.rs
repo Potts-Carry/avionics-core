@@ -144,12 +144,44 @@ fn the_vertical_speed_goes_by_the_instants_of_the_pressures() {
     let mut sensors = World::new().sensors();
     close(climb(&mut sensors, 0, 60_000), 1_000.0, 5.0);
     // The flight is taken back by half a minute, which is no dive.
-    close(climb(&mut sensors, 30_000, 30_040), 1_000.0, 1_100.0);
-    close(climb(&mut sensors, 30_040, 90_000), 1_000.0, 5.0);
+    assert_eq!(climb(&mut sensors, 30_000, 30_040), None);
+    close(climb(&mut sensors, 30_040, 30_520), 1_000.0, 5.0);
+    close(climb(&mut sensors, 30_520, 90_000), 1_000.0, 5.0);
     // A copy goes on by itself.
     let mut copy = sensors.clone();
     let on = climb(&mut sensors, 90_000, 91_000);
     assert_eq!(climb(&mut copy, 90_000, 91_000), on);
+}
+
+/// The states of altitude, airspeed and vertical speed with a new pressure at `millis`.
+fn air_states(sensors: &mut Sensors, millis: u64) -> [State; 3] {
+    let mut world = World::new();
+    world.now = millis;
+    world.air = vec![at(millis, air(Some(90_000.0), Some(1_630.3)))];
+    let said = world.step(sensors).air;
+    let said = body(said.first().expect("one unit"));
+    [
+        said.pressure_altitude.state(),
+        said.airspeed.state(),
+        said.vertical_speed.state(),
+    ]
+}
+
+#[test]
+fn only_the_vertical_speed_waits_for_the_start_and_a_short_gap_starts_nothing() {
+    let (starts, runs) = (
+        [State::Valid, State::Valid, State::NoData],
+        [State::Valid; 3],
+    );
+    for (gap, after) in [(500, runs), (520, starts)] {
+        let mut sensors = World::new().sensors();
+        for millis in (0..500).step_by(20) {
+            assert_eq!(air_states(&mut sensors, millis), starts, "{millis}");
+        }
+        assert_eq!(air_states(&mut sensors, 500), runs);
+        assert_eq!(air_states(&mut sensors, 500 + gap), after, "{gap}");
+        assert_eq!(air_states(&mut sensors, 1_000 + gap), runs);
+    }
 }
 
 #[test]
@@ -158,14 +190,21 @@ fn the_vertical_speed_feels_the_accelerometers_of_the_reference_beside_it() {
     let mut world = World::new();
     let mut sensors = world.sensors();
     let mut said = Vec::new();
-    for millis in [980, 1_000, 1_020] {
+    for step in 0..=27 {
+        let millis = 980 + step * 20;
+        world.now = millis + 20;
+        let pushes = step > 25;
         let mut pushed = turned(millis, [0.0; 3]);
-        if let Some(pushed) = &mut pushed {
+        if let Some(pushed) = pushed.as_mut().filter(|_| pushes) {
             pushed.value.specific_force_m_s2 = Some(DVec3::new(0.0, 0.0, -10.806_65));
         }
         world.attitudes = vec![pushed, turned(millis, [0.0; 3])];
         world.air = vec![at(millis, air(Some(90_000.0), None)); 2];
         said = world.step(&mut sensors).air;
+        if step == 2 {
+            let climb = body(said.first().expect("two units")).vertical_speed;
+            assert_eq!(climb.state(), State::NoData, "40 ms are no start");
+        }
     }
     let climbs: Vec<_> = (said.iter().map(body))
         .map(|air| air.vertical_speed.valid().map(|it| it.0))

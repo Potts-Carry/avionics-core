@@ -19,7 +19,7 @@ fn rising(millis: u64) -> Option<f64> {
 }
 
 fn rate(climb: &Climb) -> f64 {
-    climb.vertical_speed().expect("two measurements").0
+    climb.vertical_speed().expect("half a second").0
 }
 
 #[test]
@@ -45,9 +45,13 @@ fn the_filter_gives_what_the_decks_flew_with_before() {
         [height_m, climb_m_s]
     }
     let mut climb = Climb::default();
-    climb.measure(at(0), Some(HIGH_PA), None);
-    let mut theirs = [super::super::air::height_m(HIGH_PA).expect("in range"), 0.0];
-    for step in 1..=2_000_u64 {
+    for step in 0..=25 {
+        assert_eq!(climb.running(), None);
+        climb.measure(at(step * 20), Some(HIGH_PA), None);
+    }
+    // Both go on from the same state when the start is over.
+    let mut theirs = climb.running().expect("half a second");
+    for step in 26..=2_000_u64 {
         let turn = step as f64 / 150.0;
         let (pressure, upward) = (HIGH_PA - 300.0 * libm::sin(turn), 0.4 * libm::sin(turn));
         climb.measure(at(step * 20), Some(pressure), Some(upward));
@@ -62,13 +66,19 @@ fn the_filter_gives_what_the_decks_flew_with_before() {
 }
 
 #[test]
-fn one_measurement_has_an_altitude_and_no_vertical_speed_however_often_it_is_told() {
+fn the_first_half_second_has_an_altitude_and_no_vertical_speed_however_often_it_is_told() {
     let mut climb = Climb::default();
-    for _ in 0..3 {
-        climb.measure(at(0), Some(HIGH_PA), Some(1.0));
-        assert!(climb.pressure_altitude().is_some());
-        assert_eq!(climb.vertical_speed(), None);
+    for step in 0..25 {
+        for _ in 0..3 {
+            climb.measure(at(step * 20), rising(step * 20), None);
+            assert!(climb.pressure_altitude().is_some());
+            assert_eq!(climb.vertical_speed(), None);
+        }
     }
+    climb.measure(at(500), rising(500), None);
+    close(rate(&climb), RATE, 0.2);
+    let mut climb = Climb::default();
+    climb.measure(at(0), rising(0), None);
     climb.measure(at(20), rising(20), None);
     let once = climb;
     climb.measure(at(20), rising(20), None);
@@ -96,6 +106,16 @@ fn a_gap_a_jump_and_a_flight_taken_back_begin_anew() {
     let mut climb = flown;
     climb.measure(at(last + 500), rising(last + 500), None);
     assert!(climb.vertical_speed().is_some());
+
+    // After the jump the aircraft stands, and no rate of before is left.
+    let mut climb = flown;
+    for count in 0..500 {
+        climb.measure(at(last + 20 + count * 20), jumped, None);
+        assert_eq!(climb.vertical_speed().is_some(), count >= 25);
+        if count >= 25 {
+            close(rate(&climb), 0.0, 1e-6);
+        }
+    }
 }
 
 #[test]
@@ -103,11 +123,59 @@ fn without_a_pressure_nothing_is_left() {
     for bad in [None, Some(f64::NAN), Some(0.0)] {
         let mut climb = Climb::default();
         climb.measure(at(0), rising(0), None);
-        climb.measure(at(20), rising(20), Some(f64::NAN));
-        assert!(rate(&climb).is_finite());
-        climb.measure(at(40), bad, None);
+        for count in 1..=25 {
+            climb.measure(at(count * 20), rising(count * 20), Some(f64::NAN));
+        }
+        close(rate(&climb), RATE, 0.2);
+        climb.measure(at(520), bad, None);
         assert_eq!(climb, Climb::default());
     }
+}
+
+/// The greatest error of any vertical speed that is told, feet a minute, when the power comes
+/// on in a steady climb of `fpm` and each pressure is off by up to `noise_pa`.
+fn worst(fpm: f64, noise_pa: f64) -> f64 {
+    let mut climb = Climb::default();
+    let (mut worst, mut seed) = (0.0_f64, 1_u32);
+    for count in 0..1_000_u32 {
+        let feet = 3_000.0 + fpm * f64::from(count) / 3_000.0;
+        let pascals = crate::laws::static_pressure(Feet(feet)).expect("in range");
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let off = f64::from(seed) / f64::from(u32::MAX) * 2.0 - 1.0;
+        climb.measure(
+            at(u64::from(count) * 20),
+            Some(pascals + off * noise_pa),
+            None,
+        );
+        assert_eq!(climb.vertical_speed().is_some(), count >= 25);
+        if let Some(told) = climb.vertical_speed() {
+            worst = worst.max((told.0 - fpm).abs());
+        }
+    }
+    worst
+}
+
+#[test]
+fn no_figure_after_power_on_is_wrong_by_a_step_of_a_display() {
+    for fpm in [-258.0, 0.0, 1_500.0] {
+        for noise_pa in [0.0, 0.5] {
+            let worst = worst(fpm, noise_pa);
+            assert!(worst < 50.0, "{fpm} with {noise_pa} Pa: {worst}");
+        }
+    }
+}
+
+#[test]
+fn a_start_in_a_pull_up_has_the_rate_at_its_end() {
+    // Up by 2 m/s², from level flight at 900 m.
+    let mut climb = Climb::default();
+    for count in 0..=25_u32 {
+        let time_s = f64::from(count) / 50.0;
+        let feet = (900.0 + time_s * time_s) * 3.280_839_895;
+        let pascals = crate::laws::static_pressure(Feet(feet));
+        climb.measure(at(u64::from(count) * 20), pascals, Some(2.0));
+    }
+    close(rate(&climb), 196.85, 0.1);
 }
 
 #[test]
@@ -120,4 +188,16 @@ fn an_acceleration_beyond_all_measure_does_not_stay_in_it() {
         climb.measure(at(count * 20), rising(count * 20), None);
     }
     close(rate(&climb), RATE, 0.2);
+}
+
+#[test]
+fn the_start_keeps_nothing_that_is_not_finite() {
+    for upward in [f64::MAX, f64::MIN, f64::INFINITY, f64::NAN] {
+        let mut climb = Climb::default();
+        for count in 0..400 {
+            climb.measure(at(count * 5), rising(count * 5), Some(upward));
+            let kept = std::format!("{climb:?}");
+            assert!(!kept.contains("inf") && !kept.contains("NaN"), "{kept}");
+        }
+    }
 }
