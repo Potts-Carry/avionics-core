@@ -25,9 +25,9 @@ pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
 pub use navigation::{
-    ActiveLeg, Direct, Here, Navigation, PlanChange, PlanCommand, PlanOutcome, Progress,
+    ActiveLeg, Direct, Here, Navigation, PlanChange, PlanCommand, PlanOutcome, Progress, Revision,
 };
 pub use numbers::{LegId, Numbers, UnitNumber};
-pub use plan::{ActiveRemoved, DestinationLeg, Plan, PlanRules};
+pub use plan::{ActiveRemoved, DestinationLeg, Inverting, Plan, PlanRules};
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;

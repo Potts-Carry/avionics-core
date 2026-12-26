@@ -135,6 +135,11 @@ impl PlanLeg {
         is_there && self.is_hold() == other.is_hold()
     }
 
+    /// It stands in the same part, and is flown alike to the same point.
+    pub(crate) fn is_same_way(&self, other: &Self) -> bool {
+        self.part == other.part && self.leg == other.leg
+    }
+
     /// The leg of a procedure. The hold that a missed approach ends in gets its role here, so that
     /// a database need not tell it.
     pub(crate) fn published(id: LegId, part: Part, published: &ProcedureLeg) -> Self {

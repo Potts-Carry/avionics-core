@@ -15,6 +15,7 @@ use crate::{
 mod direct;
 mod edits;
 mod replaced;
+mod whole;
 
 type Small = Navigation<12>;
 

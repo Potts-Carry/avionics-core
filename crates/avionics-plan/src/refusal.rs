@@ -14,8 +14,9 @@ pub enum PlanRefusal {
     SamePoint,
     /// The procedure belongs to another airport than the one at that end of the plan.
     OtherAirport,
-    /// A procedure in the plan belongs to the airport or the runway that would go. For the
-    /// destination it is assumed that this is refused.
+    /// A procedure in the plan belongs to the airport or the runway that would go, or leads one
+    /// way only while the plan is to be turned round. For the destination it is assumed that this
+    /// is refused.
     HasProcedure,
     /// There is no departure to stand before.
     NoDeparture,

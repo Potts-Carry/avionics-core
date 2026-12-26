@@ -6,7 +6,7 @@ use super::*;
 
 const STAYS: PlanRules = PlanRules {
     destination: DestinationLeg::StaysBeforeApproach,
-    active_removed: ActiveRemoved::NextLeg,
+    ..RULES
 };
 
 fn approach() -> LoadedProcedure {

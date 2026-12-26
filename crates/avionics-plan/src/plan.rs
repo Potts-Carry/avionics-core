@@ -6,6 +6,7 @@ mod edit;
 mod fill;
 #[cfg(test)]
 pub(crate) mod tests;
+mod turn;
 
 use core::ops::Range;
 
@@ -40,6 +41,17 @@ pub enum ActiveRemoved {
     NextLeg,
 }
 
+/// What the procedures of a plan do when it is turned round. They lead one way only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Inverting {
+    /// With any of them in it the plan is not turned round.
+    NoProcedure,
+    /// With an approach in it the plan is not turned round. The others are left out.
+    NoApproach,
+    /// They are left out.
+    LeavesThemOut,
+}
+
 /// The rules in which decks differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlanRules {
@@ -47,6 +59,8 @@ pub struct PlanRules {
     pub destination: DestinationLeg,
     /// What is flown when a change of the plan takes the active leg out.
     pub active_removed: ActiveRemoved,
+    /// What the procedures of a plan do when it is turned round.
+    pub inverting: Inverting,
 }
 
 /// An end of the plan, with the number of its leg. The number stays while an approach stands in
