@@ -47,6 +47,8 @@ fn ticked(millis: u64) -> Clock {
     clock
 }
 
+mod rate;
+
 #[test]
 fn a_step_that_does_not_go_on_is_an_error_and_changes_nothing() {
     let mut clock = ticked(100);
@@ -105,81 +107,6 @@ fn slower_work_is_due_once_a_period() {
         }
     }
     assert_eq!(due, [60, 120, 180, 900]);
-}
-
-/// The rates at steps of 20 ms, each with what is said there.
-fn rates(rate: &mut Rate, messages: &[Message<One>]) -> Vec<Option<f64>> {
-    let mut clock = Clock::new();
-    let steps = messages.iter().zip(0..);
-    steps
-        .map(|(message, step)| {
-            let tick = clock.tick(at(step * 20)).expect("a later step");
-            rate.step(&tick, message, One::value)
-        })
-        .collect()
-}
-
-#[test]
-fn a_rate_goes_by_the_time_between_two_measurements() {
-    let said = [
-        told(1, 0, Some(1.0)),
-        told(1, 0, Some(1.0)),
-        told(1, 25, Some(2.0)),
-        told(1, 25, Some(2.0)),
-    ];
-    let known = Some(40.0);
-    assert_eq!(rates(&mut Rate::new(), &said), [None, None, known, known]);
-}
-
-#[test]
-fn a_rate_begins_anew_with_another_unit_and_after_a_missing_value() {
-    let said = [
-        told(1, 0, Some(1.0)),
-        told(2, 20, Some(3.0)),
-        told(2, 40, Some(3.0)),
-        told(2, 60, None),
-        told(2, 80, Some(5.0)),
-        told(2, 70, Some(4.0)),
-    ];
-    let wanted = [None, None, Some(0.0), None, None, None];
-    assert_eq!(rates(&mut Rate::new(), &said), wanted);
-}
-
-#[test]
-fn an_angle_goes_the_shorter_way() {
-    let said = [told(1, 0, Some(359.0)), told(1, 20, Some(1.0))];
-    let turned = rates(&mut Rate::of_angle(), &said)[1].expect("a rate");
-    assert!((turned - 100.0).abs() < 1e-9, "{turned}");
-}
-
-#[test]
-fn a_rate_is_not_known_over_a_gap_nor_longer_than_its_measurement() {
-    let mut rate = Rate::new();
-    let mut clock = Clock::new();
-    let mut step = |millis, message: &Message<One>| {
-        let tick = clock.tick(at(millis)).expect("a later step");
-        rate.step(&tick, message, One::value)
-    };
-    assert_eq!(step(0, &told(1, 0, Some(0.0))), None);
-    assert_eq!(step(20, &told(1, 20, Some(1.0))), Some(50.0));
-    assert_eq!(step(120, &told(1, 120, Some(2.0))), None, "a gap");
-    let last = told(1, 140, Some(3.0));
-    assert_eq!(step(140, &last), Some(50.0));
-    let old = ms(140) + Kind::Attitude.limits().no_data_after;
-    for millis in (160..500).step_by(20) {
-        let wanted = (ms(millis) <= old).then_some(50.0);
-        assert_eq!(step(millis, &last), wanted, "{millis}");
-    }
-}
-
-/// A new measurement comes just before the old one would be too old, though the two lie
-/// farther apart than that.
-#[test]
-fn two_measurements_too_far_apart_give_no_rate() {
-    let first = told(1, 0, Some(0.0));
-    let mut said = [first; 14];
-    said[13] = told(1, 260, Some(9.0));
-    assert_eq!(rates(&mut Rate::new(), &said)[13], None);
 }
 
 /// A sum of 100 after steps of 20 ms up to `millis`, for which `said` tells the rate.
