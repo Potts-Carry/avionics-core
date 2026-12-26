@@ -28,6 +28,13 @@ pub(crate) const ALTITUDE_SETTING: &str =
 
 pub(crate) const GROUND_SPEED: &str = "sim/flightmodel/position/groundspeed";
 pub(crate) const TRACK: &str = "sim/flightmodel/position/hpath";
+/// Where the aircraft is in X-Plane's world. It tells of no place that a receiver has found.
+pub(crate) const LATITUDE: &str = "sim/flightmodel/position/latitude";
+pub(crate) const LONGITUDE: &str = "sim/flightmodel/position/longitude";
+/// Metres above the mean sea level.
+pub(crate) const HEIGHT: &str = "sim/flightmodel/position/elevation";
+/// Metres per second, up.
+pub(crate) const CLIMB: &str = "sim/flightmodel/position/local_vy";
 
 pub(crate) const ON_GROUND: &str = "sim/flightmodel/failures/onground_any";
 
@@ -70,7 +77,7 @@ pub(crate) const COURSES: [&str; RADIOS] = [
     "sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot",
 ];
 
-const SINGLE: [&str; 31] = [
+const SINGLE: [&str; 35] = [
     CLOCK,
     PAUSED,
     REPLAY,
@@ -86,6 +93,10 @@ const SINGLE: [&str; 31] = [
     ALTITUDE_SETTING,
     GROUND_SPEED,
     TRACK,
+    LATITUDE,
+    LONGITUDE,
+    HEIGHT,
+    CLIMB,
     ON_GROUND,
     TRUE_HEADING,
     MAGNETIC_HEADING,

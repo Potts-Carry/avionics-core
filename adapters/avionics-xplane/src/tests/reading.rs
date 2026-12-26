@@ -43,6 +43,11 @@ fn every_value_finds_its_place_unit_and_sign() {
     close(air.pressure_altitude, 3_450.0);
     close(track.true_track, 41.0);
     close(track.ground_speed, 97.192);
+    let position = readings.position[0].read_at(AT);
+    close(position.latitude, 39.125);
+    close(position.longitude, -75.5);
+    close(position.height_above_sea, 3_280.840);
+    close(position.vertical_speed, -393.701);
     let variation = readings.variation.unwrap().read_at(AT);
     close(variation.east, -11.5);
     let airframe = readings.airframe.unwrap().read_at(AT);
@@ -74,6 +79,9 @@ fn each_message_is_of_the_instant_of_its_record_and_of_its_unit() {
     let heading = readings.heading[0];
     assert_eq!((heading.at(), readings.air[0].at()), (AT, AT));
     assert_eq!(heading.from().unit().kind, UnitKind::Attitude);
+    let position = readings.position[0];
+    assert_eq!(position.at(), AT);
+    assert_eq!(position.from(), readings.track[0].from(), "one receiver");
     let variation = readings.variation.unwrap();
     assert!(matches!(variation.from(), Source::Part { .. }));
     assert_eq!(variation.from().unit().kind, UnitKind::SatelliteReceiver);
@@ -97,8 +105,43 @@ fn what_xplane_does_not_give_has_no_data() {
     // The second radio to talk with has no other frequency yet.
     let second = readings.radios[1].read_at(AT);
     assert_eq!(second.standby.state(), State::NoData);
-    assert!(readings.position.is_empty() && readings.servos.is_empty());
+    // How sure the receiver is of its place is told by nobody, and is not made up.
+    let position = readings.position[0].read_at(AT);
+    let unsaid = [
+        position.accuracy.state(),
+        position.is_corrected.state(),
+        position.is_vouched_for.state(),
+    ];
+    assert_eq!(unsaid, [State::NoData; 3]);
+    assert!(readings.servos.is_empty());
     assert!(readings.displays.is_empty() && readings.yokes.is_empty());
+}
+
+/// A map in the wrong place looks as sound as one in the right place.
+#[test]
+fn a_place_without_both_of_its_numbers_is_none() {
+    let place = |datarefs: &Datarefs| sensed(datarefs).readings().position[0].read_at(AT).place();
+    assert!(place(&Datarefs::flying()).is_some());
+    for (path, value) in [
+        ("latitude", f32::NAN),
+        ("latitude", 90.5),
+        ("longitude", f32::INFINITY),
+        ("longitude", -180.5),
+    ] {
+        let mut datarefs = Datarefs::flying();
+        datarefs.set(&format!("sim/flightmodel/position/{path}"), value);
+        assert_eq!(place(&datarefs), None, "{path} {value}");
+    }
+}
+
+/// Whether an aircraft without a receiver of X-Plane's has this switch off was not measured, so
+/// it must not take the map away.
+#[test]
+fn the_switch_of_xplanes_own_receiver_does_not_take_the_place() {
+    let mut datarefs = Datarefs::flying();
+    datarefs.set("sim/cockpit2/radios/actuators/gps_power", 0.0);
+    let sensed = sensed(&datarefs);
+    assert!(sensed.readings().position[0].read_at(AT).place().is_some());
 }
 
 #[test]
