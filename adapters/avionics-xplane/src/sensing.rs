@@ -34,8 +34,7 @@
 //! X-Plane sends latitude and longitude with 32 bits: the place moves in steps of about a metre,
 //! and of up to two near 180 degrees of longitude.
 //!
-//! The engine interface is never told as failed as a whole, since that one failure of X-Plane is
-//! not read (`datarefs::powerplant` says why). Its values go on then as X-Plane gives them.
+//! When the engine interface fails as a whole, all that it hears has failed.
 //!
 //! In which unit X-Plane tells the temperatures of the engines stands in the module `temperature`
 //! alone, with what of it was measured in a flight. The sign of the current of a battery was
