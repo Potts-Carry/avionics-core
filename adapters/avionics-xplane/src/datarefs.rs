@@ -15,6 +15,8 @@ use crate::installation::Installation;
 pub(crate) const CLOCK: &str = "sim/time/total_flight_time_sec";
 pub(crate) const PAUSED: &str = "sim/time/paused";
 pub(crate) const REPLAY: &str = "sim/time/is_in_replay";
+/// Universal time, seconds since midnight.
+pub(crate) const UTC: &str = "sim/time/zulu_time_sec";
 
 pub(crate) const PITCH: &str = "sim/cockpit2/gauges/indicators/pitch_AHARS_deg_pilot";
 pub(crate) const ROLL: &str = "sim/cockpit2/gauges/indicators/roll_AHARS_deg_pilot";
@@ -100,7 +102,7 @@ pub(crate) const COURSES: [&str; RADIOS] = [
     "sim/cockpit2/radios/actuators/nav2_obs_deg_mag_pilot",
 ];
 
-const SINGLE: [&str; 40] = [
+const SINGLE: [&str; 41] = [
     CLOCK,
     PAUSED,
     REPLAY,
@@ -141,6 +143,7 @@ const SINGLE: [&str; 40] = [
     ALTITUDE_DIAL,
     COURSES[0],
     COURSES[1],
+    UTC,
 ];
 
 /// What is read of a bus.

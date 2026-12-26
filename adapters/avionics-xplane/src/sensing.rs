@@ -17,6 +17,7 @@
 //! | vertical speed | air data unit 1, by [`Climb`] on that altitude and on what the accelerometers of attitude unit 1 feel | no |
 //! | track, speed over the ground | satellite receiver 1 | no |
 //! | place, height and vertical speed over the sea | satellite receiver 1 | no |
+//! | universal time, without the date | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
 //! | frequencies | the radio itself | yes |
 //! | stations, their bearing, course, letters and distance | the receivers | in part |
@@ -67,13 +68,14 @@ pub(crate) use attitude::upward_m_s2;
 mod powerplant;
 mod receivers;
 mod transponder;
+mod utc;
 
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
     AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Kilohertz, Markers, Message,
     NavSignal, Part, Position, Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit,
-    UnitKind, Variation,
+    UnitKind, Utc, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -102,6 +104,7 @@ pub struct Sensed {
     air: Option<Message<AirData>>,
     track: Option<Message<Track>>,
     position: Option<Message<Position>>,
+    utc: Option<Message<Utc>>,
     variation: Option<Message<Variation>>,
     airframe: Option<Message<Airframe>>,
     radios: Vec<Message<Radio>>,
@@ -124,6 +127,7 @@ impl Sensed {
             variation: self.variation,
             track: self.track.as_slice(),
             position: self.position.as_slice(),
+            utc: self.utc.as_slice(),
             airframe: self.airframe,
             radios: &self.radios,
             signals: &self.signals,
@@ -222,6 +226,7 @@ impl Sensors {
             air: air.map(|air| message(one(UnitKind::AirData), air)),
             track: receives.then(|| message(one(RECEIVER.kind), track)),
             position: receives.then(|| message(one(RECEIVER.kind), position)),
+            utc: receives.then(|| message(one(RECEIVER.kind), utc::utc(record))),
             variation: receives.then(|| self.variation(record, at)),
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
             radios,

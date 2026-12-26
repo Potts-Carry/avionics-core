@@ -202,7 +202,7 @@ pub enum DmeTuning {
 /// have, so the deck has to say it.
 ///
 /// All of it has to fit one datagram, in which X-Plane sends 183 values at most. What asks for more
-/// is refused with [`LinkError::TooMuch`](crate::LinkError::TooMuch). 70 values are always read. The
+/// is refused with [`LinkError::TooMuch`](crate::LinkError::TooMuch). 71 values are always read. The
 /// rest, by what is fitted:
 ///
 /// | Fitted | Values |
@@ -226,11 +226,11 @@ pub enum DmeTuning {
 ///
 /// | Aircraft | Values |
 /// |---|---|
-/// | a single with four cylinders, every sensor but fan, core and turbine | 145 |
-/// | the same with fan, core and turbine | 152 |
-/// | a twin with turbines, every sensor but those of pistons | 167 |
-/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 186: refused |
-/// | the same without letters | 174 |
+/// | a single with four cylinders, every sensor but fan, core and turbine | 146 |
+/// | the same with fan, core and turbine | 153 |
+/// | a twin with turbines, every sensor but those of pistons | 168 |
+/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 187: refused |
+/// | the same without letters | 175 |
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Installation {
     /// What each unit can measure.

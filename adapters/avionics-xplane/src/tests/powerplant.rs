@@ -310,12 +310,12 @@ fn what_is_fitted_has_to_fit_one_datagram() {
         ..twin
     };
     for (fitted, values) in [
-        (with(1, pistons(4)), 145),
-        (with(1, all_sensors(4)), 152),
-        (with(2, turbines), 167),
-        (without_letters, 174),
-        (without_thermometer, 184),
-        (twin, 186),
+        (with(1, pistons(4)), 146),
+        (with(1, all_sensors(4)), 153),
+        (with(2, turbines), 168),
+        (without_letters, 175),
+        (without_thermometer, 185),
+        (twin, 187),
     ] {
         let mut paths = all(&fitted);
         assert_eq!(paths.len(), values);

@@ -14,6 +14,7 @@ mod squawk;
 mod transponder;
 mod tuning;
 mod units;
+mod utc;
 
 use std::collections::BTreeMap;
 
@@ -36,6 +37,7 @@ impl Datarefs {
         let radios = "sim/cockpit2/radios/actuators";
         for (path, value) in [
             ("sim/time/total_flight_time_sec", 81.25),
+            ("sim/time/zulu_time_sec", 54_321.5),
             (&format!("{gauges}/pitch_AHARS_deg_pilot"), 2.5),
             (&format!("{gauges}/roll_AHARS_deg_pilot"), -10.0),
             (&format!("{gauges}/heading_AHARS_deg_mag_pilot"), 57.0),
