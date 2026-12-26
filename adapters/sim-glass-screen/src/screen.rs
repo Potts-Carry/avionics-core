@@ -80,6 +80,19 @@ struct Lit {
     rgba: Vec<u8>,
     number: u64,
     steps: u64,
+    at: Duration,
+    again_after: Option<Duration>,
+}
+
+impl Lit {
+    /// Whether the same frame is worth another picture at `now`. A clock that was set back must
+    /// not keep an unfinished one for long.
+    fn is_due(&self, now: Duration) -> bool {
+        self.again_after.is_some_and(|after| {
+            let stood = now.checked_sub(self.at);
+            stood.is_none_or(|stood| stood >= after)
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -108,7 +121,8 @@ impl<E: Error + 'static> Screen<E> {
     }
 
     /// Compares `frame`, which a unit has to show after `steps` steps, with the picture of
-    /// `size` pixels that is there. Returns whether it has to be drawn.
+    /// `size` pixels that is there. Returns whether it has to be drawn: also when it is the same
+    /// frame and its camera [has more to show by now](Camera::again_after).
     ///
     /// `now` is any clock of the host that goes on while the flight stands still. A host with
     /// several screens can ask all of them and draw one. Those that wait keep their picture with
@@ -119,7 +133,7 @@ impl<E: Error + 'static> Screen<E> {
             && lit.frame == *frame
         {
             lit.steps = steps;
-            return false;
+            return lit.is_due(now);
         }
         !self.failed.as_ref().is_some_and(|failed| {
             let waited = now.checked_sub(failed.at);
@@ -158,6 +172,8 @@ impl<E: Error + 'static> Screen<E> {
                     rgba,
                     number: numbers.next(),
                     steps,
+                    at: now,
+                    again_after: camera.again_after(),
                 });
                 Went::Drawn
             }

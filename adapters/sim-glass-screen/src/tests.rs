@@ -21,6 +21,7 @@ struct Stand {
     asked: u8,
     bytes: Option<usize>,
     broken: Option<&'static str>,
+    again_after: Option<Duration>,
 }
 
 impl Camera for Stand {
@@ -33,6 +34,10 @@ impl Camera for Stand {
         }
         let bytes = self.bytes.unwrap_or_else(|| (across * down * 4) as usize);
         Ok(vec![self.asked; bytes])
+    }
+
+    fn again_after(&self) -> Option<Duration> {
+        self.again_after
     }
 }
 
@@ -130,6 +135,57 @@ fn a_picture_that_waits_for_its_turn_keeps_its_old_count() {
     assert_eq!(bench.seen(), Some((1, 1, 7)));
     assert!(!bench.screen.wants(&frame(1.0), 61, SIZE, bench.now));
     assert_eq!(bench.seen(), Some((1, 1, 61)));
+}
+
+/// A parked aircraft has the same frame all the time, and the tiles of its map come one by one.
+#[test]
+fn the_same_frame_is_drawn_again_until_its_picture_is_whole() {
+    let second = Duration::from_secs(1);
+    let mut bench = Bench::new();
+    bench.camera.again_after = Some(second);
+    bench.show(1.0, 7);
+    bench.now = START + second - Duration::from_millis(1);
+    assert_eq!(bench.show(1.0, 8), Went::Stands);
+    bench.now = START + second;
+    assert_eq!(bench.show(1.0, 9), Went::Drawn);
+    assert_eq!(bench.seen(), Some((2, 2, 9)));
+    // It waits as long again after the second picture, which is the last that is unfinished.
+    assert_eq!(bench.show(1.0, 10), Went::Stands);
+    bench.camera.again_after = None;
+    bench.now = START + second * 2;
+    assert_eq!(bench.show(1.0, 11), Went::Drawn);
+    bench.now = START + second * 1_000;
+    assert_eq!(bench.show(1.0, 12), Went::Stands);
+    assert_eq!((bench.seen(), bench.camera.asked), (Some((3, 3, 12)), 3));
+}
+
+#[test]
+fn an_unfinished_picture_is_shown_and_counts_on_while_it_waits_for_its_turn() {
+    let mut bench = Bench::new();
+    bench.camera.again_after = Some(Duration::ZERO);
+    bench.show(1.0, 7);
+    assert!(bench.screen.wants(&frame(1.0), 8, SIZE, bench.now));
+    assert_eq!(bench.seen(), Some((1, 1, 8)));
+}
+
+#[test]
+fn an_unfinished_picture_does_not_stay_when_the_clock_is_set_back() {
+    let mut bench = Bench::new();
+    bench.camera.again_after = Some(Duration::from_secs(1));
+    bench.show(1.0, 7);
+    bench.now = Duration::ZERO;
+    assert_eq!(bench.show(1.0, 8), Went::Drawn);
+}
+
+#[test]
+fn an_unfinished_picture_that_cannot_be_drawn_again_is_gone() {
+    let mut bench = Bench::new();
+    bench.camera.again_after = Some(Duration::ZERO);
+    bench.show(1.0, 7);
+    bench.camera.broken = Some("lost");
+    assert_eq!(bench.show(1.0, 8), Went::Failed { news: true });
+    assert_eq!(bench.seen(), None);
+    assert_eq!(bench.show(1.0, 9), Went::Waits);
 }
 
 #[test]
