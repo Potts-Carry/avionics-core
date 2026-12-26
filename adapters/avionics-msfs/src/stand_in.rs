@@ -24,7 +24,7 @@ const FEET_PER_NM: f64 = 6_076.12;
 const MOST_HELD: usize = 64;
 
 /// What does not follow from the flight: name, unit, value. A unit that is not this one it refuses.
-const STEADY: [(&str, &str, f64); 40] = [
+const STEADY: [(&str, &str, f64); 45] = [
     ("CAMERA STATE", "number", 2.0),
     ("IS SLEW ACTIVE", "bool", 0.0),
     ("SIM ON GROUND", "bool", 0.0),
@@ -51,6 +51,12 @@ const STEADY: [(&str, &str, f64); 40] = [
     ("NAV ACTIVE FREQUENCY:2", "kilohertz", 109_950.0),
     ("NAV STANDBY FREQUENCY:2", "kilohertz", 111_700.0),
     ("NAV AVAILABLE:2", "bool", 1.0),
+    ("TRANSPONDER AVAILABLE", "bool", 1.0),
+    ("PARTIAL PANEL TRANSPONDER", "number", 0.0),
+    // The code 1200.
+    ("TRANSPONDER CODE:1", "Bco16", 4_608.0),
+    ("TRANSPONDER STATE", "number", 4.0),
+    ("TRANSPONDER IDENT", "bool", 0.0),
     ("ELECTRICAL BUS VOLTAGE:1", "volts", 28.0),
     ("ELECTRICAL BUS AMPS:1", "amperes", 17.5),
     ("ELECTRICAL BATTERY VOLTAGE:1", "volts", 0.0),
@@ -112,7 +118,8 @@ struct Inside {
 }
 
 /// A stand-in for the simulator, whose aircraft keeps its pitch and its bank over a windless country
-/// at sea level's pressure. One bus, one engine, two tanks and two radios of each kind work.
+/// at sea level's pressure. One bus, one engine, two tanks, two radios of each kind and
+/// a transponder work.
 ///
 /// It does nothing by itself: a test lets it fly and send. So a test does not hang on the clock of
 /// the computer. How the aircraft lies can be set and not be asked for.
@@ -322,8 +329,19 @@ impl Inside {
         }
     }
 
-    /// It does only what tunes a radio.
+    /// It does only what tunes a radio or is for the transponder. An identification does not end.
     fn obey(&mut self, event: Event) {
+        let (name, value) = match event.name {
+            "XPNDR_SET" => ("TRANSPONDER CODE:1", f64::from(event.value)),
+            "XPNDR_IDENT_ON" => ("TRANSPONDER IDENT", 1.0),
+            _ => return self.tune(event),
+        };
+        if let Some((_, is)) = self.variables.get_mut(name) {
+            *is = value;
+        }
+    }
+
+    fn tune(&mut self, event: Event) {
         let tuned = TUNES.iter().find(|(name, _)| *name == event.name);
         let place = tuned.and_then(|(_, name)| self.variables.get_mut(*name));
         if let Some((_, khz)) = place {

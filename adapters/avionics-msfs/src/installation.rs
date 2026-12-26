@@ -12,7 +12,7 @@ use avionics_base::readings::{
 
 use crate::names;
 use crate::simulator::Wanted;
-use crate::tuning;
+use crate::{transponder, tuning};
 
 /// What each unit can measure. These are figures of the units that the deck has, not of the
 /// simulator.
@@ -189,6 +189,9 @@ pub struct Installation {
     pub coms: usize,
     /// Radios to navigate by, two at most.
     pub navs: usize,
+    /// Whether it has a transponder. The simulator has one at most. The code that is read of it is not
+    /// certain yet, so no deck shows it.
+    pub transponder: bool,
     /// The numbers that the simulator gives the buses of the electric system, 255 at most. The first
     /// is bus 1 for the avionics.
     pub buses: &'static [u32],
@@ -208,7 +211,7 @@ impl Installation {
     pub fn wanted(&self) -> Wanted {
         Wanted {
             variables: names::all(self),
-            events: tuning::names(self),
+            events: [tuning::names(self), transponder::names(self)].concat(),
         }
     }
 }
