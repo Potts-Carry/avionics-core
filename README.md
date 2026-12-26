@@ -77,3 +77,5 @@ by path brings those it builds on by path as well, and a crate that is not liste
 
 Copyright (C) 2026 Fang Luo. AGPL-3.0-or-later, see [LICENSE](LICENSE). It comes without any warranty.
 The B612 letters in `crates/sim-glass/assets/faces` are under the SIL Open Font License beside them.
+`sim-glass-maps` builds `sim-maplibre` of the simulator, which contains two shader files under the MPL-2.0:
+`tools.wgsl` and `earth.wgsl`. They keep that licence.
