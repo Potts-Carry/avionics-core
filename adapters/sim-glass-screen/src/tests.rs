@@ -2,6 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! A camera that does as it is told stands in for the graphics card.
 
+mod turns;
+mod waiting;
+
 use std::time::Duration;
 
 use sim_glass::{Sheet, UnitFrame};
