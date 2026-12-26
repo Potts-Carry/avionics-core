@@ -53,6 +53,8 @@ sim-navaids = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c
 sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
 sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
 sim-rf = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
+sim-scenery = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
+sim-transponder = { git = "https://github.com/SokolySystems/Simulate", rev = "91af5c11db8f4d617055cb523efdb87e4aa754fc" }
 # The revision that the simulator names, or there are two models of the field.
 world-core = { git = "https://github.com/SokolySystems/world", rev = "b7f18d2f09064624efe98d81517c636bdab50427" }
 world-geomag = { git = "https://github.com/SokolySystems/world", rev = "b7f18d2f09064624efe98d81517c636bdab50427" }

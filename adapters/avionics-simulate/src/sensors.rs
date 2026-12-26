@@ -6,11 +6,13 @@ use avionics_base::laws::Climb;
 use avionics_base::readings::UnitKind;
 use avionics_base::step::{Event, Happening};
 use avionics_base::time::Time;
+use avionics_base::transponder::{Code, Mode, Squawk};
 use sim_avionics_bay::{Readings, Units};
 use sim_core::SimInstant;
 
 use crate::sensed::keep;
 use crate::state::{Says, measured, only, says};
+use crate::transponder::{NoTransponder, Set};
 use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites, variation};
 
 /// The sensors of an aircraft, with what they said last. A copy goes on from the same moment.
@@ -23,6 +25,7 @@ pub struct Sensors {
     climbs: Vec<Climb>,
     /// Whether they begin at the vertical speed of a satellite receiver.
     begins_by_satellites: bool,
+    transponder: Option<Set>,
     sensed: Sensed,
 }
 
@@ -36,6 +39,7 @@ impl Sensors {
             powerplant: Powerplant::NONE,
             climbs: vec![Climb::default(); usize::from(units.air)],
             begins_by_satellites: false,
+            transponder: None,
             sensed: Sensed::default(),
         }
     }
@@ -55,6 +59,33 @@ impl Sensors {
     pub const fn beginning_by_satellites(mut self) -> Self {
         self.begins_by_satellites = true;
         self
+    }
+
+    /// The same with a transponder, the first and only one, that is set to `code` and `mode` when
+    /// it is switched on. Without it there is none, and no message of one.
+    ///
+    /// It answers the radars that the simulator has at real airports. It is the deck's own. Where
+    /// the aircraft of the simulator has a transponder too, the two do not know of each other: the
+    /// knobs of that one do not turn this one, and what is asked of this one does not show there.
+    /// The simulator tells of no power and no failure of it, so a deck that knows of one says so in
+    /// the place of its message.
+    #[must_use]
+    pub fn with_transponder(mut self, code: Code, mode: Mode) -> Self {
+        self.transponder = Some(Set::new(code, mode));
+        self
+    }
+
+    /// Hands on what a deck asks of its transponder. It is done, once, at the next step.
+    ///
+    /// # Errors
+    ///
+    /// When the deck has no such transponder. Nothing is done then.
+    pub fn squawk(&mut self, squawk: &Squawk) -> Result<(), NoTransponder> {
+        let asked = squawk.transponder;
+        let is_ours = asked.kind == UnitKind::Transponder && asked.number == 1;
+        let set = self.transponder.as_mut().filter(|_| is_ours);
+        set.ok_or(NoTransponder)?.ask(squawk);
+        Ok(())
     }
 
     /// Takes what the units have at this step, and gives what each of them said last. A unit
@@ -118,16 +149,21 @@ impl Sensors {
         for servo in equipment::servos(servos_at, &readings.servos) {
             keep(&mut self.sensed.servos, servo);
         }
+        let set = self.transponder.as_mut();
+        self.sensed.transponder = set.map(|set| set.answer(readings));
         &self.sensed
     }
 
     /// Hears of an event. When the simulator has gone back, what was said before belongs to
     /// another flight and is forgotten. Without the event nothing is: a message of an instant
-    /// that has not come yet fails by itself where it is read.
+    /// that has not come yet fails by itself where it is read. The transponder stays as it is set.
     pub fn hear(&mut self, event: &Event) {
         if event.what == Happening::Rewind {
             self.sensed = Sensed::default();
             self.climbs.fill(Climb::default());
+            if let Some(set) = &mut self.transponder {
+                set.forget();
+            }
         }
     }
 }

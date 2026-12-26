@@ -175,6 +175,9 @@ dependencies = [
  "sim-indicate",
  "sim-navaids",
  "sim-rf",
+ "sim-scenery",
+ "sim-transponder",
+ "thiserror 2.0.21",
  "world-core",
  "world-geomag",
 ]
@@ -4612,6 +4615,19 @@ dependencies = [
  "sim-geo",
  "thiserror 2.0.21",
  "world-core",
+]
+
+[[package]]
+name = "sim-transponder"
+version = "0.1.0"
+source = "git+https://github.com/SokolySystems/Simulate?rev=91af5c11db8f4d617055cb523efdb87e4aa754fc#91af5c11db8f4d617055cb523efdb87e4aa754fc"
+dependencies = [
+ "glam 0.33.12",
+ "libm",
+ "sim-geo",
+ "sim-rf",
+ "sim-spacetime",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

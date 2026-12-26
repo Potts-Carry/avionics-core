@@ -12,6 +12,8 @@ publish.workspace = true
 avionics-base = { path = "../../crates/avionics-base" }
 sim-avionics-bay = { workspace = true }
 sim-core = { workspace = true }
+sim-transponder = { workspace = true }
+thiserror = { workspace = true }
 world-core = { workspace = true }
 world-geomag = { workspace = true }
 
@@ -23,6 +25,7 @@ sim-gnss = { workspace = true }
 sim-indicate = { workspace = true }
 sim-navaids = { workspace = true }
 sim-rf = { workspace = true }
+sim-scenery = { workspace = true }
 
 [lints]
 workspace = true

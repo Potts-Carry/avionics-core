@@ -15,7 +15,7 @@ use sim_core::{
 use sim_geo::{Geodetic, UtcTime};
 use sim_gnss::Bounds;
 use sim_navaids::Listener;
-use sim_rf::{OpenSea, RfScene};
+use sim_rf::{OpenSea, RadarSurface, RfScene};
 
 use super::*;
 
@@ -24,6 +24,7 @@ mod flight;
 mod powerplant;
 mod satellites;
 mod state;
+mod transponder;
 mod variation;
 
 fn range<Q: Quantity>(least: f64, greatest: f64) -> Range<Q> {
@@ -66,6 +67,8 @@ fn at<T>(millis: u64, value: T) -> Option<StampedReading<T>> {
 /// An aircraft of which each test sets what it is about.
 struct World {
     now: u64,
+    place: Geodetic,
+    ground: &'static dyn RadarSurface,
     attitudes: Vec<Option<StampedReading<Turned>>>,
     air: Vec<Option<StampedReading<Air>>>,
     fixes: Vec<Option<SatelliteFix>>,
@@ -79,6 +82,8 @@ impl World {
     fn new() -> Self {
         Self {
             now: 1_000,
+            place: Geodetic::from_degrees(60.0, -30.0, 1_000.0),
+            ground: &OpenSea,
             attitudes: Vec::new(),
             air: Vec::new(),
             fixes: Vec::new(),
@@ -98,7 +103,6 @@ impl World {
     }
 
     fn step(&self, sensors: &mut Sensors) -> Sensed {
-        let here = Geodetic::from_degrees(60.0, -30.0, 1_000.0);
         let receivers: Vec<_> = (self.fixes.iter().copied())
             .map(|fix| SatelliteReceiver {
                 fix,
@@ -115,7 +119,7 @@ impl World {
             airframe_at: sim(self.airframe_at),
             antenna: Listener {
                 at: sim(self.now),
-                position: here,
+                position: self.place,
                 velocity_ecef_m_s: DVec3::ZERO,
                 geoid_m: 60.0,
                 heading_rad: 0.0,
@@ -125,7 +129,7 @@ impl World {
             },
             around: RfScene {
                 air: &StandardAtmosphere,
-                surface: &OpenSea,
+                surface: self.ground,
                 emitters: &[],
                 utc: UtcTime::from_unix_seconds(0.0),
             },
