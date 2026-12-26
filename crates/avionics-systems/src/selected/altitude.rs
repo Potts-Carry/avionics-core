@@ -86,7 +86,7 @@ impl SelectedAltitude {
         let away = (altitude.0 - f64::from(feet)).abs();
         let stage = match self.stage {
             _ if away <= BAND_FT => Stage::Reached,
-            Some(Stage::Reached | Stage::Left) => Stage::Left,
+            Some(Stage::Left) => Stage::Left,
             _ if away <= APPROACHING_FT => Stage::Approaching,
             _ => Stage::Far,
         };
