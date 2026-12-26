@@ -8,11 +8,14 @@ fn read(line: &str) -> Result<Args, Error> {
 
 #[test]
 fn every_flag_is_read() {
-    let args = read("--root . --words w.txt --words-exempt a --words-exempt b --logic c").unwrap();
+    let args =
+        read("--root . --words w.txt --words-exempt a --words-exempt b --logic c --unsafe d.rs")
+            .unwrap();
     assert_eq!(args.root, PathBuf::from("."));
     assert_eq!(args.words, PathBuf::from("w.txt"));
     assert_eq!(args.exempt, [PathBuf::from("a"), PathBuf::from("b")]);
     assert_eq!(args.logic, [PathBuf::from("c")]);
+    assert_eq!(args.unsafe_files, [PathBuf::from("d.rs")]);
 }
 
 #[test]

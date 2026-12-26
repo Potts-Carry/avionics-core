@@ -60,24 +60,44 @@ fn plain(line: &str) -> String {
     key.replace(['"', '\''], "") + value
 }
 
-/// Whether the manifest of the workspace forbids unsafe code. Every crate has its lints, so a crate
-/// that needs unsafe code belongs in another repository.
+/// How unsafe code is forbidden, which nothing in the crate can allow again, and how it is denied.
+const FORBIDDEN: &str = "unsafe_code=\"forbid\"";
+const DENIED: &str = "unsafe_code=\"deny\"";
+
+/// What a crate with unsafe code has on top of the lints of the workspace.
+const CAREFUL: [(&str, &str); 3] = [
+    ("lints.rust", "unsafe_op_in_unsafe_fn=\"deny\""),
+    ("lints.clippy", "undocumented_unsafe_blocks=\"deny\""),
+    ("lints.clippy", "multiple_unsafe_ops_per_block=\"deny\""),
+];
+
+/// What is special about a crate.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Kind {
+    /// It is pure logic.
+    pub logic: bool,
+    /// Files of it are named for unsafe code.
+    pub has_unsafe: bool,
+}
+
+/// Whether the manifest of the workspace forbids unsafe code. Every crate has its lints, but for one
+/// whose files are named for unsafe code.
 pub fn no_unsafe(file: &Path, workspace: &str) -> Option<Finding> {
-    let wanted = "unsafe_code=\"forbid\"";
     let said = sections(workspace).iter().any(|section| {
-        section.head == "workspace.lints.rust" && section.lines.iter().any(|line| line == wanted)
+        section.head == "workspace.lints.rust" && section.lines.iter().any(|line| line == FORBIDDEN)
     });
     let what = "[workspace.lints.rust] needs `unsafe_code = \"forbid\"`";
     (!said).then(|| Finding::at(file, 0, what))
 }
 
-/// Checks the manifest `text` of `file`, of the pure `logic` or not, against that of the workspace.
-pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Finding> {
+/// Checks the manifest `text` of `file`, of a crate of this `kind`, against that of the workspace.
+pub fn check(file: &Path, text: &str, workspace: &str, kind: Kind) -> Vec<Finding> {
     let own = sections(text);
     let find = |head: &str| own.iter().find(|section| section.head == head);
     let has = |head: &str, wanted: &str| {
         find(head).is_some_and(|section| section.lines.iter().any(|line| line == wanted))
     };
+    let at = |head: &str| find(head).map_or(0, |section| section.at);
     let mut findings = Vec::new();
     if let Some(section) = find("workspace")
         && section.lines.iter().any(|line| line.starts_with("exclude"))
@@ -94,7 +114,7 @@ pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Findi
         }
         return findings;
     }
-    if logic
+    if kind.logic
         && !["deny", "forbid"]
             .iter()
             .any(|level| has("lints.clippy", &format!("{LOGIC}=\"{level}\"")))
@@ -113,10 +133,19 @@ pub fn check(file: &Path, text: &str, workspace: &str, logic: bool) -> Vec<Findi
             continue;
         };
         let head = format!("lints.{head}");
-        for line in wanted.lines.iter().filter(|line| !has(&head, line)) {
-            let at = find(&head).map_or(0, |section| section.at);
-            let what = format!("[{head}] lacks `{line}` of the workspace");
-            findings.push(Finding::at(file, at, what));
+        for line in &wanted.lines {
+            let is_eased = kind.has_unsafe && line == FORBIDDEN && head == "lints.rust";
+            let line = if is_eased { DENIED } else { line.as_str() };
+            if !has(&head, line) && !(is_eased && has(&head, FORBIDDEN)) {
+                let what = format!("[{head}] lacks `{line}` of the workspace");
+                findings.push(Finding::at(file, at(&head), what));
+            }
+        }
+    }
+    if kind.has_unsafe {
+        for (head, line) in CAREFUL.iter().filter(|(head, line)| !has(head, line)) {
+            let what = format!("[{head}] lacks `{line}`, which unsafe code needs");
+            findings.push(Finding::at(file, at(head), what));
         }
     }
     findings

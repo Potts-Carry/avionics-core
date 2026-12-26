@@ -7,7 +7,7 @@ use crate::error::Error;
 
 /// One line that names every argument.
 pub const USAGE: &str = "usage: source-rules --root DIR --words FILE [--words-exempt PATH]... \
-     [--logic DIR]... < LIST, a file on each line";
+     [--logic DIR]... [--unsafe FILE]... < LIST, a file on each line";
 
 /// What the command line asked for. Every path but `root` is relative to `root`.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -20,6 +20,8 @@ pub struct Args {
     pub exempt: Vec<PathBuf>,
     /// Crates of pure logic, whose loops must have a limit.
     pub logic: Vec<PathBuf>,
+    /// The only files that may allow unsafe code. Their crates may deny it where others forbid it.
+    pub unsafe_files: Vec<PathBuf>,
 }
 
 /// Reads the arguments after the program name.
@@ -38,6 +40,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Args, Error> {
             "--words" => out.words = value,
             "--words-exempt" => out.exempt.push(value),
             "--logic" => out.logic.push(value),
+            "--unsafe" => out.unsafe_files.push(value),
             _ => return Err(usage(format!("unknown argument `{flag}`"))),
         }
     }
