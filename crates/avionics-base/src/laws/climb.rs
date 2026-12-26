@@ -72,6 +72,10 @@ impl Climb {
     /// Known, and calculated, not flown: over such a shorter gap it takes the climb of that
     /// time for an error. After 500 ms without a pressure in a steady climb of 984 ft/min it
     /// tells 151 ft/min too much, and within 50 ft/min again half a second later.
+    ///
+    /// Known, and calculated too: the start is right for a quiet sensor only. With a pressure
+    /// error that wanders by 8 Pa (one sigma) with a memory of 5 s, the first vertical speed is
+    /// off by 128 ft/min (one sigma), and that of the settled filter by 38.
     pub fn measure(&mut self, at: Time, static_pa: Option<f64>, upward_m_s2: Option<f64>) {
         self.measure_from(at, static_pa, upward_m_s2, None);
     }
