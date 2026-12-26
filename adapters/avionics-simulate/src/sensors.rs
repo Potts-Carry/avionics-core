@@ -12,7 +12,8 @@ use crate::sensed::keep;
 use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites, variation};
 
 /// The sensors of an aircraft, with what they said last. A copy goes on from the same moment.
-#[derive(Debug, Clone)]
+/// Two are equal when they say the same now and will, given the same from here on.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Sensors {
     ranges: Ranges,
     powerplant: Powerplant,
