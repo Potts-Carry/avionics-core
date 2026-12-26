@@ -229,11 +229,13 @@ fn every_reading_of_the_equipment_grows_old() {
     let yoke = Yoke {
         disconnect: Reading::told(false),
         steering: Reading::told(false),
+        go_around: Reading::told(true),
         trim: Reading::told(TrimSwitch::default()),
     };
     grows_old(yoke, |told| {
-        let steering = told.steering.state();
-        [told.disconnect.state(), steering, told.trim.state()]
+        let (steering, go_around) = (told.steering.state(), told.go_around.state());
+        let trim = told.trim.state();
+        [told.disconnect.state(), steering, go_around, trim]
     });
     let display = Display {
         picture: Reading::told(Picture::Shown),
