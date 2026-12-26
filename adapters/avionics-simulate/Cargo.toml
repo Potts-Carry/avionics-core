@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "avionics-simulate"
+description = "What the sensors of the simulator's aircraft measure, as the messages that the avionics read"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
+sim-avionics-bay = { workspace = true }
+sim-core = { workspace = true }
+
+[dev-dependencies]
+glam = { workspace = true }
+sim-atmosphere = { workspace = true }
+sim-geo = { workspace = true }
+sim-gnss = { workspace = true }
+sim-navaids = { workspace = true }
+sim-rf = { workspace = true }
+
+[lints]
+workspace = true

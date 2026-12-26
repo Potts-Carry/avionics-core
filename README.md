@@ -23,6 +23,7 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine |
 | `adapters/sim-glass-screen` | What a unit has on a screen that a host shows from memory: the picture of its frame as it is now, or nothing |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
+| `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads |
 | `adapters/avionics-record` | Writes down what a deck is given and what it answers, and flies it again to find the first difference |
 | `adapters/cockpit-screen` | Both ends of the way between a display unit and its screen in the cockpit: pictures one way, hands the other |
 | `adapters/avionics-xplane` | Readings of an aircraft that X-Plane flies on the same computer |

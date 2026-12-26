@@ -41,6 +41,7 @@ $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | 
 check avionics-base none none
 check avionics-record avionics-base none
 check avionics-scales none none
+check avionics-simulate avionics-base 'sim.*|world.*|flightbag.*'
 check avionics-xplane avionics-base none
 check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
