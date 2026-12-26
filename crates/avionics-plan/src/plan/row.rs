@@ -27,7 +27,9 @@ impl<const LEGS: usize> Plan<LEGS> {
     /// it. When the departure that is there leaves the same airport, they stand so already.
     pub(super) fn part_at(&mut self, airport: Ident) {
         let was = self.departure.as_ref();
-        if was.is_some_and(|departure| departure.airport == airport) {
+        // Those of a plan that was kept stand so before it is loaded.
+        let is_kept = was.is_none() && !self.places(Part::BeforeDeparture).is_empty();
+        if is_kept || was.is_some_and(|departure| departure.airport == airport) {
             return;
         }
         self.legs.retain(|leg| leg.part() != Part::Departure);

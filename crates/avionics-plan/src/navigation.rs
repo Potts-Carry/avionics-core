@@ -6,6 +6,7 @@ mod along;
 mod command;
 mod follow;
 mod phase;
+mod replace;
 #[cfg(test)]
 mod tests;
 mod underway;

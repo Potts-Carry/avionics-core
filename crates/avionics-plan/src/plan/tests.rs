@@ -24,6 +24,7 @@ mod limits;
 mod look_up;
 mod order;
 mod row;
+mod stored;
 mod turn;
 
 type Small = Plan<12>;
