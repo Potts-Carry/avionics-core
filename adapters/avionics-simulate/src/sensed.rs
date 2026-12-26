@@ -6,6 +6,8 @@ use avionics_base::readings::{
     AirData, Airframe, Attitude, Heading, Message, Position, Readings, Servo, Track,
 };
 
+use crate::powerplant::Heard;
+
 /// What the units said last. Each message keeps the instant it is of, so that of a unit which
 /// gives nothing any more only gets older, and a reading that is new has a new instant.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -17,6 +19,7 @@ pub struct Sensed {
     pub(crate) track: Vec<Message<Track>>,
     pub(crate) airframe: Option<Message<Airframe>>,
     pub(crate) servos: Vec<Message<Servo>>,
+    pub(crate) powerplant: Heard,
 }
 
 impl Sensed {
@@ -31,6 +34,9 @@ impl Sensed {
             track: &self.track,
             airframe: self.airframe,
             servos: &self.servos,
+            engines: &self.powerplant.engines,
+            cylinders: &self.powerplant.cylinders,
+            tanks: &self.powerplant.tanks,
             ..Readings::NONE
         }
     }

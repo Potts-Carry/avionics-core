@@ -21,6 +21,7 @@ use super::*;
 
 mod equipment;
 mod flight;
+mod powerplant;
 mod satellites;
 
 fn range<Q: Quantity>(least: f64, greatest: f64) -> Range<Q> {
