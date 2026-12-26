@@ -242,7 +242,7 @@ pub struct Leg {
 }
 
 impl Leg {
-    fn new(path: Path, end: End, fix: Option<Fix>) -> Self {
+    const fn new(path: Path, end: End, fix: Option<Fix>) -> Self {
         Self {
             path,
             end,
@@ -257,9 +257,15 @@ impl Leg {
         }
     }
 
+    /// Nothing is flown: a plan begins at `fix`.
+    #[must_use]
+    pub const fn start(fix: Fix) -> Self {
+        Self::new(Path::Start, End::Fix, Some(fix))
+    }
+
     /// Straight from the fix before to `fix`.
     #[must_use]
-    pub fn track(fix: Fix) -> Self {
+    pub const fn track(fix: Fix) -> Self {
         Self::new(Path::Track, End::Fix, Some(fix))
     }
 

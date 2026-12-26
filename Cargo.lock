@@ -149,6 +149,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-plan"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+]
+
+[[package]]
 name = "avionics-record"
 version = "0.1.0"
 dependencies = [
@@ -2911,6 +2918,7 @@ name = "no-allocator"
 version = "0.1.0"
 dependencies = [
  "avionics-base",
+ "avionics-plan",
  "avionics-scales",
  "avionics-systems",
  "cockpit-link",

@@ -52,11 +52,13 @@ if run "$(of avionics-scales sim-glass)" $base; then fail "the drawing passes un
 run "$(of glass-instruments avionics-scales)" $base || fail "the scales are refused under what draws them"
 if run "$(of avionics-systems sim-glass)" $base; then fail "the drawing passes under the systems"; fi
 run "$(of avionics-systems avionics-base)" $base || fail "the base is refused under the systems"
+if run "$(of avionics-plan sim-glass)" $base; then fail "the drawing passes under the plan"; fi
+run "$(of avionics-plan avionics-base)" $base || fail "the base is refused under the plan"
 if run "$(of sim-glass cockpit-link)" $base; then fail "the messages to a cockpit pass under the drawing"; fi
 if run "$(of sim-glass-view sim-glass-maps)" $base; then fail "the maps pass under the view"; fi
 if run "$(of sim-glass-screen wgpu)" $base; then fail "the graphics card passes under a screen in memory"; fi
 if run "$(of avionics-base rows)" $base; then fail "a check tool passes under the avionics"; fi
-if run 'echo "$crate v0.1.0"' $base crates/avionics-plan; then fail "a crate without a line passes"; fi
+if run 'echo "$crate v0.1.0"' $base crates/avionics-unknown; then fail "a crate without a line passes"; fi
 if run 'echo "$crate v0.1.0"'; then fail "a manifest without crates passes"; fi
 if run 'exit 101' $base; then fail "a tree that cannot be read passes"; fi
 if run 'true' $base; then fail "an empty tree passes"; fi

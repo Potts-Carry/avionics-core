@@ -79,3 +79,16 @@ fn spare_items_are_not_shown_compared_or_stored() {
     assert_eq!(some, list(&[4]));
     assert!(List::<u16, 0>::with_room(1).is_empty());
 }
+
+#[test]
+fn items_that_cannot_be_copied_get_their_places_from_a_constant() {
+    #[derive(Debug, Clone, PartialEq)]
+    struct NoCopy(u16);
+    static LIST: Mutex<List<NoCopy, 2>> = Mutex::new(List::with_places([const { NoCopy(9) }; 2]));
+    let mut list = LIST.lock().expect("a list");
+    assert!(list.is_empty() && list.pop().is_none());
+    list.push(NoCopy(1)).expect("it fits");
+    list.push(NoCopy(2)).expect("it fits");
+    assert_eq!(list.push(NoCopy(3)), Err(Full));
+    assert_eq!(list.items(), [NoCopy(1), NoCopy(2)]);
+}

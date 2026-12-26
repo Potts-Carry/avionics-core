@@ -39,6 +39,7 @@ $({ grep -vE "$ours" <<<"$names" || true; } | { grep -E "$outside" || true; } | 
 }
 
 check avionics-base none none
+check avionics-plan avionics-base none
 check avionics-record avionics-base none
 check avionics-scales none none
 check avionics-simulate avionics-base 'sim.*|world.*|flightbag.*'
@@ -56,7 +57,7 @@ check sim-glass-screen sim-glass 'indicate-.*'
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
 check frame-picture 'sim-glass|sim-glass-view' '.*'
-check no-allocator 'avionics-base|avionics-scales|avionics-systems|cockpit-link' none
+check no-allocator 'avionics-base|avionics-plan|avionics-scales|avionics-systems|cockpit-link' none
 check rows none none
 check source-rules rows none
 
