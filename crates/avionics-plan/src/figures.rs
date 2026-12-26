@@ -86,7 +86,8 @@ impl PlanLeg {
             Path::Heading { deg } => (Some(deg), None),
             Path::Arc { centre, turn, .. } => {
                 let along = ends.map(|(from, to)| along(centre, turn, [from, to]));
-                (along.map(|(course, _)| course), along.map(|(_, nm)| nm))
+                let course = along.filter(|(_, nm)| *nm > SAME_NM);
+                (course.map(|(course, _)| course), along.map(|(_, nm)| nm))
             }
             Path::Hold { inbound_deg, .. } => (Some(inbound_deg), None),
             Path::Reversal { .. } => (None, None),
@@ -104,9 +105,17 @@ impl PlanLeg {
     }
 }
 
-/// The true course an arc begins on, and its length.
+/// The true course an arc begins on, and its length. One that ends where it begins has none: a
+/// rounding error just below zero must not make a whole circle of it.
 fn along(centre: LatLon, turn: Side, [from, to]: [LatLon; 2]) -> (f64, f64) {
+    let radius_nm = centre.distance_nm(to);
     let round_deg = wrap_360(turn.sign() * (centre.course_deg(to) - centre.course_deg(from)));
+    let left_nm = radius_nm * (360.0 - round_deg).to_radians();
+    let nm = if left_nm <= SAME_NM {
+        0.0
+    } else {
+        radius_nm * round_deg.to_radians()
+    };
     let tangent_deg = wrap_360(from.course_deg(centre) - turn.sign() * 90.0);
-    (tangent_deg, centre.distance_nm(to) * round_deg.to_radians())
+    (tangent_deg, nm)
 }

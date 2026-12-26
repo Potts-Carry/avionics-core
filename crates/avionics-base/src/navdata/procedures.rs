@@ -129,7 +129,7 @@ pub fn final_course(legs: &[ProcedureLeg]) -> &[ProcedureLeg] {
     let from = first
         .and_then(|first| legs.get(first..))
         .unwrap_or_default();
-    let missed = from.iter().position(is(FixRole::Missed));
+    let missed = from.iter().position(|leg| leg.leg.role.is_missed());
     missed.and_then(|end| from.get(..end)).unwrap_or(from)
 }
 
@@ -240,6 +240,16 @@ pub enum FixRole {
     MissedApproachPoint,
     /// Part of the missed approach.
     Missed,
+    /// The hold that a missed approach ends in.
+    MissedHold,
+}
+
+impl FixRole {
+    /// It lies behind the missed approach point.
+    #[must_use]
+    pub const fn is_missed(self) -> bool {
+        matches!(self, Self::Missed | Self::MissedHold)
+    }
 }
 
 /// A leg of a procedure.

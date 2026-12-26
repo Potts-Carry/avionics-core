@@ -1,0 +1,342 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! Changes of a plan. Each is checked whole before anything of it is done.
+
+use avionics_base::navdata::{NavPoint, ProcedureKind, ProcedureLeg};
+
+use super::{DestinationLeg, Placed, Plan};
+use crate::ends::PlanEnd;
+use crate::leg::{Part, PlanLeg};
+use crate::numbers::{LegId, Numbers};
+use crate::procedure::LoadedProcedure;
+use crate::refusal::PlanRefusal;
+
+/// What a procedure in the plan keeps as it is at its end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Bound {
+    /// Nothing: there is none.
+    Free,
+    /// The airport.
+    Airport,
+    /// The airport and its runway.
+    Runway,
+}
+
+impl<const LEGS: usize> Plan<LEGS> {
+    /// Takes everything out. The rules stay.
+    pub fn clear(&mut self) {
+        self.legs.clear();
+        self.origin = None;
+        self.destination = None;
+        self.departure = None;
+        self.arrival = None;
+        self.approach = None;
+    }
+
+    /// Lets the plan begin at `end`, or nowhere. The same airport with another runway is the
+    /// same leg.
+    ///
+    /// # Errors
+    ///
+    /// The departure in the plan leaves another airport or another runway, `end` is not on the
+    /// Earth, or there is no room or no number for its leg.
+    pub fn set_origin(
+        &mut self,
+        end: Option<PlanEnd>,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let is_bound = self.departure.is_some();
+        let bound = if is_bound { Bound::Runway } else { Bound::Free };
+        self.set_end(Part::Origin, end, bound, numbers)
+    }
+
+    /// Lets the plan end at `end`, or nowhere. The same airport with another runway is the same
+    /// leg.
+    /// It is assumed that an airport to which a procedure leads cannot be exchanged.
+    ///
+    /// # Errors
+    ///
+    /// The arrival or the approach in the plan leads to another airport, `end` is not on the
+    /// Earth, or there is no room or no number for its leg.
+    pub fn set_destination(
+        &mut self,
+        end: Option<PlanEnd>,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let is_bound = self.arrival.is_some() || self.approach.is_some();
+        let bound = if is_bound {
+            Bound::Airport
+        } else {
+            Bound::Free
+        };
+        self.set_end(Part::Destination, end, bound, numbers)
+    }
+
+    /// Adds `point` at the end of the enroute part.
+    /// It is assumed that a point cannot follow itself.
+    ///
+    /// # Errors
+    ///
+    /// It is the point before it again, it is not on the Earth, or there is no room or no number
+    /// for its leg.
+    pub fn add(&mut self, point: NavPoint, numbers: &mut Numbers) -> Result<(), PlanRefusal> {
+        self.add_to(Part::Enroute, point, numbers)
+    }
+
+    /// Adds `point` before the departure, behind those that stand there already.
+    ///
+    /// # Errors
+    ///
+    /// There is no departure, or one of the reasons of [`Self::add`].
+    pub fn add_before_departure(
+        &mut self,
+        point: NavPoint,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        if self.departure.is_none() {
+            return Err(PlanRefusal::NoDeparture);
+        }
+        self.add_to(Part::BeforeDeparture, point, numbers)
+    }
+
+    /// Puts `procedure` with its `legs` where its kind belongs, in the place of the one of that
+    /// kind that is there. What an approach does with the leg to the destination is told by
+    /// [`PlanRules`](crate::PlanRules).
+    ///
+    /// # Errors
+    ///
+    /// It belongs to another airport than that end of the plan, it has no legs, one of them
+    /// cannot be flown, or there is no room or there are no numbers for all of them.
+    pub fn load(
+        &mut self,
+        procedure: LoadedProcedure,
+        legs: &[ProcedureLeg],
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        self.put(procedure, None, legs, numbers)
+    }
+
+    /// The same, and lets the plan begin or end at `end`, where the procedure belongs: both are
+    /// done, or neither. For a plan that has no such end yet, or another one.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Self::load`], `end` is not on the Earth, or another procedure in the plan
+    /// belongs to the airport that would go.
+    pub fn load_at(
+        &mut self,
+        end: PlanEnd,
+        procedure: LoadedProcedure,
+        legs: &[ProcedureLeg],
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        self.put(procedure, Some(end), legs, numbers)
+    }
+
+    fn put(
+        &mut self,
+        procedure: LoadedProcedure,
+        end: Option<PlanEnd>,
+        legs: &[ProcedureLeg],
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let kind = procedure.kind;
+        let part = Part::from(kind);
+        // The one that is replaced binds nothing any more.
+        let (at_end, is_bound) = match kind {
+            ProcedureKind::Departure => (Part::Origin, false),
+            ProcedureKind::Arrival => (Part::Destination, self.approach.is_some()),
+            ProcedureKind::Approach => (Part::Destination, self.arrival.is_some()),
+        };
+        let bound = if is_bound {
+            Bound::Airport
+        } else {
+            Bound::Free
+        };
+        let old = self.end(at_end).as_ref();
+        if end.is_some() {
+            check_end(old, end.as_ref(), bound)?;
+        }
+        let airport = end.as_ref().or(old.map(|old| &old.end));
+        if airport.is_none_or(|end| end.airport.ident != procedure.airport) {
+            return Err(PlanRefusal::OtherAirport);
+        }
+        if legs.is_empty() {
+            return Err(PlanRefusal::NoLegs);
+        }
+        if !legs.iter().all(|leg| leg.leg.is_sound()) {
+            return Err(PlanRefusal::NotSound);
+        }
+        let arrives = self.arrival.is_some() || kind == ProcedureKind::Arrival;
+        let approaches = self.approach.is_some() || kind == ProcedureKind::Approach;
+        let has_leg = at_end == Part::Origin || self.leads_to_destination(arrives, approaches);
+        let stays = |leg: &&PlanLeg| leg.part() != part && leg.part() != at_end;
+        let stay = self.legs.iter().filter(stays).count();
+        let come = legs.len().saturating_add(usize::from(has_leg));
+        if stay.saturating_add(come) > LEGS {
+            return Err(PlanRefusal::Full);
+        }
+        let is_new = end.is_some() && kept_id(old, end.as_ref()).is_none();
+        if !numbers.has(legs.len().saturating_add(usize::from(is_new))) {
+            return Err(PlanRefusal::NoNumber);
+        }
+        if let Some(end) = end {
+            *self.end_mut(at_end) = Some(numbered(old, end, numbers)?);
+        }
+        *self.loaded(kind) = Some(procedure);
+        self.legs.retain(|leg| leg.part() != part);
+        self.put_end(at_end)?;
+        self.put_legs(part, legs, numbers)
+    }
+
+    /// Puts `legs` where the empty `part` lies.
+    fn put_legs(
+        &mut self,
+        part: Part,
+        legs: &[ProcedureLeg],
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let at = self.places(part).start;
+        for leg in legs {
+            let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
+            let leg = PlanLeg::published(id, part, leg);
+            self.legs.push(leg).map_err(|_| PlanRefusal::Full)?;
+        }
+        // They were added at the end and go before what stands behind them.
+        let behind = self.legs.get_mut(at..).unwrap_or_default();
+        behind.rotate_right(legs.len());
+        Ok(())
+    }
+
+    fn add_to(
+        &mut self,
+        part: Part,
+        point: NavPoint,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        if !point.at.is_on_earth() {
+            return Err(PlanRefusal::NotSound);
+        }
+        let at = self.places(part).end;
+        // Procedures stay whole, so the crew may well begin at the point where one ends.
+        let before = at.checked_sub(1).and_then(|before| self.legs.get(before));
+        let is_loose = |leg: &&PlanLeg| {
+            let loose = [Part::Origin, Part::BeforeDeparture, Part::Enroute];
+            loose.contains(&leg.part())
+        };
+        let before = before.filter(is_loose).and_then(PlanLeg::point);
+        if before.is_some_and(|there| there.ident == point.ident && there.at == point.at) {
+            return Err(PlanRefusal::SamePoint);
+        }
+        if self.legs.len() >= LEGS {
+            return Err(PlanRefusal::Full);
+        }
+        let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
+        let leg = PlanLeg::to(id, part, point);
+        self.legs.insert(at, leg).map_err(|_| PlanRefusal::Full)
+    }
+
+    fn set_end(
+        &mut self,
+        part: Part,
+        end: Option<PlanEnd>,
+        bound: Bound,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
+        let old = self.end(part).as_ref();
+        check_end(old, end.as_ref(), bound)?;
+        // An old end has its leg already, or is bound to an approach that stands in its place.
+        if old.is_none() && end.is_some() && self.legs.len() >= LEGS {
+            return Err(PlanRefusal::Full);
+        }
+        let placed = end.map(|end| numbered(old, end, numbers)).transpose()?;
+        *self.end_mut(part) = placed;
+        self.put_end(part)
+    }
+
+    /// Whether a leg leads to the destination of a plan that `arrives` and `approaches` by a
+    /// procedure.
+    fn leads_to_destination(&self, arrives: bool, approaches: bool) -> bool {
+        let stays = self.rules.destination == DestinationLeg::StaysBeforeApproach && !arrives;
+        !approaches || stays
+    }
+
+    /// Brings the one leg of `part` up to its end, or takes it out.
+    fn put_end(&mut self, part: Part) -> Result<(), PlanRefusal> {
+        let approaches = self.approach.is_some();
+        let has_leg =
+            part == Part::Origin || self.leads_to_destination(self.arrival.is_some(), approaches);
+        let placed = self.end(part).as_ref().filter(|_| has_leg);
+        let leg = placed.map(|Placed { end, id }| {
+            let leg = PlanLeg::to(*id, part, end.point());
+            if part == Part::Destination && approaches {
+                leg.flown_over()
+            } else {
+                leg
+            }
+        });
+        let there = self.places(part);
+        let done = self.legs.splice(there, leg.as_slice());
+        done.map_err(|_| PlanRefusal::Full)
+    }
+
+    /// The end that the leg of `part` leads to.
+    const fn end(&self, part: Part) -> &Option<Placed> {
+        match part {
+            Part::Origin => &self.origin,
+            _ => &self.destination,
+        }
+    }
+
+    const fn end_mut(&mut self, part: Part) -> &mut Option<Placed> {
+        match part {
+            Part::Origin => &mut self.origin,
+            _ => &mut self.destination,
+        }
+    }
+
+    const fn loaded(&mut self, kind: ProcedureKind) -> &mut Option<LoadedProcedure> {
+        match kind {
+            ProcedureKind::Departure => &mut self.departure,
+            ProcedureKind::Arrival => &mut self.arrival,
+            ProcedureKind::Approach => &mut self.approach,
+        }
+    }
+}
+
+/// The number of the leg to `old`, when `end` is the same airport.
+fn kept_id(old: Option<&Placed>, end: Option<&PlanEnd>) -> Option<LegId> {
+    let (old, end) = old.zip(end)?;
+    let (was, is) = (&old.end.airport, &end.airport);
+    (was.ident == is.ident && was.at == is.at).then_some(old.id)
+}
+
+/// `end` with the number of its leg, in the place of `old`.
+fn numbered(
+    old: Option<&Placed>,
+    end: PlanEnd,
+    numbers: &mut Numbers,
+) -> Result<Placed, PlanRefusal> {
+    let id = kept_id(old, Some(&end)).or_else(|| numbers.next());
+    let id = id.ok_or(PlanRefusal::NoNumber)?;
+    Ok(Placed { end, id })
+}
+
+/// Whether `end` can take the place of `old`.
+fn check_end(old: Option<&Placed>, end: Option<&PlanEnd>, bound: Bound) -> Result<(), PlanRefusal> {
+    let same_airport = kept_id(old, end).is_some();
+    let runway = |end: &PlanEnd| end.runway.map(|runway| runway.ident);
+    let same_runway = old.map(|old| runway(&old.end)) == end.map(runway);
+    let may = match bound {
+        Bound::Free => true,
+        Bound::Airport => same_airport,
+        Bound::Runway => same_airport && same_runway,
+    };
+    if !may {
+        return Err(PlanRefusal::HasProcedure);
+    }
+    if end.is_some_and(|end| !end.is_sound()) {
+        return Err(PlanRefusal::NotSound);
+    }
+    Ok(())
+}

@@ -90,4 +90,12 @@ fn the_final_course_is_from_its_fix_to_the_missed_approach_point() {
     let stepped = steps.map(|role| over(PointKind::Fix, None, role));
     assert_eq!(ends(&stepped), steps);
     assert!(ends(&[over(PointKind::Fix, None, FixRole::Enroute)]).is_empty());
+    // A missed approach may be its hold alone.
+    let held = [
+        FixRole::Final,
+        FixRole::MissedApproachPoint,
+        FixRole::MissedHold,
+    ];
+    let held = held.map(|role| over(PointKind::Fix, None, role));
+    assert_eq!(ends(&held), [FixRole::Final, FixRole::MissedApproachPoint]);
 }

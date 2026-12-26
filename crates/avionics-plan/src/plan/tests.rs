@@ -10,13 +10,18 @@ use avionics_base::navdata::{
     ApproachGuidance, FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg,
 };
 
+use crate::{DestinationLeg, LegId, PlanRules, UnitNumber};
 use crate::{EndRunway, LoadedProcedure, Numbers, Part, Plan, PlanEnd, PlanLeg, PlanRefusal};
-use crate::{LegId, UnitNumber};
 
 mod distances;
 mod limits;
+mod order;
 
 type Small = Plan<12>;
+
+const RULES: PlanRules = PlanRules {
+    destination: DestinationLeg::GivesWay,
+};
 
 fn numbers() -> Numbers {
     Numbers::of(UnitNumber::ONLY)
@@ -90,7 +95,11 @@ fn approach_legs() -> Vec<ProcedureLeg> {
 
 /// From AAAA at the equator over two points to BBBB four degrees north of it.
 fn small(numbers: &mut Numbers) -> Small {
-    let mut plan = Small::new();
+    small_by(RULES, numbers)
+}
+
+fn small_by(rules: PlanRules, numbers: &mut Numbers) -> Small {
+    let mut plan = Small::new(rules);
     plan.set_origin(Some(airport("AAAA", 0.0)), numbers)
         .unwrap();
     plan.set_destination(Some(airport("BBBB", 4.0)), numbers)
@@ -113,7 +122,7 @@ fn ids(legs: &[PlanLeg]) -> Vec<LegId> {
 
 #[test]
 fn an_empty_plan_has_all_its_parts() {
-    let plan = Small::new();
+    let plan = Small::new(RULES);
     for part in Part::ALL {
         assert!(plan.part(part).is_empty());
         assert_eq!(plan.places(part), 0..0);
@@ -130,14 +139,14 @@ fn an_empty_part_lies_where_its_legs_would_come() {
     assert_eq!(plan.places(Part::Departure), 1..1);
     assert_eq!(plan.places(Part::Enroute), 1..3);
     assert_eq!(plan.places(Part::Arrival), 3..3);
-    assert_eq!(plan.places(Part::Approach), 3..3);
+    assert_eq!(plan.places(Part::Approach), 4..4);
     assert_eq!(plan.places(Part::Destination), 3..4);
 }
 
 #[test]
 fn the_parts_stand_in_the_order_they_are_flown_whatever_comes_first() {
     let numbers = &mut numbers();
-    let mut plan = Small::new();
+    let mut plan = Small::new(RULES);
     plan.add(fix("ONE", 1.0), numbers).unwrap();
     plan.set_destination(Some(airport("BBBB", 4.0)), numbers)
         .unwrap();
@@ -236,5 +245,5 @@ fn a_cleared_plan_is_a_new_one() {
     let approach = procedure(ProcedureKind::Approach, "BBBB", "R36");
     plan.load(approach, &approach_legs(), numbers).unwrap();
     plan.clear();
-    assert_eq!(plan, Small::new());
+    assert_eq!(plan, Small::new(RULES));
 }

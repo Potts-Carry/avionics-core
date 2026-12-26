@@ -137,7 +137,7 @@ fn a_length_from_a_fix_leads_to_a_known_place() {
 #[test]
 fn an_arc_is_as_long_as_its_bend_and_begins_along_it() {
     let numbers = &mut numbers();
-    let mut plan = Small::new();
+    let mut plan = Small::new(RULES);
     let centre = LatLon::new(0.0, 0.0);
     let from = centre.moved(0.0, 10.0);
     let to = centre.moved(90.0, 10.0);
@@ -171,4 +171,52 @@ fn there_is_no_course_to_the_place_one_is_at() {
     let figures = plan.figures().nth(1).unwrap();
     assert_eq!((figures.course_deg, figures.nm), (None, Some(0.0)));
     assert!(!figures.is_gap);
+}
+
+#[test]
+fn an_arc_that_ends_where_it_begins_is_no_circle() {
+    let mut raised = 0;
+    for at in 0..2_000 {
+        let at = f64::from(at);
+        let centre = LatLon::new(at.mul_add(0.07, -70.0), at.mul_add(0.17, -170.0));
+        let on = centre.moved(at * 0.7, 12.0);
+        // The same place but for the last digits, as two sources of data give it.
+        let beside = LatLon::new(on.lat_deg + 1e-13, on.lon_deg - 1e-13);
+        for turn in [Side::Left, Side::Right] {
+            for (from, to) in [(on, on), (on, beside), (beside, on)] {
+                let figures = arc(centre, turn, from, to);
+                assert_eq!(figures.course_deg, None);
+                assert!(figures.nm.is_some_and(|nm| nm < 1e-9), "{figures:?}");
+                let turned = turn.sign() * (centre.course_deg(to) - centre.course_deg(from));
+                raised += i32::from(turned < 0.0);
+            }
+        }
+    }
+    assert!(raised > 1_000, "the error below zero is met: {raised}");
+}
+
+#[test]
+fn an_arc_most_of_the_way_round_stays_as_long_as_it_is() {
+    let centre = LatLon::new(0.0, 0.0);
+    let from = centre.moved(10.0, 12.0);
+    let figures = arc(centre, Side::Right, from, centre.moved(9.0, 12.0));
+    close(figures.nm, 12.0 * 359.0_f64.to_radians());
+}
+
+/// The figures of an arc behind a plan's first place.
+fn arc(centre: LatLon, turn: Side, from: LatLon, to: LatLon) -> crate::LegFigures {
+    let numbers = &mut numbers();
+    let mut plan = Plan::<2>::new(RULES);
+    let ident = Ident::new("AAAA").unwrap();
+    let end = PlanEnd::at(NavPoint::new(ident, PointKind::Airport, from));
+    let given = Given {
+        fix: Some(Fix { ident, at: to }),
+        centre: Some(centre),
+        turn: Some(turn),
+        ..Given::default()
+    };
+    let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT1");
+    plan.load_at(end, departure, &[coded(Code::Rf, &given)], numbers)
+        .unwrap();
+    plan.figures().nth(1).unwrap()
 }
