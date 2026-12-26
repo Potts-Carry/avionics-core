@@ -68,6 +68,17 @@ pub enum ProcedureAirport {
     ItsOwn,
 }
 
+/// What becomes of the missed approach that is flown when another approach is loaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MissedApproach {
+    /// It goes with its approach.
+    GoesWithIt,
+    /// It stays before the new approach, and the flight goes on from it to that. So do those that
+    /// stayed before it already. While none is flown, all of them go. This is so for
+    /// [`Navigation::load`](crate::Navigation::load), which knows what is flown.
+    StaysWhileFlown,
+}
+
 /// The rules in which decks differ.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PlanRules {
@@ -79,6 +90,8 @@ pub struct PlanRules {
     pub inverting: Inverting,
     /// To what the airport of a procedure belongs.
     pub procedure_airport: ProcedureAirport,
+    /// What becomes of the missed approach that is flown when another approach is loaded.
+    pub missed_approach: MissedApproach,
 }
 
 /// An end of the plan, with the number of its leg. The number stays while an approach stands in
@@ -193,11 +206,19 @@ impl<const LEGS: usize> Plan<LEGS> {
         Distance::along(legs)
     }
 
-    /// The places of the legs to the landing: all but those of the missed approach.
+    /// The places of the legs to the landing: all but those of the missed approach behind it.
     #[must_use]
     pub fn to_landing(&self) -> Range<usize> {
-        let missed = |leg: &PlanLeg| leg.part() == Part::Approach && leg.role().is_missed();
-        let first = self.legs.iter().position(missed);
-        0..first.unwrap_or(self.legs.len())
+        let last = self.legs.iter().rposition(|leg| !leg.is_missed());
+        0..last.map_or(0, |last| last.saturating_add(1))
+    }
+
+    /// Where the missed approach ends in which the leg `id` lies. None: it is no such leg.
+    pub(crate) fn missed_until(&self, id: LegId) -> Option<usize> {
+        let place = self.place_of(id)?;
+        let mut legs = self.legs.iter().skip(place);
+        legs.next().filter(|leg| leg.is_missed())?;
+        let more = legs.take_while(|leg| leg.is_missed()).count();
+        Some(place.saturating_add(more).saturating_add(1))
     }
 }

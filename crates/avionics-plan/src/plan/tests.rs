@@ -11,7 +11,8 @@ use avionics_base::navdata::{
 };
 
 use crate::{
-    ActiveRemoved, DestinationLeg, Inverting, LegId, PlanRules, ProcedureAirport, UnitNumber,
+    ActiveRemoved, DestinationLeg, Inverting, LegId, MissedApproach, PlanRules, ProcedureAirport,
+    UnitNumber,
 };
 use crate::{EndRunway, LoadedProcedure, Numbers, Part, Plan, PlanEnd, PlanLeg, PlanRefusal};
 
@@ -28,6 +29,7 @@ pub(crate) const RULES: PlanRules = PlanRules {
     active_removed: ActiveRemoved::NextLeg,
     inverting: Inverting::NoProcedure,
     procedure_airport: ProcedureAirport::AtTheEnd,
+    missed_approach: MissedApproach::GoesWithIt,
 };
 
 pub(crate) fn numbers() -> Numbers {

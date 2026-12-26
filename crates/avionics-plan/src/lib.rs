@@ -25,10 +25,12 @@ pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
 pub use navigation::{
-    ActiveLeg, Direct, Guidance, Here, Navigation, PlanChange, PlanCommand, PlanOutcome, Progress,
-    Revision, Waits,
+    ActiveLeg, Direct, FlightPhase, Guidance, Here, Navigation, PhaseReach, PlanChange,
+    PlanCommand, PlanOutcome, Progress, Revision, TurnAhead, Waits,
 };
 pub use numbers::{LegId, Numbers, UnitNumber};
-pub use plan::{ActiveRemoved, DestinationLeg, Inverting, Plan, PlanRules, ProcedureAirport};
+pub use plan::{
+    ActiveRemoved, DestinationLeg, Inverting, MissedApproach, Plan, PlanRules, ProcedureAirport,
+};
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;

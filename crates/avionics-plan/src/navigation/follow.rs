@@ -81,6 +81,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
                 self.leaves_hold = false;
             }
         }
+        self.goes_missed &= self.has_missed_ahead();
         // Outside the plan its point is one like any other.
         if self.sequence == Sequence::AtMissedPoint && self.active_place().is_none() {
             self.sequence = Sequence::Running;

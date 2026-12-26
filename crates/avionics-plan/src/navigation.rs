@@ -4,22 +4,26 @@
 
 mod command;
 mod follow;
+mod phase;
 #[cfg(test)]
 mod tests;
 mod underway;
 
 use avionics_base::earth::LatLon;
 use avionics_base::legs::{Flown, Path};
-use avionics_base::navdata::AltitudeLimit;
+use avionics_base::navdata::{AltitudeLimit, ProcedureLeg};
 
+use super::ends::PlanEnd;
 use super::figures::{Before, Distance, LegFigures, along_row};
 use super::leg::PlanLeg;
 use super::numbers::{Numbers, UnitNumber};
-use super::plan::{Plan, PlanRules};
+use super::plan::{MissedApproach, Plan, PlanRules};
+use super::procedure::LoadedProcedure;
 use super::refusal::PlanRefusal;
 use underway::Sequence;
 
 pub use command::{PlanChange, PlanCommand, PlanOutcome};
+pub use phase::{FlightPhase, PhaseReach, TurnAhead};
 pub use underway::{Guidance, Waits};
 
 /// How a point is flown direct to.
@@ -122,6 +126,8 @@ pub struct Navigation<const LEGS: usize> {
     sequence: Sequence,
     /// The crew leaves the hold that is flown, which the next step does.
     leaves_hold: bool,
+    /// The crew has chosen the missed approach before its point.
+    goes_missed: bool,
     revision: Revision,
 }
 
@@ -137,6 +143,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
             flown: None,
             sequence: Sequence::Running,
             leaves_hold: false,
+            goes_missed: false,
             revision: Revision(0),
         }
     }
@@ -160,6 +167,28 @@ impl<const LEGS: usize> Navigation<LEGS> {
     ) -> Result<T, PlanRefusal> {
         self.revision = self.revision.next();
         self.alter(here, change)
+    }
+
+    /// Loads `procedure` with its `legs`, as [`Plan::load`] does, or with an `end` as
+    /// [`Plan::load_at`]. By [`MissedApproach::StaysWhileFlown`](crate::MissedApproach) the missed
+    /// approach that is flown stays before the new approach.
+    ///
+    /// # Errors
+    ///
+    /// Those of the two.
+    pub fn load(
+        &mut self,
+        here: Here,
+        procedure: LoadedProcedure,
+        end: Option<PlanEnd>,
+        legs: &[ProcedureLeg],
+    ) -> Result<(), PlanRefusal> {
+        let stays = self.plan.rules().missed_approach == MissedApproach::StaysWhileFlown;
+        let active = self.active.as_ref().filter(|_| stays);
+        let kept = active.and_then(|active| self.plan.missed_until(active.leg.id()));
+        self.change(here, |plan, numbers| {
+            plan.put((procedure, legs), end, kept, numbers)
+        })
     }
 
     /// Which state of the plan and the active leg this is.
@@ -281,6 +310,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
         self.flown = None;
         self.sequence = Sequence::Running;
         self.leaves_hold = false;
+        self.goes_missed = false;
     }
 
     fn set_sequence(&mut self, sequence: Sequence) {

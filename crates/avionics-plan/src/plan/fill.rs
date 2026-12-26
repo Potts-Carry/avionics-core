@@ -117,7 +117,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         legs: &[ProcedureLeg],
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
-        self.put(procedure, None, legs, numbers)
+        self.put((procedure, legs), None, None, numbers)
     }
 
     /// The same, and lets the plan begin or end at `end`, where the procedure belongs: both are
@@ -134,14 +134,15 @@ impl<const LEGS: usize> Plan<LEGS> {
         legs: &[ProcedureLeg],
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
-        self.put(procedure, Some(end), legs, numbers)
+        self.put((procedure, legs), Some(end), None, numbers)
     }
 
-    fn put(
+    /// The same. Those of a missed approach before the place `kept` stay before a new approach.
+    pub(crate) fn put(
         &mut self,
-        procedure: LoadedProcedure,
+        (procedure, legs): (LoadedProcedure, &[ProcedureLeg]),
         end: Option<PlanEnd>,
-        legs: &[ProcedureLeg],
+        kept: Option<usize>,
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
         let kind = procedure.kind;
@@ -177,7 +178,10 @@ impl<const LEGS: usize> Plan<LEGS> {
         let has_leg = at_end == Part::Origin || self.leads_to_destination(arrives, approaches);
         let keeps_airport = at_end == Part::Destination && self.has_airport_behind();
         let stays = |leg: &&PlanLeg| leg.part() != part && (leg.part() != at_end || keeps_airport);
+        let kept = kept.filter(|_| part == Part::Approach).unwrap_or_default();
+        let missed = self.legs.iter().take(kept).filter(|leg| leg.is_missed());
         let stay = self.legs.iter().filter(stays).count();
+        let stay = stay.saturating_add(missed.count());
         let come = legs
             .len()
             .saturating_add(usize::from(has_leg && airport.is_some()));
@@ -199,7 +203,13 @@ impl<const LEGS: usize> Plan<LEGS> {
             self.part_at(procedure.airport);
         }
         *self.loaded(kind) = Some(procedure);
-        self.legs.retain(|leg| leg.part() != part);
+        // Until here no leg behind the destination has moved.
+        let mut place = 0_usize;
+        self.legs.retain(|leg| {
+            let is_kept = place < kept && leg.is_missed();
+            place = place.saturating_add(1);
+            is_kept || leg.part() != part
+        });
         self.put_end(at_end)?;
         self.put_legs(part, legs, numbers)?;
         if kind == ProcedureKind::Arrival {
@@ -208,14 +218,14 @@ impl<const LEGS: usize> Plan<LEGS> {
         Ok(())
     }
 
-    /// Puts `legs` where the empty `part` lies.
+    /// Puts `legs` behind those that `part` has.
     fn put_legs(
         &mut self,
         part: Part,
         legs: &[ProcedureLeg],
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
-        let at = self.places(part).start;
+        let at = self.places(part).end;
         for leg in legs {
             let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
             let leg = PlanLeg::published(id, part, leg);

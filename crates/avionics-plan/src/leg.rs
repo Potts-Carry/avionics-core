@@ -124,6 +124,11 @@ impl PlanLeg {
         self.part = Part::Enroute;
     }
 
+    /// It lies behind the missed approach point of an approach.
+    pub(crate) fn is_missed(&self) -> bool {
+        self.part == Part::Approach && self.role().is_missed()
+    }
+
     /// It stands behind the arrival from now on.
     pub(crate) const fn join_destination(&mut self) {
         self.part = Part::Destination;
