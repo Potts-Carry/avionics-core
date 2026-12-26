@@ -9,7 +9,19 @@
 //! beside the outside view, or the panel of a modelled cockpit.
 //!
 //! A map may be for the screen alone, so a view offers no copy of its picture. A
-//! [`UnitCamera`] gives one of a frame that has no map, and refuses every other.
+//! [`UnitCamera`] gives one of a frame that has no map, and refuses every other. That is a rule
+//! of these interfaces and no barrier: whoever has the device can read what is drawn with it. A
+//! host that shows maps for the screen alone must not.
+//!
+//! `UnitPicture::taken_blocking` copies what a host has drawn itself. Nothing in it looks at what
+//! that is. Never to be copied that way:
+//!
+//! - imagery, terrain or buildings that a provider lets be looked at only, such as photorealistic
+//!   3D tiles, and anything read out of their depth;
+//! - published charts, and the ground ahead through a windscreen;
+//! - a view's own texture, [`UnitView::screen`], when its frame has a map of one of these.
+//!
+//! Maps from above of open data may be, with the credit of their owners in the picture.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod camera;
