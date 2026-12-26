@@ -4,6 +4,7 @@
 
 use super::{Amperes, Degrees, Fact, Kilohertz, Kind, Reading, Share, State, Told, Volts};
 use crate::cause::FaultKind;
+use crate::transponder::{Code, Mode, Working};
 
 /// The contacts of a trim switch. It has two halves: one arms the trim, the other says which
 /// way. So a half that sticks can be told from a switch that is let go. A switch with a single
@@ -117,6 +118,22 @@ pub struct Radio {
     pub standby: Reading<Kilohertz>,
 }
 
+/// What a transponder says of itself. One that has failed gives failed readings, and a line that is
+/// broken is no failure of it: no message comes then. Not every aircraft tells all of this.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Transponder {
+    /// The code that it answers with.
+    pub code: Reading<Code>,
+    /// The mode that the crew has chosen.
+    pub mode: Reading<Mode>,
+    /// What it does now.
+    pub working: Reading<Working>,
+    /// It is answering a radar now. How long a sign of that stays is up to whoever shows it.
+    pub replying: Reading<bool>,
+    /// It marks its answers now, so that the controller sees which aircraft it is.
+    pub identifying: Reading<bool>,
+}
+
 /// What a bus of the electric system gives.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Bus {
@@ -181,6 +198,20 @@ impl Told for Radio {
         Self {
             active: self.active.outdated(state),
             standby: self.standby.outdated(state),
+        }
+    }
+}
+
+impl Told for Transponder {
+    const KIND: Kind = Kind::Equipment;
+
+    fn outdated(self, state: State) -> Self {
+        Self {
+            code: self.code.outdated(state),
+            mode: self.mode.outdated(state),
+            working: self.working.outdated(state),
+            replying: self.replying.outdated(state),
+            identifying: self.identifying.outdated(state),
         }
     }
 }
