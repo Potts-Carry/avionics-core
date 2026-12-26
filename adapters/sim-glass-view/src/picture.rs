@@ -34,11 +34,12 @@ fn rows(
     row: usize,
 ) -> Result<Vec<u8>, GlassViewError> {
     match bytes.split_at_checked(picture) {
+        // Whole rows are copied: byte by byte it takes milliseconds in every frame of a host.
         Some((lines, mark)) if mark == MARK => Ok(lines
             .chunks_exact(padded)
-            .flat_map(|line| line.iter().take(row))
-            .copied()
-            .collect()),
+            .filter_map(|line| line.get(..row))
+            .collect::<Vec<_>>()
+            .concat()),
         _ => Err(GlassViewError::Unfinished),
     }
 }
