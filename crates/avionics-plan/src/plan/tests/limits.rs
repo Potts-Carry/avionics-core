@@ -147,7 +147,7 @@ fn a_point_does_not_follow_itself() {
     });
     plan.add(fix("ONE", 1.0), numbers).unwrap();
     // The crew may begin where a departure ends.
-    let mut plan = Small::new();
+    let mut plan = Small::new(RULES);
     plan.set_origin(Some(airport("AAAA", 0.0)), numbers)
         .unwrap();
     let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT1");
@@ -182,7 +182,7 @@ type Long = Plan<300>;
 
 #[test]
 fn the_longest_plan_never_lies_on_the_stack() {
-    static PLAN: Mutex<Long> = Mutex::new(Long::new());
+    static PLAN: Mutex<Long> = Mutex::new(Long::new(RULES));
     assert!(size_of::<Long>() > STACK, "{} bytes", size_of::<Long>());
     let work = || {
         let mut plan = PLAN.lock().unwrap();

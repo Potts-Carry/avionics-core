@@ -9,12 +9,16 @@ pub enum PlanRefusal {
     Full,
     /// There is no number left for a new leg.
     NoNumber,
-    /// The place before it is the same point: there would be no way between them.
+    /// The place before it is the same point: there would be no way between them. That this is
+    /// refused is assumed.
     SamePoint,
     /// The procedure belongs to another airport than the one at that end of the plan.
     OtherAirport,
-    /// A procedure in the plan belongs to the airport that would go.
+    /// A procedure in the plan belongs to the airport or the runway that would go. For the
+    /// destination it is assumed that this is refused.
     HasProcedure,
+    /// There is no departure to stand before.
+    NoDeparture,
     /// The procedure has no legs.
     NoLegs,
     /// A place is not on the Earth, or a leg lacks what it is flown by.

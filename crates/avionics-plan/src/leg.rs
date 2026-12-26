@@ -14,28 +14,31 @@ use super::numbers::LegId;
 pub enum Part {
     /// Where it begins: one leg, or none.
     Origin,
+    /// What the crew has entered between the origin and the departure. Most plans have none.
+    BeforeDeparture,
     /// The departure.
     Departure,
     /// What the crew has entered between the procedures.
     Enroute,
     /// The arrival.
     Arrival,
+    /// Where it ends: one leg, or none. An approach leads there in its place, or follows it: see
+    /// [`DestinationLeg`](crate::DestinationLeg).
+    Destination,
     /// The approach with its missed approach.
     Approach,
-    /// Where it ends: one leg, or none. An approach leads there in its place, and the part is
-    /// empty as long as one is in the plan.
-    Destination,
 }
 
 impl Part {
     /// All of them, in their order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Origin,
+        Self::BeforeDeparture,
         Self::Departure,
         Self::Enroute,
         Self::Arrival,
-        Self::Approach,
         Self::Destination,
+        Self::Approach,
     ];
 }
 
@@ -90,7 +93,14 @@ impl PlanLeg {
         }
     }
 
-    /// The leg of a procedure.
+    /// The same, flown over before the turn to the next leg.
+    pub(crate) fn flown_over(mut self) -> Self {
+        self.leg.overfly = true;
+        self
+    }
+
+    /// The leg of a procedure. The hold that a missed approach ends in gets its role here, so that
+    /// a database need not tell it.
     pub(crate) fn published(id: LegId, part: Part, published: &ProcedureLeg) -> Self {
         let ProcedureLeg { leg, point } = published;
         let point = leg.fix().map(|fix| {
@@ -102,10 +112,14 @@ impl PlanLeg {
                 ..known
             }
         });
+        let mut leg = leg.clone();
+        if leg.role == FixRole::Missed && matches!(leg.path(), Path::Hold { .. }) {
+            leg.role = FixRole::MissedHold;
+        }
         Self {
             id,
             part,
-            leg: leg.clone(),
+            leg,
             point,
         }
     }
