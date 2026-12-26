@@ -22,6 +22,20 @@ pub enum RecordError {
     },
 }
 
+/// Why a radio is not tuned. Nothing was written then.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum TuneError {
+    /// X-Plane tells nothing now, or shows what is past again.
+    #[error("X-Plane does not fly")]
+    NoFlight,
+    /// The aircraft has no such radio.
+    #[error("no such radio is fitted")]
+    NoRadio,
+    /// The radio cannot be tuned to it.
+    #[error("the radio has no such frequency")]
+    NoFrequency,
+}
+
 /// Why X-Plane cannot be heard.
 #[derive(Debug, thiserror::Error)]
 pub enum LinkError {

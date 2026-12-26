@@ -7,13 +7,15 @@ use std::num::NonZeroU64;
 use std::time::{Duration, Instant};
 
 use avionics_base::step::{Event, Events, Pacer, Steps};
+use avionics_base::tuning::Tune;
 
 use crate::dials::{Change, Dials};
-use crate::error::LinkError;
+use crate::error::{LinkError, TuneError};
 use crate::installation::Installation;
 use crate::link::Link;
 use crate::moments::{Moments, Went};
 use crate::record::Record;
+use crate::tuning;
 
 /// X-Plane's time goes on with its frames alone. While it draws none, as when it loads scenery
 /// or the computer is busy, the simulation stands still, and no sensor has failed. This is how
@@ -137,6 +139,23 @@ impl XPlane {
         }
         self.turned = Some(now);
         Ok(turn)
+    }
+
+    /// Writes the frequencies that `tune` asks for, once, to one of the radios that are
+    /// fitted. It is `now` as this begins. Whether X-Plane has taken them the next records tell.
+    ///
+    /// # Errors
+    ///
+    /// When X-Plane neither flies nor is paused, or there is no such radio or no such frequency.
+    /// Nothing is written then, and nothing of it later either.
+    pub fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), TuneError> {
+        let simulation = self.simulation(now);
+        if !matches!(simulation, Simulation::Flies | Simulation::Paused) {
+            return Err(TuneError::NoFlight);
+        }
+        self.link
+            .write(&tuning::datagrams(tune, self.link.fitted())?);
+        Ok(())
     }
 
     fn take(&mut self, record: Record, now: Instant, turn: &mut Turn) {
