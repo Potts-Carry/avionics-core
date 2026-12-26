@@ -51,6 +51,10 @@ gate env RUST_TEST_THREADS=1 cargo test --locked -p sim-glass-view -p frame-pict
 gate cargo test --locked -p avionics-base -p avionics-record -p avionics-xplane --doc
 RUSTDOCFLAGS="-D missing_docs -D rustdoc::broken_intra_doc_links" gate cargo doc --locked --workspace --no-deps
 gate cargo build --locked --release --workspace
+case "$(uname -s)" in
+MINGW* | MSYS*) gate scripts/plugin.sh ;;
+*) echo "==> NOT RUN: the plugin for X-Plane, which is built for Windows (scripts/plugin.sh)" ;;
+esac
 if [ -z "$slow_maps" ]; then
     echo "==> NOT RUN: the tests of sim-glass-maps that draw (adapters/sim-glass-maps/src/tests), but for $quick_maps"
 fi

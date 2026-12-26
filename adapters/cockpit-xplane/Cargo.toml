@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "cockpit-xplane"
+description = "What a plugin of X-Plane has to know to show a deck in the 3D cockpit: its keys, its screens and the deck's own settings, without a call to X-Plane"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cockpit-link = { path = "../../crates/cockpit-link" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
