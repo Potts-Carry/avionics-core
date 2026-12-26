@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
 use super::*;
+use crate::readings::FeetPerMinute;
 
 /// Pascals at 5000 m in the standard atmosphere.
 const HIGH_PA: f64 = 54_019.9;
@@ -199,5 +200,51 @@ fn the_start_keeps_nothing_that_is_not_finite() {
             let kept = std::format!("{climb:?}");
             assert!(!kept.contains("inf") && !kept.contains("NaN"), "{kept}");
         }
+    }
+}
+
+#[test]
+fn with_a_measured_rate_to_begin_with_there_is_no_half_second() {
+    let begins_at = Some(FeetPerMinute(RATE));
+    let mut climb = Climb::default();
+    for count in 0..500 {
+        climb.measure_from(at(count * 20), rising(count * 20), None, begins_at);
+        // Its height is a step behind at first, and that swings it by 6.7 at most.
+        close(rate(&climb), RATE, 10.0);
+    }
+    // After a gap it begins anew, and with it.
+    climb.measure_from(at(20_000), rising(20_000), None, begins_at);
+    close(rate(&climb), RATE, 0.5);
+    // What is no rate is none.
+    let mut climb = Climb::default();
+    climb.measure_from(at(0), rising(0), None, Some(FeetPerMinute(f64::NAN)));
+    assert_eq!(climb.vertical_speed(), None);
+}
+
+#[test]
+fn only_the_start_takes_notice_of_a_rate_to_begin_with() {
+    let [mut one, mut other] = [Climb::default(); 2];
+    for count in 0..500 {
+        let (now, pressure) = (at(count * 20), rising(count * 20));
+        one.measure(now, pressure, None);
+        let begins_at = (count > 0).then_some(FeetPerMinute(-3_000.0));
+        other.measure_from(now, pressure, None, begins_at);
+        assert_eq!(one, other);
+    }
+}
+
+#[test]
+fn a_wrong_rate_to_begin_with_dies_out() {
+    for off in [-500.0, 500.0] {
+        let mut climb = Climb::default();
+        let begins_at = Some(FeetPerMinute(RATE + off));
+        for count in 0..=1_000 {
+            climb.measure_from(at(count * 20), rising(count * 20), None, begins_at);
+            // Within a step of a display after 5 s, and gone after 20.
+            if count > 250 {
+                close(rate(&climb), RATE, 50.0);
+            }
+        }
+        close(rate(&climb), RATE, 0.2);
     }
 }

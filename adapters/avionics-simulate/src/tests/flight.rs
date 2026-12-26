@@ -235,3 +235,88 @@ fn the_load_factor_is_felt_along_the_axis_of_the_aircraft() {
     close(factor(4.903_325).valid().map(|it| it.0), -0.5, 1e-9);
     assert_eq!(factor(-200.0).state(), BEYOND);
 }
+
+/// What is told of the vertical speed at the first pressure, with satellites that find a climb
+/// of 1000 ft a minute, or that have lost it.
+fn first_climb(sensors: &mut Sensors, has_fix: bool) -> Option<f64> {
+    let bounds = Bounds {
+        horizontal_m: 3.0,
+        vertical_m: 5.0,
+    };
+    let mut world = World::new();
+    world.air = vec![at(1_000, air(Some(90_000.0), None))];
+    world.fixes = vec![
+        None,
+        has_fix.then_some(SatelliteFix {
+            at: sim(900),
+            utc: UtcTime::from_unix_seconds(0.0),
+            position: Geodetic::from_degrees(60.0, -30.0, 1_000.0),
+            velocity_ned_m_s: DVec3::new(0.0, 0.0, -5.08),
+            accuracy: bounds,
+            protection: None,
+            corrected: false,
+            height_held: false,
+        }),
+    ];
+    let said = world.step(sensors).air;
+    let told = body(said.first().expect("one unit")).vertical_speed;
+    told.valid().map(|it| it.0)
+}
+
+#[test]
+fn the_satellites_begin_the_vertical_speed_only_where_a_deck_asks_for_it() {
+    let by_itself = World::new().sensors();
+    let asked = by_itself.clone().beginning_by_satellites();
+    assert_eq!(first_climb(&mut by_itself.clone(), true), None);
+    close(first_climb(&mut asked.clone(), true), 1_000.0, 1e-6);
+    assert_eq!(first_climb(&mut asked.clone(), false), None);
+
+    // A fix that is lost begins nothing, though its last message is not too old.
+    let mut world = World::new();
+    let mut lost = asked;
+    first_climb(&mut lost, true);
+    world.now = 1_600;
+    world.air = vec![at(1_600, air(Some(90_000.0), None))];
+    world.fixes = vec![None, None];
+    let said = world.step(&mut lost).air;
+    let told = body(said.first().expect("one unit")).vertical_speed;
+    assert_eq!(told.state(), State::NoData);
+}
+
+#[test]
+fn with_satellites_a_rewind_begins_anew_and_nothing_broken_is_kept() {
+    let start = World::new().sensors().beginning_by_satellites();
+    let run = |sensors: &mut Sensors| first_climb(sensors, true);
+    let (mut first, mut again) = (start.clone(), start);
+    run(&mut first);
+    let mut later = World::new();
+    later.now = 9_000;
+    later.air = vec![at(9_000, air(Some(80_000.0), None))];
+    later.step(&mut again);
+    assert_ne!(again, first);
+    again.hear(&Events::new().happen(ours(1_000), Of::Deck, Happening::Rewind));
+    run(&mut again);
+    assert_eq!(again, first);
+    for down in [f64::NAN, f64::INFINITY, f64::MAX] {
+        let mut sensors = World::new().sensors().beginning_by_satellites();
+        let mut world = World::new();
+        world.air = vec![at(1_000, air(Some(90_000.0), None))];
+        world.fixes = vec![Some(SatelliteFix {
+            at: sim(900),
+            utc: UtcTime::from_unix_seconds(0.0),
+            position: Geodetic::from_degrees(60.0, -30.0, 1_000.0),
+            velocity_ned_m_s: DVec3::new(0.0, 0.0, down),
+            accuracy: Bounds {
+                horizontal_m: 3.0,
+                vertical_m: 5.0,
+            },
+            protection: None,
+            corrected: false,
+            height_held: false,
+        })];
+        world.step(&mut sensors);
+        assert_eq!(sensors, sensors.clone(), "{down}");
+        let kept = format!("{sensors:?}");
+        assert!(!kept.contains("NaN"), "{kept}");
+    }
+}

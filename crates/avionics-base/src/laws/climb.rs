@@ -73,13 +73,34 @@ impl Climb {
     /// time for an error. After 500 ms without a pressure in a steady climb of 984 ft/min it
     /// tells 151 ft/min too much, and within 50 ft/min again half a second later.
     pub fn measure(&mut self, at: Time, static_pa: Option<f64>, upward_m_s2: Option<f64>) {
+        self.measure_from(at, static_pa, upward_m_s2, None);
+    }
+
+    /// The same with a vertical speed `begins_at` that another unit has measured. Where the
+    /// filter begins anew it takes that rate, and there is no half second without one. At every
+    /// other measurement it takes no notice of it. A rate that was wrong dies out as every
+    /// error of the filter does, in some seconds.
+    pub fn measure_from(
+        &mut self,
+        at: Time,
+        static_pa: Option<f64>,
+        upward_m_s2: Option<f64>,
+        begins_at: Option<FeetPerMinute>,
+    ) {
         let Some(measured_m) = static_pa.and_then(height_m) else {
             self.0 = None;
             return;
         };
         let gap = Kind::AirData.limits().no_data_after;
         let since = |now: Memory| Some((now, at.since(now.at()).filter(|passed| *passed <= gap)?));
-        let start = Memory::Starts(Start::new(at, measured_m));
+        let begins_at = begins_at.filter(|rate| rate.0.is_finite());
+        let start = begins_at.map_or(Memory::Starts(Start::new(at, measured_m)), |rate| {
+            Memory::Runs(Now {
+                at,
+                height_m: measured_m,
+                climb_m_s: rate.0 / 60.0 / FEET_PER_METRE,
+            })
+        });
         self.0 = Some(match self.0.and_then(since) {
             Some((now, Duration::ZERO)) => now,
             Some((now, passed)) if (now.height_m() - measured_m).abs() < RESTART_M => {

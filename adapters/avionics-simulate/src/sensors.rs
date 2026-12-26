@@ -21,6 +21,8 @@ pub struct Sensors {
     powerplant: Powerplant,
     /// The climb by each air data unit, the first first.
     climbs: Vec<Climb>,
+    /// Whether they begin at the vertical speed of a satellite receiver.
+    begins_by_satellites: bool,
     sensed: Sensed,
 }
 
@@ -33,6 +35,7 @@ impl Sensors {
             ranges,
             powerplant: Powerplant::NONE,
             climbs: vec![Climb::default(); usize::from(units.air)],
+            begins_by_satellites: false,
             sensed: Sensed::default(),
         }
     }
@@ -41,6 +44,16 @@ impl Sensors {
     #[must_use]
     pub const fn with_powerplant(mut self, powerplant: Powerplant) -> Self {
         self.powerplant = powerplant;
+        self
+    }
+
+    /// The same with air data units that begin at the vertical speed of the satellites, wherever
+    /// a receiver has a valid one. So they tell a vertical speed at once at power-on, after a
+    /// gap and after a jump, and not only after half a second. An air data unit by itself knows
+    /// no satellites, so this is for a deck to ask for.
+    #[must_use]
+    pub const fn beginning_by_satellites(mut self) -> Self {
+        self.begins_by_satellites = true;
         self
     }
 
@@ -61,6 +74,23 @@ impl Sensors {
             keep(&mut self.sensed.attitude, attitude);
             keep(&mut self.sensed.heading, heading);
         }
+        // Only a receiver that has a fix at this step is asked for it.
+        let (mut begins_at, mut variation) = (None, None);
+        for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
+            if let Some(fix) = &receiver.fix {
+                let geoid_m = readings.antenna.geoid_m;
+                let (position, track) = satellites::fix(number, fix, geoid_m, &self.ranges);
+                let climbs = position.read_at(now).vertical_speed;
+                begins_at = begins_at.or(climbs.valid());
+                variation = variation.or_else(|| Some(variation::variation(number, fix)));
+                keep(&mut self.sensed.position, position);
+                keep(&mut self.sensed.track, track);
+                keep(&mut self.sensed.utc, satellites::utc(number, fix));
+            }
+        }
+        // It rests on the first receiver that has a fix, and grows old when none has.
+        self.sensed.variation = variation.or(self.sensed.variation);
+        let begins_at = begins_at.filter(|_| self.begins_by_satellites);
         // The reference of the same number is the one beside an air data unit.
         let beside = readings.attitudes.iter();
         let beside = beside.map(|reading| reading.as_ref().and_then(measured));
@@ -70,7 +100,7 @@ impl Sensors {
             let air = match reading.as_ref().map(says) {
                 Some(Says::Measured(reading)) => {
                     let upward = beside.and_then(flight::upward_m_s2);
-                    flight::air(number, reading, upward, climb, &self.ranges)
+                    flight::air(number, reading, upward, (climb, begins_at), &self.ranges)
                 }
                 Some(Says::Only(state)) => {
                     *climb = Climb::default();
@@ -80,19 +110,6 @@ impl Sensors {
             };
             keep(&mut self.sensed.air, air);
         }
-        let mut variation = None;
-        for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
-            if let Some(fix) = &receiver.fix {
-                let geoid_m = readings.antenna.geoid_m;
-                let (position, track) = satellites::fix(number, fix, geoid_m, &self.ranges);
-                keep(&mut self.sensed.position, position);
-                keep(&mut self.sensed.track, track);
-                keep(&mut self.sensed.utc, satellites::utc(number, fix));
-                variation = variation.or_else(|| Some(variation::variation(number, fix)));
-            }
-        }
-        // It rests on the first receiver that has a fix, and grows old when none has.
-        self.sensed.variation = variation.or(self.sensed.variation);
         let airframe_at = instant(readings.airframe_at);
         self.sensed.airframe = Some(equipment::airframe(airframe_at, readings.airframe));
         self.sensed.powerplant = powerplant::hear(airframe_at, readings.airframe, &self.powerplant);
