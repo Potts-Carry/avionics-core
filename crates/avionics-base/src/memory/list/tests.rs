@@ -6,6 +6,9 @@ use std::vec::Vec;
 
 use super::*;
 
+mod edits;
+mod in_place;
+
 type Three = List<u16, 3>;
 
 fn list(items: &[u16]) -> Three {
