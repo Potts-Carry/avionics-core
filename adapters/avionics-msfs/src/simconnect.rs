@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use crate::connection::{self, Connection};
 use crate::line::Broken;
 use crate::list::List;
+use crate::names::CLOCK;
 use crate::simulator::{Event, Frame, Heard, NotSent, Simulator, Wanted};
 use crate::wire::{Data, HIGHEST, Kind, Message, Order, Period};
 
@@ -21,7 +22,8 @@ const RUNNING: u32 = 1;
 const PAUSED: u32 = 2;
 /// The events that may be sent are numbered from here.
 const EVENTS: u32 = 3;
-/// The title of the aircraft, once a second.
+/// The title of the aircraft. It comes once a second with the clock, by which a simulator that sends
+/// no frames is seen to fly on.
 const TITLE: &str = "TITLE";
 /// An event is waited for no longer.
 const SENDING: Duration = Duration::from_millis(20);
@@ -110,7 +112,7 @@ impl Talk {
     fn begin(address: SocketAddr, program: &str, wanted: Wanted) -> Result<Self, Broken> {
         let variables = wanted.variables.into_iter();
         let flight = List::of(variables.map(|variable| (variable.name, variable.unit)));
-        let names = List::of([]).with(TITLE, "", Kind::Text);
+        let names = List::of([(CLOCK.0.to_owned(), CLOCK.1)]).with(TITLE, "", Kind::Text);
         let events = wanted.events;
         let mut greeting = vec![Order::open(program)];
         for (list, variables) in [(FLIGHT, &flight), (NAMES, &names)] {
@@ -179,6 +181,10 @@ impl Talk {
             Message::Data(data) if data.request == NAMES => {
                 let names = self.names.read(data.count, &data.values);
                 self.aircraft = names.word(TITLE).map(str::to_owned);
+                return names
+                    .number(CLOCK.0)
+                    .filter(|_| self.is_met)
+                    .map(Heard::Clock);
             }
             _ => {}
         }

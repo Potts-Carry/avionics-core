@@ -187,7 +187,11 @@ impl Port {
     pub(crate) fn name(&mut self, title: &str) {
         let mut text = title.as_bytes().to_vec();
         text.resize(32, 0);
-        self.send_data(4, |name| (name == "TITLE").then(|| text.clone()));
+        let variables = self.variables.clone();
+        self.send_data(4, |name| match name {
+            "TITLE" => Some(text.clone()),
+            _ => Some(variables.get(name)?.to_le_bytes().to_vec()),
+        });
     }
 
     /// Answers the requests of this `period` with what `told` gives for a name.

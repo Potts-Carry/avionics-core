@@ -4,6 +4,7 @@
 
 mod attitude;
 mod connection;
+mod flying;
 mod list;
 mod port;
 mod powerplant;
@@ -113,7 +114,7 @@ fn sensed(fitted: Installation, change: impl FnOnce(&mut StandIn)) -> Sensed {
     let (mut stand_in, mut way) = started(&fitted);
     change(&mut stand_in);
     let record = Record::read(&frame(&mut stand_in, &mut way), &fitted);
-    Sensors::new(fitted).sense(&record, AT)
+    Sensors::new(fitted).sense_at(&record, AT)
 }
 
 fn set(stand_in: &mut StandIn, name: &str, value: f64) {

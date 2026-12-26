@@ -24,13 +24,16 @@ pub(crate) enum Condition {
 #[derive(Clone, PartialEq)]
 pub struct Record {
     values: Vec<(String, Option<f64>)>,
+    /// How long the flight had lasted, in microseconds.
+    clock: Option<u64>,
+    /// It is the first of another flight.
+    begins: bool,
 }
 
 impl Record {
     /// Takes `frame`, whose values were asked for by what is `fitted`. A value that is not in it
     /// is as one that the simulator does not know.
-    #[must_use]
-    pub fn read(frame: &Frame, fitted: &Installation) -> Self {
+    pub(crate) fn read(frame: &Frame, fitted: &Installation) -> Self {
         let asked = names::all(fitted).into_iter().map(|variable| variable.name);
         let told = frame
             .values()
@@ -39,7 +42,25 @@ impl Record {
             .chain(std::iter::repeat(None));
         Self {
             values: asked.zip(told).collect(),
+            clock: None,
+            begins: false,
         }
+    }
+
+    /// Says how long the flight had lasted, in microseconds, and whether it begins with this.
+    pub(crate) const fn is_of(&mut self, clock: u64, begins: bool) {
+        self.clock = Some(clock);
+        self.begins = begins;
+    }
+
+    /// How long the flight had lasted, in microseconds.
+    #[must_use]
+    pub const fn clock(&self) -> Option<u64> {
+        self.clock
+    }
+
+    pub(crate) const fn begins(&self) -> bool {
+        self.begins
     }
 
     /// What was told for `name`, be it a number or not.

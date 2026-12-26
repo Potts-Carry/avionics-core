@@ -124,6 +124,16 @@ fn a_frame_has_the_state_that_was_told_last_before_it() {
 }
 
 #[test]
+fn the_clock_is_told_once_a_second_beside_the_frames() {
+    let mut together = Together::met();
+    let clock = "SIMULATION TIME".to_owned();
+    together.port.variables.insert(clock, 40.5);
+    together.port.name("A light single");
+    assert_eq!(together.next(), Heard::Clock(40.5));
+    assert!(together.frame().aircraft.is_some());
+}
+
+#[test]
 fn another_simulator_begins_with_nothing_of_the_one_before() {
     for orderly in [true, false] {
         let mut together = Together::met();
