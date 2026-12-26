@@ -200,6 +200,12 @@ impl GlassMaps {
         attribution::credits(&self.sources, chart_shown)
     }
 
+    /// Whether a map waits for tiles, and drawing brings none of them nearer until one comes.
+    #[cfg(test)]
+    pub(crate) fn awaits_an_answer(&self) -> bool {
+        self.shown().any(Map::awaits_an_answer)
+    }
+
     /// The last picture of the map named `id`, as tightly packed RGBA rows, top first.
     #[cfg(test)]
     pub(crate) fn read_rgba_blocking(&self, id: &str) -> Option<Result<Vec<u8>, GlassMapError>> {
