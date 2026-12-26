@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use tracing::{info, warn};
 
-use crate::line::{Broken, Line, PATIENCE, call_blocking};
+use crate::line::{Broken, Line, call_blocking};
 use crate::wire::{Message, Order};
 
 /// A simulator that is not there is called again after this long.
@@ -45,9 +45,15 @@ pub struct Connection {
 impl Connection {
     /// Calls the simulator at `address`, now and whenever it has gone, and sends the `greeting` first:
     /// [`Order::open`], and what asks for all that is wanted.
-    #[must_use]
-    pub const fn at(address: SocketAddr, greeting: Vec<Order>) -> Self {
-        Self {
+    ///
+    /// # Errors
+    ///
+    /// [`Broken::Elsewhere`] when `address` is not on this computer.
+    pub fn at(address: SocketAddr, greeting: Vec<Order>) -> Result<Self, Broken> {
+        if !address.ip().is_loopback() {
+            return Err(Broken::Elsewhere { address });
+        }
+        Ok(Self {
             address,
             greeting,
             line: None,
@@ -55,11 +61,11 @@ impl Connection {
             called: None,
             told: false,
             has_gone: false,
-        }
+        })
     }
 
-    /// Calls the simulator, and waits [`PATIENCE`] for the answer.
-    fn call_blocking(&mut self) {
+    /// Calls the simulator, and waits with `patience` for the answer.
+    fn call_blocking(&mut self, patience: Duration) {
         let due = self.called.is_none_or(|called| called.elapsed() >= AGAIN);
         if self.call.is_none() && due {
             let (address, greeting) = (self.address, self.greeting.clone());
@@ -68,7 +74,7 @@ impl Connection {
                 call_blocking(address, &greeting)
             }));
         }
-        std::thread::sleep(PATIENCE);
+        std::thread::sleep(patience);
         let Some(call) = self.call.take_if(|call| call.is_finished()) else {
             return;
         };
@@ -99,16 +105,16 @@ impl Connection {
         .ok()
     }
 
-    /// The next that is heard, waiting [`PATIENCE`] for it.
-    pub fn next_blocking(&mut self) -> Heard {
+    /// The next that is heard, waiting for it with `patience` at most. Without any it only looks.
+    pub fn next_blocking(&mut self, patience: Duration) -> Heard {
         let Some(line) = &mut self.line else {
             if std::mem::take(&mut self.has_gone) {
                 return Heard::Gone;
             }
-            self.call_blocking();
+            self.call_blocking(patience);
             return Heard::Nothing;
         };
-        let message = line.next_blocking();
+        let message = line.next_blocking(patience);
         match self.ended(message) {
             Some(Some(message)) => Heard::Message(message),
             Some(None) => Heard::Nothing,

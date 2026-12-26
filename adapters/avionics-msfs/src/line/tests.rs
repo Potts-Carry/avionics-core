@@ -17,11 +17,17 @@ fn both(greeting: &[Order]) -> (Line, TcpStream) {
 fn next(line: &mut Line) -> Result<Message, Broken> {
     let began = Instant::now();
     loop {
-        if let Some(message) = line.next_blocking()? {
+        if let Some(message) = line.next_blocking(Duration::from_millis(20))? {
             return Ok(message);
         }
         assert!(began.elapsed() < Duration::from_secs(20), "nothing came");
     }
+}
+
+/// A message that tells of a refused order.
+fn refusal(sequence: u32) -> Vec<u8> {
+    let words = [20, 6, 1, 7, sequence];
+    words.iter().flat_map(|word| word.to_le_bytes()).collect()
 }
 
 #[test]
@@ -29,9 +35,7 @@ fn an_order_that_was_refused_is_told_once_by_its_name() {
     let variable = |name| Order::define(1, 0, (name, "feet"), crate::Kind::Number);
     let (mut line, mut simulator) = both(&[Order::open("Deck"), variable("A"), variable("B")]);
     for sequence in [2_u32, 2, 77] {
-        let words = [20, 6, 1, 7, sequence];
-        let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
-        simulator.write_all(&bytes).unwrap();
+        simulator.write_all(&refusal(sequence)).unwrap();
         let refused = Message::Refused {
             reason: 7,
             sequence,
@@ -55,4 +59,62 @@ fn a_simulator_that_ends_ends_the_connection() {
     let (mut line, simulator) = both(&[]);
     drop(simulator);
     assert!(matches!(next(&mut line), Err(Broken::Closed)));
+}
+
+#[test]
+fn the_first_order_of_a_long_greeting_is_still_known_by_its_name() {
+    let mut greeting = vec![Order::name_event(0, "FIRST")];
+    greeting.extend((1..400).map(|event| Order::name_event(event, "OTHER")));
+    let (mut line, mut simulator) = both(&greeting);
+    simulator.write_all(&refusal(0)).unwrap();
+    next(&mut line).unwrap();
+    assert!(line.refused.contains("FIRST"), "{:?}", line.refused);
+}
+
+/// A wait as long as this would be seen.
+const LONG: Duration = Duration::from_secs(10);
+
+#[test]
+fn without_patience_a_message_is_looked_for_and_not_waited_for() {
+    let (mut line, mut simulator) = both(&[]);
+    let began = Instant::now();
+    assert_eq!(line.next_blocking(Duration::ZERO).unwrap(), None);
+    // Two that came together are both there, one after the other.
+    simulator
+        .write_all(&[refusal(1), refusal(2)].concat())
+        .unwrap();
+    for sequence in [1, 2] {
+        let told = loop {
+            if let Some(told) = line.next_blocking(Duration::ZERO).unwrap() {
+                break told;
+            }
+            assert!(began.elapsed() < LONG, "it is never seen");
+        };
+        assert_eq!(
+            told,
+            Message::Refused {
+                reason: 7,
+                sequence
+            }
+        );
+    }
+    assert!(began.elapsed() < LONG);
+}
+
+#[test]
+fn with_patience_a_message_is_given_as_it_comes() {
+    let (mut line, mut simulator) = both(&[]);
+    let sends = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        simulator.write_all(&refusal(3)).unwrap();
+        simulator
+    });
+    let began = Instant::now();
+    assert!(line.next_blocking(LONG).unwrap().is_some());
+    assert!(began.elapsed() < LONG / 2, "{:?}", began.elapsed());
+    // The end does not wait as long as the last message was waited for, though nobody answers.
+    let _simulator = sends.join().unwrap();
+    let began = Instant::now();
+    drop(line);
+    assert!(began.elapsed() < LONG / 2, "{:?}", began.elapsed());
 }

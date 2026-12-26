@@ -9,11 +9,13 @@ mod standstill;
 use std::net::TcpListener;
 use std::time::{Duration, Instant};
 
-use crate::{Connection, HIGHEST, Heard, List, Message, Order, Period};
+use crate::{Broken, Connection, HIGHEST, Heard, List, Message, Order, Period};
 use port::Port;
 
 /// Longer than anything here takes, even on a busy computer.
 const LONG: Duration = Duration::from_secs(20);
+/// The wait for a message.
+const PATIENCE: Duration = Duration::from_millis(20);
 /// The numbers of the list and of its request, and of the events.
 const FLIGHT: u32 = 1;
 const TUNE: u32 = 1;
@@ -53,7 +55,7 @@ struct Together {
 
 impl Together {
     fn at(port: Port) -> Self {
-        let connection = Connection::at(port.address(), greeting());
+        let connection = Connection::at(port.address(), greeting()).unwrap();
         Self { port, connection }
     }
 
@@ -68,7 +70,7 @@ impl Together {
         let began = Instant::now();
         loop {
             self.port.attend();
-            let heard = self.connection.next_blocking();
+            let heard = self.connection.next_blocking(PATIENCE);
             if wanted(&heard) {
                 return heard;
             }
@@ -130,9 +132,9 @@ fn a_pause_is_heard_as_it_begins_and_as_it_ends() {
 #[test]
 fn a_simulator_may_be_started_later() {
     let address = Port::start().address();
-    let mut connection = Connection::at(address, greeting());
+    let mut connection = Connection::at(address, greeting()).unwrap();
     for _ in 0..3 {
-        assert_eq!(connection.next_blocking(), Heard::Nothing);
+        assert_eq!(connection.next_blocking(PATIENCE), Heard::Nothing);
     }
     assert!(!connection.send_blocking(&[Order::send_event(TUNE, "tune", 1, HIGHEST)]));
     let port = Port::on(TcpListener::bind(address).unwrap());
@@ -159,6 +161,15 @@ fn a_connection_that_breaks_is_made_anew() {
     together.port.cut_off();
     together.until(|heard| *heard == Heard::Gone);
     together.meet();
+}
+
+#[test]
+fn a_simulator_on_another_computer_is_not_called() {
+    let elsewhere = ([192, 0, 2, 1], 500).into();
+    let refused = Connection::at(elsewhere, greeting());
+    assert!(matches!(refused, Err(Broken::Elsewhere { address }) if address == elsewhere));
+    let refused = crate::call_blocking(elsewhere, &[]);
+    assert!(matches!(refused, Err(Broken::Elsewhere { address }) if address == elsewhere));
 }
 
 /// The program ends with frames unread.

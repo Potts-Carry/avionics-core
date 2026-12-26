@@ -15,14 +15,11 @@ use crate::wire::{Inbox, Message, Order};
 #[cfg(test)]
 mod tests;
 
-/// The longest wait for a message.
-pub const PATIENCE: Duration = Duration::from_millis(20);
-
 /// A simulator that does not take an order for so long is gone.
 const STUCK: Duration = Duration::from_secs(1);
 /// As the program ends, the simulator has this long to take the last orders.
 const FAREWELL: Duration = Duration::from_millis(300);
-/// The orders remembered, to tell which one the simulator could not follow.
+/// The orders remembered at least, to tell which one the simulator could not follow.
 const REMEMBERED: usize = 256;
 
 /// Why a connection has ended.
@@ -34,6 +31,12 @@ pub enum Broken {
     /// The connection was lost, or never came about.
     #[error("the connection was lost")]
     Lost(#[from] std::io::Error),
+    /// The simulator is to be on this computer: nothing here speaks to the network.
+    #[error("{address} is not on this computer")]
+    Elsewhere {
+        /// Where it was to be.
+        address: SocketAddr,
+    },
     /// Something else than the simulator answers.
     #[error("something else than the simulator answers there")]
     Stranger(#[from] WireError),
@@ -48,6 +51,8 @@ pub struct Line {
     sequence: u32,
     /// The last orders, by their running numbers.
     sent: VecDeque<(u32, String)>,
+    /// How many of them are kept: all of the greeting at least, as the answers to it come behind it.
+    remembered: usize,
     /// What the simulator has refused, which the log tells once.
     refused: BTreeSet<String>,
 }
@@ -57,11 +62,13 @@ pub struct Line {
 ///
 /// # Errors
 ///
-/// When nobody answers there.
+/// When nobody answers there, or `address` is not on this computer.
 pub fn call_blocking(address: SocketAddr, greeting: &[Order]) -> Result<Line, Broken> {
+    if !address.ip().is_loopback() {
+        return Err(Broken::Elsewhere { address });
+    }
     let socket = TcpStream::connect_timeout(&address, STUCK)?;
     socket.set_nodelay(true)?;
-    socket.set_read_timeout(Some(PATIENCE))?;
     socket.set_write_timeout(Some(STUCK))?;
     let mut line = Line {
         socket,
@@ -69,6 +76,7 @@ pub fn call_blocking(address: SocketAddr, greeting: &[Order]) -> Result<Line, Br
         buffer: vec![0; 1 << 16],
         sequence: 0,
         sent: VecDeque::new(),
+        remembered: greeting.len().max(REMEMBERED),
         refused: BTreeSet::new(),
     };
     line.send_blocking(greeting)?;
@@ -76,26 +84,37 @@ pub fn call_blocking(address: SocketAddr, greeting: &[Order]) -> Result<Line, Br
 }
 
 impl Line {
-    /// The next message, waiting [`PATIENCE`] for it.
+    /// The next message, waiting for it with `patience` at most. Without any it only looks whether one is
+    /// there.
     ///
     /// # Errors
     ///
     /// When the connection has ended. It is not used again then.
-    pub fn next_blocking(&mut self) -> Result<Option<Message>, Broken> {
-        let until = Instant::now() + PATIENCE;
+    pub fn next_blocking(&mut self, patience: Duration) -> Result<Option<Message>, Broken> {
+        let began = Instant::now();
+        let mut has_looked = false;
         loop {
             if let Some(message) = self.inbox.next_message()? {
                 return self.take(message).map(Some);
             }
-            if Instant::now() >= until || !self.receive_blocking()? {
+            let left = patience.saturating_sub(began.elapsed());
+            if (has_looked && left.is_zero()) || !self.receive_blocking(left)? {
                 return Ok(None);
             }
+            has_looked = true;
         }
     }
 
-    /// Whether anything came.
-    fn receive_blocking(&mut self) -> Result<bool, Broken> {
-        match self.socket.read(&mut self.buffer) {
+    /// Whether anything came within `patience`.
+    fn receive_blocking(&mut self, patience: Duration) -> Result<bool, Broken> {
+        // A wait of nothing at all is refused as a time.
+        self.socket.set_nonblocking(patience.is_zero())?;
+        if !patience.is_zero() {
+            self.socket.set_read_timeout(Some(patience))?;
+        }
+        let read = self.socket.read(&mut self.buffer);
+        self.socket.set_nonblocking(false)?;
+        match read {
             Ok(0) => Err(Broken::Closed),
             Ok(length) => {
                 let bytes = self.buffer.get(..length).unwrap_or_default();
@@ -139,7 +158,7 @@ impl Line {
         for order in orders {
             debug!(about = order.about(), "sent");
             packets.extend(order.packet(self.sequence));
-            if self.sent.len() >= REMEMBERED {
+            if self.sent.len() >= self.remembered {
                 self.sent.pop_front();
             }
             let order = (self.sequence, order.about().to_owned());
@@ -157,6 +176,10 @@ impl Drop for Line {
     fn drop(&mut self) {
         let until = Instant::now() + FAREWELL;
         if self.socket.shutdown(Shutdown::Write).is_err() {
+            return;
+        }
+        // The last wait may have been a longer one.
+        if self.socket.set_read_timeout(Some(FAREWELL)).is_err() {
             return;
         }
         while Instant::now() < until {

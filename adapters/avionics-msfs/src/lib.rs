@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The way to Microsoft Flight Simulator, on the same computer.
+//! The way to Microsoft Flight Simulator, on the same computer and on no other.
 //!
 //! The simulator is spoken to in the bytes of SimConnect, its own protocol, without its library: an
 //! [`Order`] is what goes to it, a [`Message`] what comes. A [`List`] names the simulation variables
@@ -21,7 +21,7 @@ mod wire;
 
 pub use connection::{Connection, Heard};
 pub use error::WireError;
-pub use line::{Broken, Line, PATIENCE, call_blocking};
+pub use line::{Broken, Line, call_blocking};
 pub use list::{List, Values};
 pub use standstill::{FLIES_ON, Frames, LATE, STANDS_STILL};
 pub use wire::{Data, HIGHEST, Inbox, Kind, Message, Order, Period};
