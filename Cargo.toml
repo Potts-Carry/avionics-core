@@ -38,12 +38,12 @@ sim-glass-view = { path = "adapters/sim-glass-view" }
 # Every crate of the simulator at one `rev`, and its siblings at the revisions it pins, so
 # that a type of theirs is one type in the whole build.
 # Without its flight model, which is under the LGPL; `check-boundaries.sh` refuses it.
-sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6", default-features = false }
-sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6" }
-sim-indicate = { git = "https://github.com/SokolySystems/Simulate", rev = "835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6" }
-sim-maplibre = { git = "https://github.com/SokolySystems/Simulate", rev = "835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6" }
-sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6" }
-sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "835b3fcd1bb03fdc6b8854c5567fe83e3a7bb5c6" }
+sim-core = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c", default-features = false }
+sim-geo = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-indicate = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-maplibre = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-navdata = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
+sim-render = { git = "https://github.com/SokolySystems/Simulate", rev = "c3790f62fb7eae6ff3c8e4c4db43033ed4fc002c" }
 
 indicate-instrument-glyphs = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
 indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
