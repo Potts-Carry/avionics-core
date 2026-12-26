@@ -12,6 +12,9 @@ const STEPS: usize = 200_000;
 
 type Words = List<String, ROOM>;
 
+/// Which items are kept.
+type Keeps = fn(&u16) -> bool;
+
 /// Numbers that are the same in every run.
 struct Dice(u64);
 
@@ -97,7 +100,7 @@ fn what_does_not_fit_and_what_has_no_place_are_told_apart() {
 
 #[test]
 fn what_is_kept_keeps_its_order() {
-    let ways: [(fn(&u16) -> bool, &[u16]); 5] = [
+    let ways: [(Keeps, &[u16]); 5] = [
         (|_| true, &[1, 2, 3]),
         (|_| false, &[]),
         (|item| *item != 1, &[2, 3]),
