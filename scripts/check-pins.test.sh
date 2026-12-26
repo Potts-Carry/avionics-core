@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Fang Luo
 # The check of pins passes one revision per repository, and fails on a branch, in the manifest of
-# the workspace or of a crate, on a second revision, on a lock without repositories and on a
-# folder without a manifest.
+# the workspace or of a crate, on a second revision, on a lock without repositories or with another
+# commit than its revision, and on a folder without a manifest.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(mktemp -d)"
@@ -35,6 +35,8 @@ run "$pinned" "https://host/o/one?rev=$a#$a" "https://host/o/two?rev=$b#$b" || f
 if run 'one = { git = "https://host/o/one", branch = "main" }' "https://host/o/one?branch=main#$a"; then fail "a branch passes"; fi
 if run "$pinned" "https://host/o/one?rev=$a#$a" "https://host/O/one.git?rev=$b#$b"; then fail "a second revision passes"; fi
 if run "$pinned"; then fail "a lock without repositories passes"; fi
+if run "$pinned" "https://host/o/one?rev=$a#$b"; then fail "another commit than the revision passes"; fi
+if run "$pinned" "https://host/o/one?rev=$a#$a" "https://host/o/two?branch=main#$b"; then fail "a branch in the lock passes"; fi
 crate="$pinned"
 run "$pinned" "https://host/o/one?rev=$a#$a" || fail "a pin in a crate is refused"
 crate='one = { git = "https://host/o/one", tag = "v1" }'
