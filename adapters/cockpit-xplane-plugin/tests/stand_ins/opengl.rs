@@ -27,6 +27,8 @@ const UNPACK_BUFFER_BINDING: c_uint = 0x88EF;
 struct Drawing {
     /// Whether it takes pixels from a buffer of its own.
     has_buffer: bool,
+    /// How often it was asked for that buffer, which is once for each picture.
+    asked: c_int,
     /// The first byte of the picture in the texture that was filled last.
     shade: u8,
     sampler: c_uint,
@@ -36,6 +38,7 @@ struct Drawing {
 
 static DRAWING: Mutex<Drawing> = Mutex::new(Drawing {
     has_buffer: false,
+    asked: 0,
     shade: 0,
     sampler: THEIRS,
     corners: Vec::new(),
@@ -84,7 +87,11 @@ extern "system" fn wglGetCurrentContext() -> *mut c_void {
 unsafe extern "system" fn glGetIntegerv(what: c_uint, into: *mut c_int) {
     match what {
         SAMPLER_BINDING => unsafe { *into = drawing().sampler.cast_signed() },
-        UNPACK_BUFFER_BINDING => unsafe { *into = c_int::from(drawing().has_buffer) },
+        UNPACK_BUFFER_BINDING => {
+            let mut drawing = drawing();
+            drawing.asked = drawing.asked.saturating_add(1);
+            unsafe { *into = c_int::from(drawing.has_buffer) }
+        }
         _ => {}
     }
 }
@@ -166,4 +173,10 @@ extern "C" fn stand_in_shade() -> c_int {
 #[unsafe(no_mangle)]
 extern "C" fn stand_in_buffer(has_buffer: c_int) {
     drawing().has_buffer = has_buffer != 0;
+}
+
+/// How many pictures were to be put in a texture so far.
+#[unsafe(no_mangle)]
+extern "C" fn stand_in_pictures() -> c_int {
+    drawing().asked
 }

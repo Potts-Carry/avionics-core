@@ -116,6 +116,11 @@ impl XPlane {
         call!(self.opengl, b"stand_in_shade", () -> c_int,)
     }
 
+    /// How many pictures the plugin has tried to put in a texture.
+    pub(crate) fn pictures(&self) -> c_int {
+        call!(self.opengl, b"stand_in_pictures", () -> c_int,)
+    }
+
     /// Has OpenGL take pixels from a buffer of its own, or from memory.
     pub(crate) fn buffer(&self, has_buffer: bool) {
         let has_buffer = c_int::from(has_buffer);
