@@ -6,7 +6,8 @@ use avionics_base::command::{Decide, Decided};
 use avionics_base::earth::LatLon;
 use avionics_base::navdata::{AltitudeLimit, NavPoint};
 
-use super::{ActiveLeg, Direct, Here, Navigation};
+use super::underway::Sequence;
+use super::{ActiveLeg, Direct, Here, Navigation, Waits};
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
 use crate::plan::{Plan, Removal, Slot};
@@ -58,6 +59,12 @@ pub enum PlanCommand {
     /// procedure that is left out, [`ActiveRemoved`](crate::ActiveRemoved) decides, and the leg
     /// that follows is that to the point before it.
     Invert,
+    /// Stops the plan on the active leg, which is flown on beyond its end.
+    Stop,
+    /// Lets the plan go on. From the missed approach point the leg behind it is flown, a hold that
+    /// waits for the crew is left, and otherwise a plan that was stopped goes on by itself again:
+    /// with the next leg, if the end of the one that is flown is behind already.
+    GoOn,
     /// Takes everything out and flies no leg any more, not even direct to a point outside the
     /// plan or to one that was taken out. That those courses end too is assumed.
     Clear,
@@ -83,6 +90,9 @@ enum Change<'a> {
     Insert(Slot, &'a NavPoint),
     Remove(Removal),
     Invert,
+    Halt,
+    Run,
+    LeaveHold,
     Clear,
 }
 
@@ -137,6 +147,8 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 self.plan.check_invert()?;
                 Change::Invert
             }
+            PlanCommand::Stop => self.decide_stop()?,
+            PlanCommand::GoOn => self.decide_go_on(given)?,
             PlanCommand::Clear => {
                 if self.plan.legs().is_empty() && self.active.is_none() {
                     return Err(PlanRefusal::NothingThere);
@@ -153,13 +165,14 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
     fn make(&mut self, change: Decided<PlanChange<'_>>) -> PlanOutcome {
         let PlanChange { change, here } = change.into_change();
         let active = self.active.clone();
+        let waited = self.waits();
         let plan_changed = match change {
             Change::Fly(place) => {
                 self.fly(place, here.at);
                 false
             }
             Change::Stop => {
-                self.active = None;
+                self.leave();
                 false
             }
             Change::DirectToLeg(place, direct) => {
@@ -184,10 +197,23 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             }
             Change::Remove(removal) => self.alter(here, |plan, _| plan.take_out(removal)).is_ok(),
             Change::Invert => self.turn_round(here),
+            Change::Halt => {
+                self.set_sequence(Sequence::Stopped);
+                false
+            }
+            Change::Run => {
+                self.set_sequence(Sequence::Running);
+                false
+            }
+            Change::LeaveHold => {
+                self.set_sequence(Sequence::Running);
+                self.leaves_hold = true;
+                false
+            }
             Change::Clear => {
                 let had_legs = !self.plan.legs().is_empty();
                 self.plan.clear();
-                self.active = None;
+                self.leave();
                 had_legs
             }
         };
@@ -195,7 +221,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             plan_changed,
             active_changed: active != self.active,
         };
-        if outcome != PlanOutcome::default() {
+        if outcome != PlanOutcome::default() || waited != self.waits() {
             self.revision = self.revision.next();
         }
         outcome
@@ -204,12 +230,43 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
 
 impl<const LEGS: usize> Navigation<LEGS> {
     fn fly_direct(&mut self, leg: PlanLeg, direct: Direct, here: Option<LatLon>) {
+        self.leave();
         self.active = Some(ActiveLeg {
             leg,
             // A course of the crew leads to the point from both sides of the aircraft.
             from: here.filter(|_| direct.course_deg.is_none()),
             direct: Some(direct),
         });
+    }
+
+    fn decide_stop(&self) -> Result<Change<'static>, PlanRefusal> {
+        let is_flown = self.active.is_some() && self.sequence == Sequence::Running;
+        is_flown
+            .then_some(Change::Halt)
+            .ok_or(PlanRefusal::NothingToStop)
+    }
+
+    fn decide_go_on(&self, here: &Here) -> Result<Change<'static>, PlanRefusal> {
+        let next = self.next_place().map(Change::Fly);
+        let change = match self.waits() {
+            Some(Waits::AtMissedPoint | Waits::ForCrew) => next,
+            // The end of the leg can lie so far behind that it would not be come past again.
+            Some(Waits::Stopped) if self.is_beyond(here) => next.or(Some(Change::Run)),
+            Some(Waits::Stopped) => Some(Change::Run),
+            Some(Waits::Holding) => Some(Change::LeaveHold),
+            Some(Waits::ForAltitude) | None => None,
+        };
+        change.ok_or(PlanRefusal::NothingWaits)
+    }
+
+    /// The end of the active leg lies behind the aircraft.
+    fn is_beyond(&self, here: &Here) -> bool {
+        let goes_round = self
+            .active
+            .as_ref()
+            .is_some_and(|active| active.leg.is_hold());
+        let guidance = here.at.and_then(|at| self.guidance(at));
+        !goes_round && guidance.is_some_and(|guidance| guidance.to_go_nm < 0.0)
     }
 
     fn decide_direct<'a>(

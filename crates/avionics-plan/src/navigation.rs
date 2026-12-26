@@ -6,9 +6,10 @@ mod command;
 mod follow;
 #[cfg(test)]
 mod tests;
+mod underway;
 
 use avionics_base::earth::LatLon;
-use avionics_base::legs::Path;
+use avionics_base::legs::{Flown, Path};
 use avionics_base::navdata::AltitudeLimit;
 
 use super::figures::{Before, Distance, LegFigures, along_row};
@@ -16,8 +17,10 @@ use super::leg::PlanLeg;
 use super::numbers::{Numbers, UnitNumber};
 use super::plan::{Plan, PlanRules};
 use super::refusal::PlanRefusal;
+use underway::Sequence;
 
 pub use command::{PlanChange, PlanCommand, PlanOutcome};
+pub use underway::{Guidance, Waits};
 
 /// How a point is flown direct to.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -114,6 +117,11 @@ pub struct Navigation<const LEGS: usize> {
     plan: Plan<LEGS>,
     numbers: Numbers,
     active: Option<ActiveLeg>,
+    /// The line of the active leg, once a step has been made on it.
+    flown: Option<Flown>,
+    sequence: Sequence,
+    /// The crew leaves the hold that is flown, which the next step does.
+    leaves_hold: bool,
     revision: Revision,
 }
 
@@ -126,6 +134,9 @@ impl<const LEGS: usize> Navigation<LEGS> {
             plan: Plan::new(rules),
             numbers: Numbers::of(unit),
             active: None,
+            flown: None,
+            sequence: Sequence::Running,
+            leaves_hold: false,
             revision: Revision(0),
         }
     }
@@ -264,8 +275,29 @@ impl<const LEGS: usize> Navigation<LEGS> {
         Some(all.unwrap_or_else(|| Distance::along([to_active].into_iter())))
     }
 
+    /// No leg is flown, and nothing is left of how one was.
+    fn leave(&mut self) {
+        self.active = None;
+        self.flown = None;
+        self.sequence = Sequence::Running;
+        self.leaves_hold = false;
+    }
+
+    fn set_sequence(&mut self, sequence: Sequence) {
+        self.sequence = sequence;
+        self.plan_again();
+    }
+
+    /// Another leg can follow from now on.
+    fn plan_again(&mut self) {
+        if let Some(flown) = &mut self.flown {
+            flown.plan_again();
+        }
+    }
+
     /// Flies the leg at `place` as the plan has it, or none where the plan has none.
     fn fly(&mut self, place: usize, here: Option<LatLon>) {
+        self.leave();
         let legs = self.plan.legs();
         let before = place.checked_sub(1).and_then(|before| legs.get(before));
         self.active = legs.get(place).map(PlanLeg::as_flown).map(|leg| {

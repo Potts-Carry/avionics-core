@@ -65,8 +65,24 @@ impl<const LEGS: usize> Navigation<LEGS> {
         done.is_ok()
     }
 
-    /// The plan has changed, in which the flight stood as `was`.
+    /// The plan has changed, in which the flight stood as `was`. The line of the active leg stays
+    /// where that leads as before.
     pub(super) fn follow(&mut self, was: Option<Stand<LEGS>>, here: Here) {
+        let Some(before) = self.active.clone() else {
+            return;
+        };
+        self.find_again(was, here);
+        match &self.active {
+            None => self.leave(),
+            Some(active) if active.leg.leg() == before.leg.leg() => self.plan_again(),
+            Some(_) => {
+                self.flown = None;
+                self.leaves_hold = false;
+            }
+        }
+    }
+
+    fn find_again(&mut self, was: Option<Stand<LEGS>>, here: Here) {
         let Some(active) = self.active.take() else {
             return;
         };

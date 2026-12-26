@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! Holds, and legs that end at something else than a point.
+
+use avionics_base::legs::{Fix, Length, Side};
+
+use super::*;
+
+/// From AAAA along these legs, the first of which is active.
+fn departure(legs: &[ProcedureLeg]) -> Flight {
+    let mut plan = Small::new(RULES, UnitNumber::ONLY);
+    let loaded = procedure(ProcedureKind::Departure, "AAAA", "KEY");
+    plan.change(NOWHERE, |plan, numbers| {
+        plan.load_at(airport("AAAA", 0.0), loaded, legs, numbers)
+    })
+    .unwrap();
+    activate(&mut plan, 1, NOWHERE);
+    Flight::new(plan, 0.0, 0.0, 0.0)
+}
+
+/// A leg of the kind `code` at or from the fix `ident` twelve miles to the north.
+fn coded(code: Code, ident: &str) -> ProcedureLeg {
+    let there = fix(ident, 0.2);
+    let given = Given {
+        fix: Some(Fix {
+            ident: there.ident,
+            at: there.at,
+        }),
+        course_deg: Some(0.0),
+        turn: Some(Side::Right),
+        length: Some(Length::Distance(4.0)),
+        altitude_ft: Some(1_000.0),
+        ..Given::default()
+    };
+    ProcedureLeg {
+        leg: Leg::coded(code, &given).unwrap(),
+        point: Some(there),
+    }
+}
+
+#[test]
+fn a_hold_is_flown_until_the_crew_leaves_it() {
+    let hold = coded(Code::Hm, "HOLDS");
+    let mut flight = departure(&[leg("HOLDS", 0.2), hold, leg("BEHIND", 0.5)]);
+    assert_eq!(flight.fly(13.0), names(["HOLDS"]));
+    assert_eq!(flight.plan.waits(), Some(Waits::Holding));
+    assert_eq!(flight.fly(40.0), names([]));
+    assert!(flight.plan.flown().unwrap().is_holding());
+    // On the way outbound the turn back begins at once, and is drawn a single time.
+    while flight.plan.guidance(flight.at).unwrap().to_go_nm < 7.0 {
+        flight.fly(STEP_NM);
+    }
+    let round = flight.plan.flown().unwrap().row().clone();
+    flight.command(&PlanCommand::GoOn);
+    flight.look();
+    assert_eq!(flight.plan.waits(), None);
+    let back = flight.plan.flown().unwrap().row().clone();
+    assert_ne!(back, round);
+    flight.fly(5.0 * STEP_NM);
+    assert_eq!(*flight.plan.flown().unwrap().row(), back);
+    assert_eq!(flight.fly(14.0), names(["BEHIND"]));
+}
+
+#[test]
+fn a_hold_that_is_flown_once_goes_on_while_the_plan_is_stopped() {
+    let legs = [
+        leg("HOLDS", 0.2),
+        coded(Code::Hf, "HOLDS"),
+        leg("BEHIND", 0.5),
+    ];
+    let mut flight = departure(&legs);
+    assert_eq!(flight.fly(13.0), names(["HOLDS"]));
+    assert_eq!(flight.plan.waits(), None);
+    flight.command(&PlanCommand::Stop);
+    assert_eq!(flight.fly(40.0), names([]));
+    // Its line has an end at each round, which is not the end of the hold.
+    let mut is_past = false;
+    for _ in 0..1_000 {
+        flight.fly(STEP_NM);
+        is_past = flight.plan.guidance(flight.at).unwrap().to_go_nm < 0.0;
+        if is_past {
+            break;
+        }
+    }
+    assert!(is_past);
+    flight.command(&PlanCommand::GoOn);
+    assert!(flight.plan.flown().unwrap().is_holding());
+    assert_eq!(flight.fly(16.0), names(["BEHIND"]));
+}
+
+#[test]
+fn a_leg_that_ends_at_an_altitude_waits_for_it() {
+    // One leads away from its fix, the other from wherever it begins.
+    for code in [Code::Fa, Code::Ca] {
+        let mut flight = departure(&[coded(code, "CLIMB"), leg("ONE", 0.5)]);
+        flight.altitude_ft = Some(500.0);
+        assert_eq!(flight.fly(5.0), names([]));
+        assert_eq!(flight.plan.waits(), Some(Waits::ForAltitude));
+        let guidance = flight.plan.guidance(flight.at).unwrap();
+        assert!(guidance.to_go_nm > 0.0);
+        assert_eq!(guidance.is_to, code == Code::Ca);
+        flight.refused(&PlanCommand::GoOn, PlanRefusal::NothingWaits);
+        flight.altitude_ft = Some(1_000.0);
+        assert!(flight.step().active_changed);
+        assert_eq!(flight.goal(), "ONE");
+    }
+}
+
+#[test]
+fn a_stopped_leg_without_a_point_stays_stopped_when_the_plan_changes() {
+    let mut flight = departure(&[coded(Code::Ca, ""), leg("ONE", 0.5)]);
+    flight.look();
+    flight.command(&PlanCommand::Stop);
+    flight.command(&PlanCommand::Insert {
+        point: fix("LAST", 0.8),
+        before: None,
+    });
+    assert_eq!(flight.plan.waits(), Some(Waits::Stopped));
+}
+
+#[test]
+fn no_corner_is_cut_at_the_missed_approach_point() {
+    let mut legs = approach_legs();
+    let east = point("EAST", PointKind::Fix, 4.0, 0.3);
+    legs[3] = ProcedureLeg::to(east, FixRole::Missed);
+    let mut plan = small();
+    let loaded = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    plan.change(NOWHERE, |plan, numbers| plan.load(loaded, &legs, numbers))
+        .unwrap();
+    activate(&mut plan, 5, NOWHERE);
+    let mut flight = Flight::new(plan, 3.95, 0.0, 0.0);
+    flight.fly(4.0);
+    assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
+    assert!(flight.at.lat_deg > 4.01 && flight.at.lon_deg.abs() < 0.001);
+}
