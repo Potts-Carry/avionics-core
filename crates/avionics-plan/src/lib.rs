@@ -28,6 +28,6 @@ pub use navigation::{
     ActiveLeg, Direct, Here, Navigation, PlanChange, PlanCommand, PlanOutcome, Progress, Revision,
 };
 pub use numbers::{LegId, Numbers, UnitNumber};
-pub use plan::{ActiveRemoved, DestinationLeg, Inverting, Plan, PlanRules};
+pub use plan::{ActiveRemoved, DestinationLeg, Inverting, Plan, PlanRules, ProcedureAirport};
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;

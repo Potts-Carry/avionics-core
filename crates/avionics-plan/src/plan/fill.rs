@@ -45,7 +45,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         end: Option<PlanEnd>,
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
-        let is_bound = self.departure.is_some();
+        let is_bound = self.departure.is_some() && self.ends_are_bound();
         let bound = if is_bound { Bound::Runway } else { Bound::Free };
         self.set_end(Part::Origin, end, bound, numbers)
     }
@@ -63,7 +63,8 @@ impl<const LEGS: usize> Plan<LEGS> {
         end: Option<PlanEnd>,
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
-        let is_bound = self.arrival.is_some() || self.approach.is_some();
+        let has_procedure = self.arrival.is_some() || self.approach.is_some();
+        let is_bound = has_procedure && self.ends_are_bound();
         let bound = if is_bound {
             Bound::Airport
         } else {
@@ -107,8 +108,9 @@ impl<const LEGS: usize> Plan<LEGS> {
     ///
     /// # Errors
     ///
-    /// It belongs to another airport than that end of the plan, it has no legs, one of them
-    /// cannot be flown, or there is no room or there are no numbers for all of them.
+    /// It belongs to another airport than that end of the plan, unless
+    /// [`ProcedureAirport::ItsOwn`](crate::ProcedureAirport::ItsOwn) is the rule, it has no legs,
+    /// one of them cannot be flown, or there is no room or there are no numbers for all of them.
     pub fn load(
         &mut self,
         procedure: LoadedProcedure,
@@ -150,7 +152,7 @@ impl<const LEGS: usize> Plan<LEGS> {
             ProcedureKind::Arrival => (Part::Destination, self.approach.is_some()),
             ProcedureKind::Approach => (Part::Destination, self.arrival.is_some()),
         };
-        let bound = if is_bound {
+        let bound = if is_bound && self.ends_are_bound() {
             Bound::Airport
         } else {
             Bound::Free
@@ -160,7 +162,8 @@ impl<const LEGS: usize> Plan<LEGS> {
             check_end(old, end.as_ref(), bound)?;
         }
         let airport = end.as_ref().or(old.map(|old| &old.end));
-        if airport.is_none_or(|end| end.airport.ident != procedure.airport) {
+        let is_there = airport.is_some_and(|end| end.airport.ident == procedure.airport);
+        if !is_there && (self.ends_are_bound() || end.is_some()) {
             return Err(PlanRefusal::OtherAirport);
         }
         if legs.is_empty() {
@@ -174,7 +177,9 @@ impl<const LEGS: usize> Plan<LEGS> {
         let has_leg = at_end == Part::Origin || self.leads_to_destination(arrives, approaches);
         let stays = |leg: &&PlanLeg| leg.part() != part && leg.part() != at_end;
         let stay = self.legs.iter().filter(stays).count();
-        let come = legs.len().saturating_add(usize::from(has_leg));
+        let come = legs
+            .len()
+            .saturating_add(usize::from(has_leg && airport.is_some()));
         if stay.saturating_add(come) > LEGS {
             return Err(PlanRefusal::Full);
         }
@@ -184,6 +189,9 @@ impl<const LEGS: usize> Plan<LEGS> {
         }
         if let Some(end) = end {
             *self.end_mut(at_end) = Some(numbered(old, end, numbers)?);
+        }
+        if kind == ProcedureKind::Departure && !self.ends_are_bound() {
+            self.part_at(procedure.airport);
         }
         *self.loaded(kind) = Some(procedure);
         self.legs.retain(|leg| leg.part() != part);
