@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "cockpit-screen"
+description = "Carries the pictures of a deck's displays to their screens in the cockpit of a simulator on the same computer, and the crew's hands back"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cockpit-link = { path = "../../crates/cockpit-link" }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+avionics-base = { path = "../../crates/avionics-base" }

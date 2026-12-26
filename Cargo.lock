@@ -420,6 +420,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cockpit-screen"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "cockpit-link",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "codespan-reporting"
 version = "0.13.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
