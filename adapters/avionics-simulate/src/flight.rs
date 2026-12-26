@@ -4,7 +4,7 @@
 
 use avionics_base::laws::{Climb, Lie, airspeed, load_factor, mach, side_force};
 use avionics_base::readings::{
-    AirData, Attitude, Failure, Heading, Message, Quantity, Reading, State, UnitKind,
+    AirData, Attitude, Failure, FeetPerMinute, Heading, Message, Quantity, Reading, State, UnitKind,
 };
 use sim_avionics_bay::{AirData as Air, Attitude as Turned};
 use sim_core::StampedReading;
@@ -77,11 +77,11 @@ pub(crate) fn air(
     number: u8,
     reading: &StampedReading<Air>,
     upward_m_s2: Option<f64>,
-    climb: &mut Climb,
+    (climb, begins_at): (&mut Climb, Option<FeetPerMinute>),
     ranges: &Ranges,
 ) -> Message<AirData> {
     let (at, air) = (instant(reading.timestamp), &reading.value);
-    climb.measure(at, air.static_pa, upward_m_s2);
+    climb.measure_from(at, air.static_pa, upward_m_s2, begins_at);
     let pressures = air.impact_pa.zip(air.static_pa);
     let body = AirData {
         airspeed: air.impact_pa.map_or(Reading::no_data(), |impact_pa| {
