@@ -220,7 +220,7 @@ impl Sensors {
 
     fn position(&self, record: &Record) -> Position {
         let ranges = &self.installation.ranges;
-        let failed = record.has_failed(datarefs::RECEIVER_FAILS);
+        let failed = !record.flag("sim/cockpit2/radios/actuators/gps_power") || record.has_failed(datarefs::RECEIVER_FAILS);
         let height = record.value(datarefs::HEIGHT);
         let climb = record.value(datarefs::CLIMB);
         Position {
