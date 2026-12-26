@@ -118,10 +118,10 @@ fn an_engine_tells_all_that_is_fitted_in_the_units_of_the_core() {
     close(airframe.pitch_trim, -0.25);
 }
 
-/// The assumption that the next flight measures. When it turns out wrong, this test and one line
-/// of `temperature.rs` change.
+/// Oil in Fahrenheit without its flag, and cylinders in Celsius whatever the flags say, are as
+/// measured in a flight. The rest is assumed; `temperature.rs` says which.
 #[test]
-fn the_units_of_the_temperatures_are_as_assumed() {
+fn each_temperature_is_read_in_its_unit() {
     let warm = [
         (&*format!("{ENGINE}/ITT_deg_cel[0]"), 100.0),
         (&*format!("{ENGINE}/oil_temperature_deg_C[0]"), 100.0),

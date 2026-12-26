@@ -2,10 +2,17 @@
 // Copyright (C) 2026 Fang Luo
 //! In which unit X-Plane tells the temperatures of an engine.
 //!
-//! **This is assumed and not measured.** X-Plane's `DataRefs.txt` says of all four that their
-//! unit is that of the aircraft's own gauges, whatever their name says, and gives a dataref that
-//! tells which. Of the cylinders another program of ours has it that they are in Celsius in every
-//! aircraft. It stands here alone, in [`Temperature::told_in`], a line for each.
+//! X-Plane's `DataRefs.txt` says of all four that their unit is that of the aircraft's own gauges,
+//! whatever their name says, and gives a dataref that tells which. That is not so for the
+//! cylinders. It stands here alone, in [`Temperature::told_in`], a line for each.
+//!
+//! **Measured** in a flight with X-Plane 12.4.4, in one piston aircraft whose four datarefs all say
+//! that its gauges are not in Celsius: the exhaust and the heads of the cylinders came in Celsius
+//! all the same, within a degree of what X-Plane's world has, and the oil in Fahrenheit, as its
+//! gauge showed it.
+//!
+//! **Assumed:** the turbine, since that aircraft has none, the oil of an aircraft whose dataref
+//! says Celsius, and that other aircraft are told alike.
 
 use crate::installation::Powerplant;
 use crate::record::Record;
@@ -33,7 +40,7 @@ enum ToldIn {
 }
 
 impl Temperature {
-    /// The assumption. The next flight measures it.
+    /// What was measured, and for the turbine what is assumed: see the module.
     const fn told_in(self) -> ToldIn {
         match self {
             Self::Turbine => ToldIn::AsTheGauge("sim/aircraft/engine/acf_ITT_is_C"),

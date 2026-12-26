@@ -37,8 +37,9 @@
 //! The engine interface is never told as failed as a whole, since that one failure of X-Plane is
 //! not read (`datarefs::powerplant` says why). Its values go on then as X-Plane gives them.
 //!
-//! **In which unit X-Plane tells the temperatures of the engines is assumed**, in the module
-//! `temperature` alone, and so is the sign of the current of a battery.
+//! In which unit X-Plane tells the temperatures of the engines stands in the module `temperature`
+//! alone, with what of it was measured in a flight. The sign of the current of a battery was
+//! measured there too: it is below zero while the battery is drawn from.
 //!
 //! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure altitude
 //! would jump with every setting; the standby altimeter does not, but a static port that is
