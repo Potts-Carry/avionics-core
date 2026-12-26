@@ -287,19 +287,45 @@ fn what_is_not_fitted_is_not_asked_for_and_has_no_data() {
     assert_eq!(more(&with(1, only_speed)), 10 + 2);
 }
 
-/// A light single, a light twin and a twin with turbines are told of in one datagram each, and
-/// more than X-Plane sends together is refused at once instead of never being heard.
+/// The numbers stand in the text of [`Installation`] too. What is too much for one datagram, by one
+/// value even, is refused at once instead of never being heard.
 #[test]
 fn what_is_fitted_has_to_fit_one_datagram() {
     let address = ([127, 0, 0, 1], 9).into();
-    for fitted in [with(1, all_sensors(4)), with(2, all_sensors(6))] {
+    let pistons = |cylinders| EngineSensors {
+        fan_speed: None,
+        core_speed: None,
+        turbine_temperature: None,
+        ..all_sensors(cylinders)
+    };
+    let turbines = EngineSensors {
+        manifold_pressure: None,
+        ..all_sensors(0)
+    };
+    let twin = with(2, pistons(6));
+    let without_letters = Installation {
+        letters: false,
+        ..twin
+    };
+    for (fitted, values) in [
+        (with(1, pistons(4)), 143),
+        (with(1, all_sensors(4)), 150),
+        (with(2, turbines), 165),
+        (without_letters, 172),
+        (twin, 184),
+    ] {
         let mut paths = all(&fitted);
-        assert!(paths.len() <= 183, "{}", paths.len());
+        assert_eq!(paths.len(), values);
         paths.sort();
-        let asked = paths.len();
         paths.dedup();
-        assert_eq!(paths.len(), asked, "each once");
-        assert!(XPlane::open(address, fitted).is_ok());
+        assert_eq!(paths.len(), values, "each once");
+        match XPlane::open(address, fitted) {
+            Ok(_) => assert!(values <= 183, "{values}"),
+            Err(LinkError::TooMuch { asked, most }) => {
+                assert_eq!((asked, most), (184, 183));
+            }
+            Err(other) => panic!("{other}"),
+        }
     }
     let refused = XPlane::open(address, with(8, all_sensors(12)));
     assert!(matches!(refused, Err(LinkError::TooMuch { most: 183, .. })));

@@ -26,7 +26,7 @@ fn fitted() -> Installation {
             engine_interface: on(&[4]),
             coms: [on(&[5]), on(&[6])],
             navs: [on(&[6]), on(&[5])],
-            transponder: None,
+            ..Supplies::UNSAID
         },
         powerplant: Powerplant {
             engines: 1,

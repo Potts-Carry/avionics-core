@@ -17,6 +17,7 @@
 //! | place, height and vertical speed over the sea | satellite receiver 1 | no |
 //! | magnetic variation | the model of the field, no unit | no |
 //! | frequencies | the radio itself | yes |
+//! | stations, their bearing, course, letters and distance | the receivers | in part |
 //! | code, mode, answers and identification | the transponder itself | yes |
 //! | volts and load | the bus | yes |
 //! | on the ground | the switches on the wheels | yes |
@@ -42,26 +43,28 @@
 //! alone, with what of it was measured in a flight. The sign of the current of a battery was
 //! measured there too: it is below zero while the battery is drawn from.
 //!
-//! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure altitude
-//! would jump with every setting; the standby altimeter does not, but a static port that is
-//! blocked on the pilot's side alone is not seen by it. And X-Plane goes on telling what a unit
+//! Two gaps are known. The pilot's altimeter follows a new setting with a lag, so its pressure
+//! altitude would jump with every setting; the standby altimeter does not, but a static port that
+//! is blocked on the pilot's side alone is not seen by it. And X-Plane goes on telling what a unit
 //! says that has no power, so it is silent here only where the installation says what feeds it
-//! ([`Supplies`](crate::Supplies)). How long it takes to align after that is not modelled: it
-//! tells its attitude at once. X-Plane has a switch for its own
-//! receiver, `gps_power`, which is not read: an aircraft that has no such receiver may well have
-//! it off, and a deck with a receiver of its own would then lose its place. That was not measured.
+//! ([`Supplies`](crate::Supplies)). How long it takes to align after that is not modelled: it tells
+//! its attitude at once. X-Plane has a switch for its own receiver, `gps_power`, which is not read:
+//! an aircraft that has no such receiver may well have it off, and a deck with a receiver of its
+//! own would then lose its place. That was not measured.
 
 mod attitude;
 #[cfg(test)]
 pub(crate) use attitude::upward_m_s2;
 mod powerplant;
+mod receivers;
 mod transponder;
 
 use avionics_base::earth::{wrap_180, wrap_360};
 use avionics_base::laws::{Climb, static_pressure};
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Bus, Failure, Feet, Heading, Kilohertz, Message, Part, Position,
-    Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit, UnitKind, Variation,
+    AirData, Airframe, Attitude, Bus, Dme, Failure, Feet, Heading, Kilohertz, Markers, Message,
+    NavSignal, Part, Position, Quantity, Radio, Range, Reading, Readings, Track, Transponder, Unit,
+    UnitKind, Variation,
 };
 use avionics_base::step::Pacer;
 use avionics_base::time::Time;
@@ -70,6 +73,8 @@ use crate::datarefs::{self, BUSES, RADIOS};
 use crate::installation::{Installation, Supply};
 use crate::moments::{Moments, Went};
 use crate::record::Record;
+
+use receivers::Receivers;
 
 const KT_PER_M_S: f64 = 3_600.0 / 1_852.0;
 const FT_PER_M: f64 = 1.0 / 0.304_8;
@@ -90,6 +95,9 @@ pub struct Sensed {
     variation: Option<Message<Variation>>,
     airframe: Option<Message<Airframe>>,
     radios: Vec<Message<Radio>>,
+    signals: Vec<Message<NavSignal>>,
+    dme: Option<Message<Dme>>,
+    markers: Option<Message<Markers>>,
     transponder: Option<Message<Transponder>>,
     buses: Vec<Message<Bus>>,
     powerplant: powerplant::Heard,
@@ -108,6 +116,9 @@ impl Sensed {
             position: self.position.as_slice(),
             airframe: self.airframe,
             radios: &self.radios,
+            signals: &self.signals,
+            dmes: self.dme.as_slice(),
+            markers: self.markers.as_slice(),
             transponders: self.transponder.as_slice(),
             buses: &self.buses,
             engines: &self.powerplant.engines,
@@ -124,6 +135,7 @@ impl Sensed {
 pub struct Sensors {
     installation: Installation,
     climb: Climb,
+    receivers: Receivers,
     moments: Moments,
 }
 
@@ -134,6 +146,7 @@ impl Sensors {
         Self {
             installation,
             climb: Climb::default(),
+            receivers: Receivers::new(installation.letters),
             moments: Moments::default(),
         }
     }
@@ -146,6 +159,7 @@ impl Sensors {
         let at = pacer.time_of(clock)?;
         if self.moments.hear(record, clock) == Went::Anew {
             self.climb = Climb::default();
+            self.receivers = Receivers::new(self.installation.letters);
         }
         Some(self.sense_at(record, at))
     }
@@ -177,6 +191,18 @@ impl Sensors {
             ..Airframe::default()
         };
         let one = |kind| (at, kind, 1);
+        let radios = self.radios(record, at);
+        let signals = self.signals(record, at, &radios);
+        let dme = self.installation.dme.map(|tuning| {
+            let is_fed = has_power(record, supplies.dme);
+            let range = self.installation.ranges.nav;
+            let dme = (self.receivers).distance(record, at, (tuning, is_fed), range);
+            message(one(UnitKind::Dme), dme)
+        });
+        let markers = self.installation.markers.then(|| {
+            let markers = receivers::markers(record, has_power(record, supplies.markers));
+            message(one(UnitKind::MarkerReceiver), markers)
+        });
         let Installation {
             powerplant, ranges, ..
         } = &self.installation;
@@ -188,7 +214,10 @@ impl Sensors {
             position: receives.then(|| message(one(RECEIVER.kind), position)),
             variation: receives.then(|| self.variation(record, at)),
             airframe: Some(message(one(UnitKind::Airframe), airframe)),
-            radios: self.radios(record, at),
+            radios,
+            signals,
+            dme,
+            markers,
             transponder: self.installation.transponder.then(|| {
                 let is_fed = has_power(record, supplies.transponder);
                 let says = transponder::transponder(record, is_fed);
@@ -298,6 +327,31 @@ impl Sensors {
         coms.chain(navs).collect()
     }
 
+    /// What the radios to navigate by hear, each on the frequency that it says in `radios`.
+    fn signals(
+        &mut self,
+        record: &Record,
+        at: Time,
+        radios: &[Message<Radio>],
+    ) -> Vec<Message<NavSignal>> {
+        let Installation { navs, supplies, .. } = self.installation;
+        let ranges = &self.installation.ranges;
+        let receivers = &mut self.receivers;
+        let hear = |(index, number): (usize, u8)| {
+            let unit = Unit {
+                kind: UnitKind::Nav,
+                number,
+            };
+            let radio = radios.iter().find(|radio| radio.from().unit() == unit);
+            let khz = radio.map_or(Reading::no_data(), |radio| radio.read_at(at).active);
+            let is_fed = has_power(record, supplies.navs.get(index).copied().flatten());
+            let standing = standing(record, datarefs::Radio::Nav, index, is_fed);
+            let signal = receivers.signal(record, at, (index, standing, khz), ranges);
+            message((at, unit.kind, number), signal)
+        };
+        numbered(navs, RADIOS).map(hear).collect()
+    }
+
     fn buses(&self, record: &Record, at: Time) -> Vec<Message<Bus>> {
         let ranges = &self.installation.ranges;
         let tell = |(index, number)| {
@@ -341,6 +395,31 @@ fn reading<Q: Quantity>(failed: bool, value: Option<f64>, range: Range<Q>) -> Re
     value.map_or_else(Reading::no_data, |value| Reading::measured(value, range))
 }
 
+/// How a radio stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// It is switched off or has no power.
+    Off,
+    Failed,
+    Works,
+}
+
+/// How radio `index` of a kind stands. A switch that is on is no power, and without power nobody
+/// can say that it has failed.
+fn standing(record: &Record, radio: datarefs::Radio, index: usize, is_fed: bool) -> Standing {
+    use datarefs::Part::{BoxFails, Fails, Power};
+    let path = |part| radio.of(part, index);
+    if !is_fed {
+        Standing::Off
+    } else if record.has_failed(&path(Fails)) || record.has_failed(&path(BoxFails)) {
+        Standing::Failed
+    } else if record.number(&path(Power)) == Some(0.0) {
+        Standing::Off
+    } else {
+        Standing::Works
+    }
+}
+
 /// Radio `index` of a kind. One that is switched off or has no power has no data, and there is no
 /// frequency of zero.
 fn radio_of(
@@ -350,16 +429,16 @@ fn radio_of(
     is_fed: bool,
     range: Range<Kilohertz>,
 ) -> Radio {
-    use datarefs::Part::{Active, BoxFails, Fails, Power, Standby};
-    let path = |part| radio.of(part, index);
-    let failed = record.has_failed(&path(Fails)) || record.has_failed(&path(BoxFails));
-    // A switch that is on is no power, and without power nobody can say that it has failed.
-    let failed = failed && is_fed;
-    let is_off = !is_fed || record.number(&path(Power)) == Some(0.0);
+    use datarefs::Part::{Active, Standby};
+    let standing = standing(record, radio, index, is_fed);
     let tuned = |part| {
-        let value = record.value(&path(part));
-        let value = value.filter(|value| *value != 0.0 && !is_off);
-        reading(failed, value.map(|value| value * radio.khz()), range)
+        let value = record.value(&radio.of(part, index));
+        let value = value.filter(|value| *value != 0.0 && standing != Standing::Off);
+        reading(
+            standing == Standing::Failed,
+            value.map(|value| value * radio.khz()),
+            range,
+        )
     };
     Radio {
         active: tuned(Active),
