@@ -3,8 +3,8 @@
 //! What the units said last.
 
 use avionics_base::readings::{
-    AirData, Airframe, Attitude, Heading, Message, Position, Readings, Servo, Track, Transponder,
-    Utc, Variation,
+    AirData, Airframe, Attitude, Heading, Message, Position, Readings, Satellite, Servo, Track,
+    Transponder, Utc, Variation,
 };
 
 use crate::powerplant::Heard;
@@ -20,6 +20,7 @@ pub struct Sensed {
     pub(crate) position: Vec<Message<Position>>,
     pub(crate) track: Vec<Message<Track>>,
     pub(crate) utc: Vec<Message<Utc>>,
+    pub(crate) satellites: Vec<Message<Satellite>>,
     pub(crate) variation: Option<Message<Variation>>,
     pub(crate) airframe: Option<Message<Airframe>>,
     pub(crate) servos: Vec<Message<Servo>>,
@@ -39,6 +40,7 @@ impl Sensed {
             position: &self.position,
             track: &self.track,
             utc: &self.utc,
+            satellites: &self.satellites,
             variation: self.variation,
             airframe: self.airframe,
             servos: &self.servos,
@@ -65,4 +67,17 @@ pub(crate) fn keep<T>(kept: &mut Vec<Message<T>>, message: Message<T>) {
     let number = message.from().unit().number;
     let place = kept.partition_point(|other| other.from().unit().number <= number);
     kept.insert(place, message);
+}
+
+/// Puts `messages`, all that unit `number` tells of now, in the place of all it told of before.
+/// What it leaves out is gone and does not grow old. The units stand in the order of their
+/// numbers.
+pub(crate) fn keep_all<T>(
+    kept: &mut Vec<Message<T>>,
+    number: u8,
+    messages: impl Iterator<Item = Message<T>>,
+) {
+    kept.retain(|other| other.from().unit().number != number);
+    let place = kept.partition_point(|other| other.from().unit().number < number);
+    drop(kept.splice(place..place, messages));
 }

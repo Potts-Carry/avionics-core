@@ -14,6 +14,7 @@ avionics-variation = { path = "../avionics-variation" }
 sim-avionics-bay = { workspace = true }
 sim-core = { workspace = true }
 sim-geo = { workspace = true }
+sim-gnss = { workspace = true }
 sim-navaids = { workspace = true }
 sim-transponder = { workspace = true }
 thiserror = { workspace = true }
@@ -21,7 +22,6 @@ thiserror = { workspace = true }
 [dev-dependencies]
 glam = { workspace = true }
 sim-atmosphere = { workspace = true }
-sim-gnss = { workspace = true }
 sim-indicate = { workspace = true }
 sim-rf = { workspace = true }
 sim-scenery = { workspace = true }

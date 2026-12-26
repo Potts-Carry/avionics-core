@@ -2,9 +2,13 @@
 // Copyright (C) 2026 Fang Luo
 //! What the satellite receivers say.
 
-use avionics_base::readings::{Message, Position, Reading, Track, UnitKind, Utc};
+use avionics_base::readings::{
+    Message, Position, Reading, Reception, Satellite, Track, UnitKind, Utc,
+};
+use avionics_base::time::Time;
 use sim_avionics_bay::SatelliteFix;
 use sim_geo::egm96_undulation_m;
+use sim_gnss::{SatelliteInView, Stage};
 
 use crate::ranges::{bearing_deg, within};
 use crate::{Ranges, instant};
@@ -16,6 +20,8 @@ const M_S_PER_KNOT: f64 = 1_852.0 / 3_600.0;
 const TRACK_FROM_M_S: f64 = 1.0;
 /// A receiver that is farther off than this many feet has no fix. Basis: assumed.
 const FARTHEST_OFF_FT: f64 = 1e6;
+/// No signal is as strong as this, decibel-hertz. Basis: assumed.
+const STRONGEST_DB_HZ: f64 = 100.0;
 
 /// What receiver `number` says with `fix`. By itself it finds the height over the ellipsoid, and it
 /// has a table of where the sea stands over that. The simulator tells the same of its antennas,
@@ -68,4 +74,29 @@ pub(crate) fn fix(
 pub(crate) fn utc(number: u8, fix: &SatelliteFix) -> Message<Utc> {
     let utc = Utc::of(fix.utc.unix_seconds());
     Message::measured(instant(fix.at), UnitKind::SatelliteReceiver, number, utc)
+}
+
+/// What receiver `number` says `at` of a satellite `in_view`. The simulator gives no instant
+/// with it: the receiver has it so at the step at which it is asked.
+pub(crate) fn satellite(at: Time, number: u8, in_view: &SatelliteInView) -> Message<Satellite> {
+    let (sin, cos) = in_view.azimuth_rad.sin_cos();
+    let signal = in_view.cn0_db_hz.map_or(Reading::no_data(), |strength| {
+        within(strength, 0.0, STRONGEST_DB_HZ)
+    });
+    let reception = match in_view.stage {
+        Stage::Sought => Reception::Sought,
+        Stage::Collecting => Reception::Collecting,
+        Stage::Ready => Reception::Ready,
+        Stage::Used => Reception::Used,
+        Stage::Excluded => Reception::Excluded,
+    };
+    let satellite = Satellite {
+        satellite: in_view.prn,
+        elevation: within(in_view.elevation_rad.to_degrees(), -90.0, 90.0),
+        azimuth: within(bearing_deg(cos, sin), 0.0, 360.0),
+        signal,
+        reception: Reading::told(reception),
+        is_corrected: Reading::told(in_view.corrected),
+    };
+    Message::measured(at, UnitKind::SatelliteReceiver, number, satellite)
 }

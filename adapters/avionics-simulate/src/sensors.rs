@@ -13,7 +13,7 @@ use sim_core::SimInstant;
 use sim_navaids::MarkerSensitivity;
 
 use crate::radios::{self, NotSet, Receivers};
-use crate::sensed::keep;
+use crate::sensed::{keep, keep_all};
 use crate::state::{Says, measured, only, says};
 use crate::transponder::{NoTransponder, Set};
 use crate::{Powerplant, Ranges, Sensed, equipment, flight, powerplant, satellites, variation};
@@ -141,6 +141,9 @@ impl Sensors {
         // Only a receiver that has a fix at this step is asked for it.
         let (mut begins_at, mut variation) = (None, None);
         for (number, receiver) in (1..=u8::MAX).zip(readings.receivers) {
+            let in_view = receiver.satellites.iter();
+            let seen = in_view.map(|it| satellites::satellite(now, number, it));
+            keep_all(&mut self.sensed.satellites, number, seen);
             if let Some(fix) = &receiver.fix {
                 let (position, track) = satellites::fix(number, fix, &self.ranges);
                 let climbs = position.read_at(now).vertical_speed;
