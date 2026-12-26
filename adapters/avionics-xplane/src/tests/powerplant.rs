@@ -260,6 +260,42 @@ fn the_sensors_in_the_tanks_fail_together() {
     }
 }
 
+#[test]
+fn all_that_the_unit_hears_fails_with_it() {
+    let sensed = sensed(
+        with(1, all_sensors(1)),
+        &[(crate::names::ENGINE_INTERFACE_FAILS, 6.0)],
+    );
+    let its = engines(&sensed)[0];
+    let cylinder = cylinders(&sensed)[0];
+    let mut states = vec![
+        its.speed.state(),
+        its.fan_speed.state(),
+        its.core_speed.state(),
+        its.manifold_pressure.state(),
+        its.turbine_temperature.state(),
+        its.oil_pressure.state(),
+        its.oil_temperature.state(),
+        its.fuel_pressure.state(),
+        its.fuel_flow.state(),
+        its.starter.state(),
+        its.ignition.state(),
+        its.fire.state(),
+        cylinder.exhaust.state(),
+        cylinder.head.state(),
+    ];
+    let readings = sensed.readings();
+    for tank in read(readings.tanks) {
+        states.extend([tank.fuel.state(), tank.temperature.state()]);
+    }
+    for battery in read(readings.batteries) {
+        states.extend([battery.volts.state(), battery.current.state()]);
+    }
+    assert_eq!(states, [State::Failed(Failure::Told); 22]);
+    let bus = readings.buses[0].read_at(AT);
+    assert_eq!(bus.volts.state(), State::Valid, "another tells of it");
+}
+
 /// X-Plane has zeros for all of it.
 #[test]
 fn what_is_not_fitted_is_not_asked_for_and_has_no_data() {
@@ -278,13 +314,14 @@ fn what_is_not_fitted_is_not_asked_for_and_has_no_data() {
     let trim = readings.airframe.unwrap().read_at(AT).pitch_trim;
     assert_eq!(trim.state(), State::NoData);
     let more = |fitted: &Installation| all(fitted).len() - all(&bare).len();
-    // The trim, two tanks and two batteries in two values each, and the sensor in the tanks.
-    assert_eq!(more(&fitted), 1 + 4 + 4 + 1);
+    // The trim, two tanks and two batteries in two values each, the sensor in the tanks and the
+    // failure of the unit.
+    assert_eq!(more(&fitted), 1 + 4 + 4 + 1 + 1);
     let only_speed = EngineSensors {
         speed: Range::new(0.0, 4_000.0),
         ..EngineSensors::NONE
     };
-    assert_eq!(more(&with(1, only_speed)), 10 + 2);
+    assert_eq!(more(&with(1, only_speed)), 11 + 2);
 }
 
 /// The numbers stand in the text of [`Installation`] too. What is too much for one datagram, by one
@@ -310,12 +347,12 @@ fn what_is_fitted_has_to_fit_one_datagram() {
         ..twin
     };
     for (fitted, values) in [
-        (with(1, pistons(4)), 146),
-        (with(1, all_sensors(4)), 153),
-        (with(2, turbines), 168),
-        (without_letters, 175),
-        (without_thermometer, 185),
-        (twin, 187),
+        (with(1, pistons(4)), 147),
+        (with(1, all_sensors(4)), 154),
+        (with(2, turbines), 169),
+        (without_letters, 176),
+        (without_thermometer, 186),
+        (twin, 188),
     ] {
         let mut paths = all(&fitted);
         assert_eq!(paths.len(), values);

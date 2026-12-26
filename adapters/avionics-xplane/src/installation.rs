@@ -219,6 +219,7 @@ pub enum DmeTuning {
 /// | the temperature of the oil, of the turbine | 1 more each for all engines together |
 /// | the tanks | 1 each, and 1 each for the temperature; 1 more for all together |
 /// | a battery | 2 |
+/// | the unit that hears engines, tanks and batteries, with any of them | 1, for its failure |
 ///
 /// Whole aircraft with two radios to navigate by, a unit for distances that goes by one of them, a
 /// marker receiver, a transponder, the trim, a thermometer outside, and two tanks and batteries an
@@ -226,11 +227,11 @@ pub enum DmeTuning {
 ///
 /// | Aircraft | Values |
 /// |---|---|
-/// | a single with four cylinders, every sensor but fan, core and turbine | 146 |
-/// | the same with fan, core and turbine | 153 |
-/// | a twin with turbines, every sensor but those of pistons | 168 |
-/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 187: refused |
-/// | the same without letters | 175 |
+/// | a single with four cylinders, every sensor but fan, core and turbine | 147 |
+/// | the same with fan, core and turbine | 154 |
+/// | a twin with turbines, every sensor but those of pistons | 169 |
+/// | a twin with six cylinders an engine, every sensor but fan, core and turbine | 188: refused |
+/// | the same without letters | 176 |
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Installation {
     /// What each unit can measure.

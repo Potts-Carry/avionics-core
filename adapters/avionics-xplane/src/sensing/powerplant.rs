@@ -5,7 +5,7 @@
 use std::num::NonZeroU8;
 
 use avionics_base::readings::{
-    Battery, Celsius, Cylinder, Engine, Message, Quantity, Range, Reading, Tank, UnitKind,
+    Battery, Celsius, Cylinder, Engine, Failure, Message, Quantity, Range, Reading, Tank, UnitKind,
 };
 use avionics_base::time::Time;
 
@@ -14,6 +14,7 @@ use crate::datarefs::powerplant::{
     BATTERIES, CYLINDERS, ENGINES, FUEL_FAILS, Gauge, Sign, Store, TANKS,
 };
 use crate::installation::{Powerplant, Ranges};
+use crate::names::ENGINE_INTERFACE_FAILS;
 use crate::record::Record;
 use crate::temperature::Temperature;
 
@@ -33,11 +34,16 @@ pub(super) struct Heard {
 struct Interface<'a> {
     record: &'a Record,
     fitted: &'a Powerplant,
+    has_failed: bool,
 }
 
 /// What it says in `record`, all of the moment `at`.
 pub(super) fn hear(record: &Record, at: Time, fitted: &Powerplant, ranges: &Ranges) -> Heard {
-    let unit = Interface { record, fitted };
+    let unit = Interface {
+        record,
+        fitted,
+        has_failed: record.has_failed(ENGINE_INTERFACE_FAILS),
+    };
     let says = (at, UnitKind::EngineInterface, 1);
     let engines = || counted(fitted.engines, ENGINES);
     let cylinders = engines().flat_map(|engine| {
@@ -127,12 +133,12 @@ impl Interface<'_> {
     fn tank(&self, (index, tank): (usize, NonZeroU8)) -> Tank {
         let value = |what: Store| self.record.value(&what.of(index));
         let pounds = value(Store::Fuel).map(|kg| kg / KG_PER_POUND);
-        let fails = self.record.has_failed(FUEL_FAILS);
+        let fails = self.has_failed || self.record.has_failed(FUEL_FAILS);
         Tank {
             tank,
             fuel: sensor(fails, pounds, self.fitted.fuel),
             temperature: sensor(
-                false,
+                self.has_failed,
                 value(Store::FuelTemperature),
                 self.fitted.fuel_temperature,
             ),
@@ -143,8 +149,16 @@ impl Interface<'_> {
         let value = |what: Store| self.record.value(&what.of(index));
         Battery {
             battery,
-            volts: sensor(false, value(Store::BatteryVolts), Some(ranges.volts)),
-            current: sensor(false, value(Store::BatteryAmperes), Some(ranges.load)),
+            volts: sensor(
+                self.has_failed,
+                value(Store::BatteryVolts),
+                Some(ranges.volts),
+            ),
+            current: sensor(
+                self.has_failed,
+                value(Store::BatteryAmperes),
+                Some(ranges.load),
+            ),
         }
     }
 
@@ -157,14 +171,18 @@ impl Interface<'_> {
         range: Option<Range<Q>>,
     ) -> Reading<Q> {
         let fails = gauge.fails(engine);
-        let fails = fails.is_some_and(|path| self.record.has_failed(&path));
+        let fails = self.has_failed || fails.is_some_and(|path| self.record.has_failed(&path));
         sensor(fails, value, range)
     }
 
     /// What an engine does. Of what is not fitted the record has nothing, since it is not asked for.
     fn sign(&self, sign: Sign, engine: usize) -> Reading<bool> {
         let number = sign.of(engine).and_then(|path| self.record.number(&path));
-        number.map_or_else(Reading::no_data, |number| Reading::told(number != 0.0))
+        match number {
+            Some(_) if self.has_failed => Reading::failed(Failure::Told),
+            Some(number) => Reading::told(number != 0.0),
+            None => Reading::no_data(),
+        }
     }
 }
 
