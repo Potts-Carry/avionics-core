@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! What the units of an aircraft say that X-Plane 12 flies.
+//!
+//! X-Plane is spoken to through the UDP interface it always has, with no plugin and no change
+//! of its settings. It is asked for its datarefs, and then sends all of them in one datagram a
+//! frame: a [`Record`] is one datagram, so everything in it is of the same moment. [`XPlane`]
+//! listens on this computer alone, and [`Sensors`] make
+//! [`Readings`](avionics_base::readings::Readings) of a record, by what the deck says of its
+//! [`Installation`]. Nothing is written to X-Plane: the settings of the deck and its servos are
+//! to come beside it.
+//!
+//! ```no_run
+//! # use std::time::Instant;
+//! # use avionics_base::{readings::Readings, step::{Events, Pacer}, time::Time};
+//! # use avionics_xplane::{Installation, LinkError, Sensed, Sensors, XPlane};
+//! # fn step(_: Time, _: Readings<'_>) {}
+//! # fn fly(fitted: Installation) -> Result<(), LinkError> {
+//! let mut xplane = XPlane::open(([127, 0, 0, 1], 49_000).into())?;
+//! let (mut pacer, mut events) = (Pacer::new(0), Events::new());
+//! let (mut sensors, mut sensed) = (Sensors::new(fitted), Sensed::default());
+//! loop {
+//!     let turn = xplane.turn_blocking(Instant::now())?;
+//!     let (steps, _clock_set) = turn.go_on(&mut pacer, &mut events);
+//!     if let Some(now) = turn.record.and_then(|record| sensors.sense(&record, &pacer)) {
+//!         sensed = now;
+//!     }
+//!     for now in steps {
+//!         step(now, sensed.readings());
+//!     }
+//! }
+//! # }
+//! ```
+//!
+//! What X-Plane does not have it sends as zero, without a word. A dataref that an aircraft
+//! lacks can therefore not be told from one that reads nothing, and the installation says what
+//! is fitted.
+
+mod datarefs;
+mod dials;
+mod error;
+mod installation;
+mod link;
+mod moments;
+mod record;
+mod sensing;
+#[cfg(test)]
+mod stand_in;
+#[cfg(test)]
+mod tests;
+mod wire;
+mod xplane;
+
+pub use dials::Change;
+pub use error::{LinkError, RecordError};
+pub use installation::{Installation, Ranges};
+pub use link::PATIENCE;
+pub use record::Record;
+pub use sensing::{Sensed, Sensors};
+pub use xplane::{LATE, STANDS_STILL, Simulation, Turn, XPlane};

@@ -22,6 +22,32 @@ fn a_pressure_has_the_altitude_of_the_standard_atmosphere() {
 }
 
 #[test]
+fn an_altitude_has_the_pressure_it_was_made_of() {
+    // The first and the last row are the ends of the range, but for their last figure.
+    for (metres, pascals) in ATMOSPHERE[1..6].iter().copied() {
+        let made = static_pressure(Feet(metres / 0.304_8)).expect("in its range");
+        close(made, pascals, 1.0);
+    }
+    for feet in (-6_500..=65_600_i32).step_by(100).map(f64::from) {
+        let pressure = static_pressure(Feet(feet)).expect("in its range");
+        close(
+            pressure_altitude(pressure).expect("in its range").0,
+            feet,
+            1e-6,
+        );
+    }
+    for feet in [
+        -6_600.0,
+        65_700.0,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
+        assert_eq!(static_pressure(Feet(feet)), None, "{feet}");
+    }
+}
+
+#[test]
 fn an_altimeter_set_for_a_station_shows_its_elevation_there() {
     // The reduction of the weather services in hectopascals and metres, Smithsonian
     // Meteorological Tables: it says what a station of this pressure and elevation reports.
