@@ -42,6 +42,9 @@ fn another_unit_has_it_as_near_as_it_can() {
     assert_eq!(all_in(Inches), [inches(2_992), inches(2_991), Standard]);
     let in_hectopascals = [hectopascals(1_013), hectopascals(1_013), Standard];
     assert_eq!(all_in(Hectopascals), in_hectopascals);
+    // Both are rounded and not cut off: 1010 hPa are 29.825 inches, and 30 inches 1015.9 hPa.
+    assert_eq!(hectopascals(1_010).in_unit(Inches), inches(2_983));
+    assert_eq!(inches(3_000).in_unit(Hectopascals), hectopascals(1_016));
     // There and back it is the same in whole hectopascals.
     for whole in 880..=1_084 {
         let there = hectopascals(whole).in_unit(Inches);
