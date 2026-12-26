@@ -76,14 +76,23 @@ pub struct Servo {
     pub effort: Reading<Share>,
 }
 
-/// The buttons on the yoke that are wired to the servos.
+/// The buttons on the yoke that the servos and the autopilot hear.
+///
+/// A press is two messages, one with the button held and one with it let go, however short it was. So
+/// none is lost between two looks, and all of them are in a record.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Yoke {
     /// The button that takes the servos away is held.
+    ///
+    /// That there is no data is not that it is not held. A deck names whether its aircraft has this
+    /// button, and what an autopilot does when one that is fitted gives no data has to stand in its
+    /// requirements.
     pub disconnect: Reading<bool>,
     /// The button is held with which the pilot flies by hand while the autopilot stays engaged.
     /// It is not known where there is none.
     pub steering: Reading<bool>,
+    /// The button for a go-around is held.
+    pub go_around: Reading<bool>,
     /// The switch of the pitch trim.
     pub trim: Reading<TrimSwitch>,
 }
@@ -148,6 +157,7 @@ impl Told for Yoke {
         Self {
             disconnect: self.disconnect.outdated(state),
             steering: self.steering.outdated(state),
+            go_around: self.go_around.outdated(state),
             trim: self.trim.outdated(state),
         }
     }
