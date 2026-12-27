@@ -3,6 +3,7 @@
 [workspace]
 resolver = "3"
 members = [
+    "adapters/avionics-msfs",
     "adapters/avionics-record",
     "adapters/avionics-simulate",
     "adapters/avionics-variation",

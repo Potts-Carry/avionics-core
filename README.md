@@ -32,6 +32,7 @@ live in Sim3X and come over one by one.
 | `adapters/glass-shared` | Textures that a frame is drawn into and another program on the same computer can open. For Windows and Vulkan, with unsafe code in named files, and nothing here may depend on it |
 | `adapters/cockpit-screen` | Both ends of the way between a display unit and its screen in the cockpit: pictures one way, hands the other |
 | `adapters/avionics-xplane` | Readings of an aircraft that X-Plane flies on the same computer; when a deck asks, it writes the frequencies of its radios and the code and mode of its transponder, runs the command to identify, and nothing else |
+| `adapters/avionics-msfs` | The way to Microsoft Flight Simulator on the same computer: its own protocol in bytes, without its library, and a connection that is made again when the simulator has gone. No readings yet |
 | `tools/source-rules` | Refuses files, names and code that do not belong in a repository of ours |
 | `tools/frame-picture` | Draws frames that a deck has written into PNG files; it refuses a frame with a map |
 | `tools/no-allocator` | Builds only when no core crate allocates |
