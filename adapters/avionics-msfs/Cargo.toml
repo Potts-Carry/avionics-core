@@ -11,6 +11,10 @@ publish.workspace = true
 [features]
 # A stand-in for the simulator, for the tests of a program that listens to one.
 stand-in = []
+# The connection itself, by which a program reads what the simulator tells as it came. A program whose
+# displays must not see how the aircraft really lies leaves it out, and its checks build without it:
+# in a program that holds another one which wants it, cargo switches it on for both.
+connection = []
 
 [lints]
 workspace = true

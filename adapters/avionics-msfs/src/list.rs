@@ -94,6 +94,7 @@ impl Values {
     }
 
     /// The number `name` has, if the aircraft has the variable.
+    #[cfg(any(test, feature = "connection"))]
     #[must_use]
     pub fn number(&self, name: &str) -> Option<f64> {
         let number = self.numbers.get(name).copied();
@@ -101,6 +102,7 @@ impl Values {
     }
 
     /// Whether the variable `name` is set.
+    #[cfg(any(test, feature = "connection"))]
     #[must_use]
     pub fn flag(&self, name: &str) -> bool {
         self.number(name).is_some_and(|number| number != 0.0)

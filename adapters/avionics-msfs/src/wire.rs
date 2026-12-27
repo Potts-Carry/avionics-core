@@ -223,6 +223,13 @@ pub enum Message {
 }
 
 /// The values of the variables on a list, of one object.
+#[cfg_attr(
+    not(feature = "connection"),
+    allow(
+        dead_code,
+        reason = "which object it is matters to those who ask for others"
+    )
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Data {
     /// Which request it answers.

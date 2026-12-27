@@ -37,6 +37,8 @@ gate cargo clippy --locked --workspace --all-targets -- -D warnings
 # around them.
 gate cargo clippy --locked -p avionics-xplane --features stand-in -- -D warnings
 gate cargo clippy --locked -p avionics-msfs --features stand-in -- -D warnings
+# The connection for those who want it. Above, the crate is checked without.
+gate cargo clippy --locked -p avionics-msfs --features connection --all-targets -- -D warnings
 if [ -n "$slow_maps" ]; then
     gate cargo test --locked --workspace --all-targets --exclude sim-glass-view --exclude frame-picture
 else
