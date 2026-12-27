@@ -168,7 +168,7 @@ impl<S: Simulator> Msfs<S> {
                 // The clock shows whether it is the same flight.
                 Heard::Met => {}
                 Heard::Frame(frame) => self.take(&frame, now, &mut turn),
-                Heard::Clock(clock_s) => self.seen_s = Some(clock_s),
+                Heard::Clock(_) => {}
                 Heard::Gone => {
                     self.told = None;
                     self.frames = Frames::default();
