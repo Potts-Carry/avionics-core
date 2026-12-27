@@ -38,6 +38,8 @@ impl<const LEGS: usize> Plan<LEGS> {
     }
 
     pub(crate) fn turn_round(&mut self) -> Result<(), PlanRefusal> {
+        self.legs.retain(|leg| leg.part() != Part::Approach);
+        self.give_airport_back();
         self.put_airport_back();
         // The legs of both ends go first, so that there is room for them in their new places.
         self.legs
@@ -71,6 +73,10 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.legs.len() == other.legs.len()
             && legs.into_iter().all(|(a, b)| a.is_same_way(b))
             && is_same_end(self.destination.as_ref(), other.destination.as_ref())
+            && match (&self.stood_for, &other.stood_for) {
+                (Some(a), Some(b)) => a.is_same_way(b),
+                (a, b) => a.is_none() && b.is_none(),
+            }
             && self.departure == other.departure
             && self.arrival == other.arrival
             && self.approach == other.approach

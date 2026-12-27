@@ -5,6 +5,7 @@
 use avionics_base::memory::Ident;
 use avionics_base::navdata::PointKind;
 
+use super::edit::is_loose;
 use super::{Plan, ProcedureAirport};
 use crate::leg::{Part, PlanLeg};
 
@@ -12,6 +13,72 @@ impl<const LEGS: usize> Plan<LEGS> {
     /// Whether a procedure holds the airport at its end of the plan.
     pub(crate) fn ends_are_bound(&self) -> bool {
         self.rules.procedure_airport == ProcedureAirport::AtTheEnd
+    }
+
+    /// Whether an approach stands for the airport the row ends with.
+    fn approach_stands_for_last(&self) -> bool {
+        let rule = self.rules.procedure_airport;
+        rule == ProcedureAirport::ApproachStandsForLast && self.destination.is_none()
+    }
+
+    /// How many legs of the row go when an approach is loaded: that which it will stand for, or
+    /// one that is the same.
+    pub(super) fn will_stand_for(&self) -> usize {
+        if !self.approach_stands_for_last() {
+            return 0;
+        }
+        let last = self.last_of_row();
+        usize::from(match &self.stood_for {
+            Some(airport) => last.is_some_and(|last| is_same_point(last, airport)),
+            None => last.is_some_and(is_any_airport),
+        })
+    }
+
+    /// Lets the approach stand for the airport the row ends with. No leg of an approach may be
+    /// there yet, but for a missed one that stays.
+    pub(super) fn stand_for_last(&mut self) {
+        self.give_airport_back();
+        if !self.approach_stands_for_last() || !self.last_of_row().is_some_and(is_any_airport) {
+            return;
+        }
+        let place = self.places(Part::Approach).start.saturating_sub(1);
+        self.stood_for = self.legs.get(place).cloned();
+        self.legs.retain({
+            let id = self.stood_for.as_ref().map(PlanLeg::id);
+            move |leg| Some(leg.id()) != id
+        });
+    }
+
+    /// Lets the airport that the approach stood for be the end of the row again. The approach has
+    /// left room for it.
+    pub(super) fn give_airport_back(&mut self) {
+        let Some(leg) = self.airport_to_come() else {
+            self.stood_for = None;
+            return;
+        };
+        self.stood_for = None;
+        let place = self.places(Part::Approach).start;
+        let _full = self.legs.insert(place, leg);
+    }
+
+    /// That airport as it comes back. None: there is none, or the row ends with it anyway.
+    pub(super) fn airport_to_come(&self) -> Option<PlanLeg> {
+        let mut leg = self.stood_for.clone()?;
+        let last = self.last_of_row();
+        if last.is_some_and(|last| is_same_point(last, &leg)) {
+            return None;
+        }
+        match last.map(PlanLeg::part) {
+            Some(Part::Arrival | Part::Destination) => leg.join_destination(),
+            _ => leg.join_enroute(),
+        }
+        Some(leg)
+    }
+
+    /// The last leg before the approach.
+    fn last_of_row(&self) -> Option<&PlanLeg> {
+        let place = self.places(Part::Approach).start.checked_sub(1)?;
+        self.legs.get(place)
     }
 
     /// Whether a leg of it leads from one point to another.
@@ -54,21 +121,34 @@ impl<const LEGS: usize> Plan<LEGS> {
         first.is_some_and(|leg| is_airport(leg, airport))
     }
 
-    /// Lets the airport that the arrival leads to stand behind it, if the row ends with that.
+    /// Lets the airport that the arrival leads to stand behind it, if the row ends with that. Where
+    /// approaches stand for the last airport it can be any of the row, with all that follows it.
     pub(super) fn put_airport_behind(&mut self, airport: Ident) -> Option<()> {
         if self.destination.is_some() || self.has_airport_behind() {
             return None;
         }
-        let place = self.places(Part::Enroute).last()?;
-        let leg = self.legs.get_mut(place)?;
-        if !is_airport(leg, airport) {
-            return None;
-        }
-        leg.join_destination();
+        let row = self.places(Part::Enroute);
+        let place = if self.approach_stands_for_last() {
+            if self.approach.is_some() {
+                return None;
+            }
+            let legs = self.legs.get(row.clone())?;
+            let place = legs.iter().rposition(|leg| is_airport(leg, airport))?;
+            row.start.saturating_add(place)
+        } else {
+            let place = row.clone().last()?;
+            self.legs
+                .get(place)
+                .filter(|leg| is_airport(leg, airport))?;
+            place
+        };
+        let behind = self.legs.get_mut(place..row.end)?;
+        let count = behind.len();
+        behind.iter_mut().for_each(PlanLeg::join_destination);
         let end = self
             .legs
             .partition_point(|leg| leg.part() != Part::Approach);
-        self.legs.get_mut(place..end)?.rotate_left(1);
+        self.legs.get_mut(place..end)?.rotate_left(count);
         Some(())
     }
 
@@ -84,6 +164,17 @@ impl<const LEGS: usize> Plan<LEGS> {
         let back = legs.iter_mut().take(behind.len());
         back.for_each(PlanLeg::join_enroute);
     }
+}
+
+fn is_any_airport(leg: &PlanLeg) -> bool {
+    let point = leg.point();
+    is_loose(leg.part()) && point.is_some_and(|point| point.kind == PointKind::Airport)
+}
+
+/// Both stand for themselves and lead to the same point.
+fn is_same_point(one: &PlanLeg, other: &PlanLeg) -> bool {
+    let of = |leg: &PlanLeg| leg.point().map(|point| (point.ident, point.at));
+    is_loose(one.part()) && of(one) == of(other)
 }
 
 /// The leg leads to this airport.

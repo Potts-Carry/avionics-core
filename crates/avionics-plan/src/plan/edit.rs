@@ -292,7 +292,10 @@ impl<const LEGS: usize> Plan<LEGS> {
                 self.arrival = None;
                 self.put_airport_back();
             }
-            Part::Approach => self.approach = None,
+            Part::Approach => {
+                self.approach = None;
+                self.give_airport_back();
+            }
         }
         // The leg to the destination may come back. The legs that went have left room for it.
         self.put_end(Part::Destination)
