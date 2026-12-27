@@ -42,20 +42,6 @@
 //! switches it on for both. So the checks of each deck have to build that deck without it: only that
 //! shows that its displays do without.
 
-// What must not compile without the feature: every beginning of a way to the raw values.
-#![cfg_attr(
-    not(feature = "connection"),
-    doc = "\n```compile_fail,E0432\nuse avionics_msfs::Connection;\n```"
-)]
-#![cfg_attr(
-    not(feature = "connection"),
-    doc = "\n```compile_fail,E0432\nuse avionics_msfs::call_blocking;\n```"
-)]
-#![cfg_attr(
-    not(feature = "connection"),
-    doc = "\n```compile_fail,E0432\nuse avionics_msfs::Inbox;\n```"
-)]
-
 mod connection;
 mod error;
 pub mod holder;

@@ -329,6 +329,12 @@ impl Inside {
             ("AIRSPEED INDICATED", "knots", IAS_KT),
             ("PRESSURE ALTITUDE", "feet", altitude_ft),
             ("VERTICAL SPEED", "feet per minute", climb * 60.0),
+            // That of the standard atmosphere.
+            (
+                "AMBIENT TEMPERATURE",
+                "celsius",
+                15.0 - 0.001_981_2 * altitude_ft,
+            ),
             ("GPS POSITION LAT", "degrees", latitude_deg),
             ("GPS POSITION LON", "degrees", longitude_deg),
             ("GPS POSITION ALT", "feet", altitude_ft),

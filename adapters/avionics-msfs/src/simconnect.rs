@@ -39,6 +39,19 @@ const MOST_PASSED: usize = 1_024;
 /// It keeps to what [`simulator`](crate::simulator) says of a way. It has no error that would not pass by
 /// itself: how a simulator says that it does not speak this version of the protocol is not known,
 /// so that is waited out as if it were not there, and the log tells what came.
+// What must not compile without the feature: every beginning of a way to the raw values.
+#[cfg_attr(
+    not(feature = "connection"),
+    doc = "\n```compile_fail,E0432\nuse avionics_msfs::Connection;\n```"
+)]
+#[cfg_attr(
+    not(feature = "connection"),
+    doc = "\n```compile_fail,E0432\nuse avionics_msfs::call_blocking;\n```"
+)]
+#[cfg_attr(
+    not(feature = "connection"),
+    doc = "\n```compile_fail,E0432\nuse avionics_msfs::Inbox;\n```"
+)]
 pub struct SimConnect {
     address: SocketAddr,
     program: String,
