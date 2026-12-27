@@ -32,6 +32,13 @@ impl Frames {
         }
     }
 
+    /// Until when a silence is taken for a standstill, if a flight has been heard of.
+    #[must_use]
+    pub fn still_until(&self, flies_on: bool) -> Option<Instant> {
+        let longest = if flies_on { FLIES_ON } else { STANDS_STILL };
+        self.flown.map(|flown| flown + longest)
+    }
+
     /// Whether a flight went on a moment ago, and now no frame comes. In the menus the frames go
     /// on. Other answers may come all the while and mean nothing: the simulator sends what it
     /// was asked for once a second through a standstill too. By such an answer its clock may be seen to
@@ -39,8 +46,7 @@ impl Frames {
     #[must_use]
     pub fn stand_still(&self, now: Instant, flies_on: bool) -> bool {
         let since = |then| now.saturating_duration_since(then);
-        let longest = if flies_on { FLIES_ON } else { STANDS_STILL };
-        let flown = self.flown.is_some_and(|flown| since(flown) < longest);
+        let flown = self.still_until(flies_on).is_some_and(|until| now < until);
         flown && self.any.is_some_and(|any| since(any) > LATE)
     }
 }

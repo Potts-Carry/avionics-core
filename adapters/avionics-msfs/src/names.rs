@@ -19,8 +19,13 @@ pub(crate) const CYLINDERS: usize = 12;
 pub(crate) const TANKS: usize = 2;
 pub(crate) const BATTERIES: usize = 4;
 
-/// How long the simulation has run. It hurries with it.
+/// How long the simulation has run. It hurries with it. The pages say that it counts from the start
+/// of the simulator; that a new flight sets it back to zero was measured by others.
 pub(crate) const CLOCK: Name = ("SIMULATION TIME", "seconds");
+/// Which camera is used. Those of the menus have the larger numbers.
+pub(crate) const CAMERA: Name = ("CAMERA STATE", "number");
+/// The aircraft is moved about without flying.
+pub(crate) const SLEWS: Name = ("IS SLEW ACTIVE", "bool");
 
 /// How the aircraft itself lies: nose down and left wing down are above zero.
 pub(crate) const PITCH: Name = ("PLANE PITCH DEGREES", "degrees");
@@ -97,8 +102,10 @@ pub(crate) const FUEL: [Name; TANKS] = [
 pub(crate) const FUEL_WEIGHT: Name = ("FUEL WEIGHT PER GALLON", "pounds");
 
 /// What every aircraft is asked for.
-const ALWAYS: [Name; 25] = [
+const ALWAYS: [Name; 27] = [
     CLOCK,
+    CAMERA,
+    SLEWS,
     PITCH,
     BANK,
     HEADING,

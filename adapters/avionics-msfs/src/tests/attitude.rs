@@ -32,7 +32,7 @@ impl Flown {
         let told = frame(&mut self.stand_in, &mut self.way);
         let sensed = self
             .sensors
-            .sense(&Record::read(&told, &installation()), at);
+            .sense_at(&Record::read(&told, &installation()), at);
         let readings = sensed.readings();
         (
             readings.attitude[0].read_at(at),
@@ -167,7 +167,7 @@ fn an_aircraft_that_is_met_cold_has_no_attitude_yet() {
     set(&mut flown.stand_in, BUS, 0.0);
     let told = frame(&mut flown.stand_in, &mut flown.way);
     let record = Record::read(&told, &installation());
-    let sensed = flown.sensors.sense(&record, Time::START);
+    let sensed = flown.sensors.sense_at(&record, Time::START);
     assert!(sensed.readings().attitude.is_empty() && sensed.readings().heading.is_empty());
     set(&mut flown.stand_in, BUS, 28.0);
     assert_eq!(flown.states(1), [State::NoData; 2]);
@@ -180,7 +180,7 @@ fn a_bus_that_tells_no_voltage_gives_no_power_that_is_known_of() {
     flown.stand_in.forget(BUS);
     let told = frame(&mut flown.stand_in, &mut flown.way);
     let record = Record::read(&told, &installation());
-    let sensed = flown.sensors.sense(&record, AT);
+    let sensed = flown.sensors.sense_at(&record, AT);
     assert!(sensed.readings().attitude.is_empty());
     // The deck may not know the bus.
     let unit = AttitudeUnit {

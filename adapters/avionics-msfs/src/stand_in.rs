@@ -24,7 +24,9 @@ const FEET_PER_NM: f64 = 6_076.12;
 const MOST_HELD: usize = 64;
 
 /// What does not follow from the flight: name, unit, value. A unit that is not this one it refuses.
-const STEADY: [(&str, &str, f64); 38] = [
+const STEADY: [(&str, &str, f64); 40] = [
+    ("CAMERA STATE", "number", 2.0),
+    ("IS SLEW ACTIVE", "bool", 0.0),
     ("SIM ON GROUND", "bool", 0.0),
     ("ELEVATOR TRIM POSITION", "degrees", 2.0),
     ("ELEVATOR TRIM UP LIMIT", "degrees", 16.0),
@@ -82,6 +84,11 @@ struct Inside {
     /// By name: the unit and the value.
     variables: BTreeMap<String, (&'static str, f64)>,
     flight: Flight,
+    /// What it says of itself, if it says it.
+    says_state: bool,
+    runs: bool,
+    paused: bool,
+    aircraft: String,
     wanted: Wanted,
     /// What the way has heard and not told yet.
     waiting: VecDeque<Heard>,
@@ -127,6 +134,10 @@ impl StandIn {
                 pitch_deg: LEVEL_DEG,
                 bank_deg: 0.0,
             },
+            says_state: true,
+            runs: true,
+            paused: false,
+            aircraft: "A light single".to_owned(),
             wanted: Wanted::default(),
             waiting: VecDeque::new(),
             is_met: false,
@@ -168,6 +179,58 @@ impl StandIn {
     /// Flies for `dt_s`.
     pub fn fly(&mut self, dt_s: f64) {
         locked(&self.0).fly(dt_s);
+    }
+
+    /// Pauses the flight, or lets it go on. In some pauses of the simulator its clock goes on, so
+    /// this holds nobody back who [flies](Self::fly).
+    pub fn pause(&mut self, paused: bool) {
+        locked(&self.0).paused = paused;
+    }
+
+    /// Says that a flight runs, or that none does.
+    pub fn run(&mut self, runs: bool) {
+        locked(&self.0).runs = runs;
+    }
+
+    /// Begins another flight: its clock is at zero.
+    pub fn begin(&mut self) {
+        let mut inside = locked(&self.0);
+        inside.flight.clock_s = 0.0;
+        inside.fly(0.0);
+    }
+
+    /// Puts another aircraft in the place of this one.
+    pub fn load(&mut self, title: &str) {
+        title.clone_into(&mut locked(&self.0).aircraft);
+    }
+
+    /// Says nothing more of itself: whether it runs or is paused, and which aircraft it has.
+    pub fn keep_state_quiet(&mut self) {
+        locked(&self.0).says_state = false;
+    }
+
+    /// The connection breaks. What was sent and not read is lost.
+    pub fn end(&mut self) {
+        let mut inside = locked(&self.0);
+        inside.is_met = false;
+        inside.waiting.clear();
+        inside.waiting.push_back(Heard::Gone);
+    }
+
+    /// There is a connection again.
+    pub fn come_again(&mut self) {
+        let mut inside = locked(&self.0);
+        inside.is_met = true;
+        inside.waiting.push_back(Heard::Met);
+    }
+
+    /// Tells its clock, as it does once a second, also when it sends no frames.
+    pub fn tell_clock(&mut self) {
+        let mut inside = locked(&self.0);
+        if inside.is_met {
+            let clock_s = inside.flight.clock_s;
+            inside.waiting.push_back(Heard::Clock(clock_s));
+        }
     }
 
     /// Sends a frame.
@@ -246,7 +309,12 @@ impl Inside {
             let (unit, value) = self.variables.get(&asked.name)?;
             (*unit == asked.unit).then_some(*value)
         });
-        let frame = Frame::new(told.collect());
+        let mut frame = Frame::new(told.collect());
+        if self.says_state {
+            frame.runs = Some(self.runs);
+            frame.paused = Some(self.paused);
+            frame.aircraft = Some(self.aircraft.clone());
+        }
         self.waiting.push_back(Heard::Frame(frame));
         if self.waiting.len() > MOST_HELD {
             let mut heard = self.waiting.iter();
