@@ -157,7 +157,6 @@ impl Talk {
     fn end(&mut self) -> Option<Heard> {
         self.runs = None;
         self.paused = None;
-        self.aircraft = None;
         std::mem::take(&mut self.is_met).then_some(Heard::Gone)
     }
 
