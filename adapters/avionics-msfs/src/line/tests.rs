@@ -118,3 +118,21 @@ fn with_patience_a_message_is_given_as_it_comes() {
     drop(line);
     assert!(began.elapsed() < LONG / 2, "{:?}", began.elapsed());
 }
+
+/// The simulator reads nothing, so at last it takes no more.
+#[test]
+fn an_order_is_not_waited_for_longer_than_the_caller_says() {
+    let (mut line, _simulator) = both(&[]);
+    let orders = vec![Order::name_event(1, "SOME_EVENT"); 1_000];
+    let began = Instant::now();
+    loop {
+        assert!(began.elapsed() < LONG, "it takes everything");
+        let sent = Instant::now();
+        if line.send_blocking(&orders, Duration::ZERO).is_err() {
+            // And nobody is said farewell to, who would not hear it.
+            drop(line);
+            assert!(sent.elapsed() < FAREWELL, "{:?}", sent.elapsed());
+            break;
+        }
+    }
+}

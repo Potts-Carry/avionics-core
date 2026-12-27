@@ -132,7 +132,8 @@ fn a_simulator_may_be_started_later() {
     for _ in 0..3 {
         assert_eq!(connection.next_blocking(PATIENCE), Heard::Nothing);
     }
-    assert!(!connection.send_blocking(&[Order::send_event(TUNE, "tune", 1, HIGHEST)]));
+    let order = Order::send_event(TUNE, "tune", 1, HIGHEST);
+    assert!(!connection.send_blocking(&[order], PATIENCE));
     let port = Port::on(TcpListener::bind(address).unwrap());
     let mut together = Together { port, connection };
     together.meet();
@@ -177,7 +178,7 @@ fn the_last_order_comes_to_the_simulator() {
         together.port.send();
     }
     let order = Order::send_event(TUNE, "COM_RADIO_SET_HZ", 121_500_000, HIGHEST);
-    assert!(together.connection.send_blocking(&[order]));
+    assert!(together.connection.send_blocking(&[order], LONG));
     let Together {
         mut port,
         connection,
