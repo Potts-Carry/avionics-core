@@ -190,7 +190,7 @@ impl<S: Simulator> Msfs<S> {
             patience = Duration::ZERO;
         }
         turn.simulation = self.simulation(now);
-        if matches!(turn.simulation, Simulation::NoFlight | Simulation::Silent) {
+        if matches!(turn.simulation, Simulation::Silent) {
             turn.keys.clear();
         }
         if turn.simulation == Simulation::Silent {
