@@ -33,6 +33,7 @@ fn wanted() -> Wanted {
     Wanted {
         variables: variables.into(),
         events: vec!["COM_STBY_RADIO_SET_HZ", TUNE.name],
+        keys: vec!["HEADING_BUG_SET", "AP_ALT_VAR_SET_ENGLISH"],
     }
 }
 
@@ -164,6 +165,22 @@ fn nobody_is_told_of_a_connection_in_which_he_was_not_let_in() {
         let Ok(heard) = way.next_blocking(PATIENCE);
         assert_eq!(heard, Heard::Nothing);
     }
+}
+
+#[test]
+fn a_key_is_heard_with_the_value_that_came() {
+    let mut together = Together::met();
+    for (name, value) in [("AP_ALT_VAR_SET_ENGLISH", 5_500), ("HEADING_BUG_SET", 271)] {
+        together.port.press(name, value);
+        assert_eq!(together.next(), Heard::Key(Event { name, value }));
+    }
+    // Between two frames it stays there.
+    together.port.send();
+    together.port.press("HEADING_BUG_SET", 272);
+    together.port.send();
+    assert!(matches!(together.next(), Heard::Frame(_)));
+    assert!(matches!(together.next(), Heard::Key(_)));
+    assert!(matches!(together.next(), Heard::Frame(_)));
 }
 
 #[test]

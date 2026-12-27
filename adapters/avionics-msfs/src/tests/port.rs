@@ -27,6 +27,9 @@ struct Client {
     lists: BTreeMap<u32, Vec<Datum>>,
     events: BTreeMap<u32, String>,
     system: BTreeMap<String, u32>,
+    /// The group and the event of each that is listened to, and the priority of each group.
+    heard: Vec<(u32, u32)>,
+    ranks: BTreeMap<u32, u32>,
     /// The request and the list for each period.
     requests: Vec<(u32, u32, u32)>,
 }
@@ -96,6 +99,8 @@ impl Port {
                 lists: BTreeMap::new(),
                 events: BTreeMap::new(),
                 system: BTreeMap::new(),
+                heard: Vec::new(),
+                ranks: BTreeMap::new(),
                 requests: Vec::new(),
             });
         }
@@ -152,7 +157,15 @@ impl Port {
                 let (value, priority) = (word(order, 24), word(order, 28));
                 assert_eq!(word(order, 32), 0x10, "a priority");
                 assert_eq!(priority, 1, "the highest");
+                self.press(&name, value);
                 self.keys.push((name, value));
+            }
+            0xF000_0007 => {
+                assert_eq!(word(order, 24), 0, "nothing is taken from others");
+                client.heard.push((word(order, 16), word(order, 20)));
+            }
+            0xF000_0009 => {
+                client.ranks.insert(word(order, 16), word(order, 20));
             }
             0xF000_000C => client
                 .lists
@@ -215,6 +228,19 @@ impl Port {
         }
         for body in bodies {
             self.tell(8, &body);
+        }
+    }
+
+    /// The key event `name` comes to it, and it tells the groups of the highest priority. The others
+    /// may never hear of it.
+    pub(crate) fn press(&mut self, name: &str, value: u32) {
+        let client = self.client.as_ref().unwrap();
+        let heard = client.heard.iter();
+        let heard = heard.filter(|(group, event)| {
+            client.events[event] == name && client.ranks.get(group) == Some(&1)
+        });
+        for (group, event) in heard.copied().collect::<Vec<_>>() {
+            self.tell(4, &words(&[group, event, value]));
         }
     }
 

@@ -248,6 +248,17 @@ impl StandIn {
         inside.waiting.push_back(Heard::Met);
     }
 
+    /// Something in its cockpit sends the key event `name` with a `value`. It tells those who listen,
+    /// and does nothing by it itself.
+    pub fn press(&mut self, name: &str, value: u32) {
+        let mut inside = locked(&self.0);
+        let mut keys = inside.wanted.keys.iter().copied();
+        let heard = keys.find(|key| *key == name);
+        if let Some(name) = heard.filter(|_| inside.is_met) {
+            inside.waiting.push_back(Heard::Key(Event { name, value }));
+        }
+    }
+
     /// Tells its clock, as it does once a second, also when it sends no frames.
     pub fn tell_clock(&mut self) {
         let mut inside = locked(&self.0);
