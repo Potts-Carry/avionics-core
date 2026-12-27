@@ -1,0 +1,626 @@
+[
+ [
+  "any code is right",
+  "adapters/glass-pairing/src/code.rs",
+  "self.figures() == typed.trim()",
+  "typed.trim().len() == 6",
+  "pairing",
+  "glass-pairing"
+ ],
+ [
+  "no zeros in front",
+  "adapters/glass-pairing/src/code.rs",
+  "{:06}",
+  "{}",
+  "six_figures",
+  "glass-pairing"
+ ],
+ [
+  "spaces count",
+  "adapters/glass-pairing/src/code.rs",
+  "typed.trim()",
+  "typed",
+  "six_figures",
+  "glass-pairing"
+ ],
+ [
+  "the code is in the log",
+  "adapters/glass-pairing/src/code.rs",
+  "f.write_str(\"Code(..)\")",
+  "write!(f, \"Code({:06})\", self.0)",
+  "log",
+  "glass-pairing"
+ ],
+ [
+  "the token is in the log",
+  "adapters/glass-pairing/src/token.rs",
+  "f.write_str(\"Token(..)\")",
+  "f.write_str(&self.letters())",
+  "log",
+  "glass-pairing"
+ ],
+ [
+  "a part of a token is enough",
+  "adapters/glass-pairing/src/token.rs",
+  "own.len() == given.len() && differs == 0",
+  "differs == 0",
+  "whole_token",
+  "glass-pairing"
+ ],
+ [
+  "no pause",
+  "adapters/glass-pairing/src/pairing.rs",
+  "self.paused_until = now.checked_add(PAUSE);",
+  "",
+  "five",
+  "glass-pairing"
+ ],
+ [
+  "a pause of a second",
+  "adapters/glass-pairing/src/pairing.rs",
+  "Duration::from_secs(60)",
+  "Duration::from_secs(1)",
+  "five",
+  "glass-pairing"
+ ],
+ [
+  "six wrong ones",
+  "adapters/glass-pairing/src/pairing.rs",
+  "self.wrong >= WRONG_CODES",
+  "self.wrong > WRONG_CODES",
+  "five",
+  "glass-pairing"
+ ],
+ [
+  "a pause shuts all out",
+  "adapters/glass-pairing/src/pairing.rs",
+  "self.paired.iter().any(|paired| paired.is(token))",
+  "self.paused_until.is_none() && self.paired.iter().any(|paired| paired.is(token))",
+  "pause_does_not",
+  "glass-pairing"
+ ],
+ [
+  "wrong ones are not forgotten",
+  "adapters/glass-pairing/src/pairing.rs",
+  "        self.wrong = 0;\n        // Without",
+  "        // Without",
+  "forgets",
+  "glass-pairing"
+ ],
+ [
+  "the newest is forgotten",
+  "adapters/glass-pairing/src/pairing.rs",
+  "pop_front",
+  "pop_back",
+  "first_of_too_many",
+  "glass-pairing"
+ ],
+ [
+  "nobody is forgotten",
+  "adapters/glass-pairing/src/pairing.rs",
+  "self.paired.pop_front();",
+  "",
+  "first_of_too_many",
+  "glass-pairing"
+ ],
+ [
+  "the wish stays",
+  "adapters/glass-pairing/src/pairing.rs",
+  "std::mem::replace(&mut self.is_code_wanted, false)",
+  "self.is_code_wanted",
+  "told_once",
+  "glass-pairing"
+ ],
+ [
+  "whoever says token is in",
+  "adapters/cockpit-page/src/sitting.rs",
+  "\"token\" if pairing.is_paired(given)",
+  "\"token\" if pairing.count() < 99",
+  "letting_in",
+  "cockpit-page"
+ ],
+ [
+  "a greeting is enough",
+  "adapters/cockpit-page/src/sitting.rs",
+  "    let Message::Text(said) = socket.read(until)? else {\n        return Err(ORDER);\n    };",
+  "    let Message::Text(said) = socket.read(until)? else {\n        return Ok(true);\n    };",
+  "letting_in",
+  "cockpit-page"
+ ],
+ [
+  "a wrong code is let in",
+  "adapters/cockpit-page/src/sitting.rs",
+  "return Ok(false);",
+  "return Ok(true);",
+  "letting_in",
+  "cockpit-page"
+ ],
+ [
+  "five wrong ones send the paired away",
+  "adapters/cockpit-page/src/sitting.rs",
+  "            Answer::Wrong => Err(\"wrong\".to_owned()),",
+  "            Answer::Wrong => {\n                (0..8).for_each(|seat| locked(&shared.board).end(seat, Reason::Ends));\n                Err(\"wrong\".to_owned())\n            }",
+  "five_wrong",
+  "cockpit-page"
+ ],
+ [
+  "nobody rings for the code",
+  "adapters/cockpit-page/src/sitting.rs",
+  "            socket.say(&why)?;\n            (shared.bell)();",
+  "            socket.say(&why)?;",
+  "needs_the_code",
+  "cockpit-page"
+ ],
+ [
+  "nobody wants the code",
+  "adapters/cockpit-page/src/sitting.rs",
+  "            pairing.want_code();\n",
+  "",
+  "needs_the_code",
+  "cockpit-page"
+ ],
+ [
+  "any host",
+  "adapters/cockpit-page/src/request.rs",
+  ".filter(|host| is_here(host, at))",
+  "",
+  "foreign_name",
+  "cockpit-page"
+ ],
+ [
+  "any name",
+  "adapters/cockpit-page/src/request.rs",
+  "name.eq_ignore_ascii_case(\"localhost\") && at.ip()",
+  "at.ip()",
+  "foreign_name",
+  "cockpit-page"
+ ],
+ [
+  "localhost from the network",
+  "adapters/cockpit-page/src/request.rs",
+  " && at.ip().to_canonical().is_loopback()",
+  "",
+  "are_taken",
+  "cockpit-page"
+ ],
+ [
+  "any port",
+  "adapters/cockpit-page/src/request.rs",
+  " && address.port() == at.port()",
+  "",
+  "foreign_name",
+  "cockpit-page"
+ ],
+ [
+  "any origin",
+  "adapters/cockpit-page/src/request.rs",
+  "page.eq_ignore_ascii_case(host) && is_socket",
+  "!page.is_empty() && is_socket",
+  "elsewhere",
+  "cockpit-page"
+ ],
+ [
+  "an origin that begins right",
+  "adapters/cockpit-page/src/request.rs",
+  "page.eq_ignore_ascii_case(host)",
+  "page.starts_with(host)",
+  "elsewhere",
+  "cockpit-page"
+ ],
+ [
+  "the first of two origins",
+  "adapters/cockpit-page/src/request.rs",
+  "found.next().filter(|_| found.next().is_none())",
+  "found.next()",
+  "elsewhere",
+  "cockpit-page"
+ ],
+ [
+  "any method",
+  "adapters/cockpit-page/src/request.rs",
+  "method != Some(\"GET\")",
+  "method.is_none()",
+  "nothing_else",
+  "cockpit-page"
+ ],
+ [
+  "an endless request",
+  "adapters/cockpit-page/src/request.rs",
+  "request.len() >= LONGEST",
+  "request.len() >= 1 << 19",
+  "without_an_end",
+  "cockpit-page"
+ ],
+ [
+  "it may be in a frame",
+  "adapters/cockpit-page/src/request.rs",
+  " \\\n                 form-action 'none'; frame-ancestors 'none'",
+  "",
+  "only_its_own",
+  "cockpit-page"
+ ],
+ [
+  "no mask is taken",
+  "adapters/cockpit-page/src/socket.rs",
+  "length & MASKED == 0",
+  "false",
+  "never_says",
+  "cockpit-page"
+ ],
+ [
+  "any form is taken",
+  "adapters/cockpit-page/src/socket.rs",
+  "kind & 0x70 != 0",
+  "false",
+  "never_says",
+  "cockpit-page"
+ ],
+ [
+  "a longer message",
+  "adapters/cockpit-page/src/socket.rs",
+  "if is_control { SHORT } else { room }",
+  "if is_control { SHORT } else { LONGEST + 1 }",
+  "longest_message",
+  "cockpit-page"
+ ],
+ [
+  "pieces without a limit",
+  "adapters/cockpit-page/src/socket.rs",
+  "LONGEST.saturating_sub(body.len())",
+  "LONGEST.max(body.len())",
+  "longest_message",
+  "cockpit-page"
+ ],
+ [
+  "a long ping",
+  "adapters/cockpit-page/src/socket.rs",
+  "if is_control { SHORT }",
+  "if is_control { LONGEST }",
+  "never_says",
+  "cockpit-page"
+ ],
+ [
+  "a ping in pieces",
+  "adapters/cockpit-page/src/socket.rs",
+  "is_control && !is_last",
+  "false",
+  "never_says",
+  "cockpit-page"
+ ],
+ [
+  "no pong",
+  "adapters/cockpit-page/src/socket.rs",
+  "                    self.send(PONG, &[], &piece.body)?;\n",
+  "",
+  "in_pieces",
+  "cockpit-page"
+ ],
+ [
+  "each letter has its time",
+  "adapters/cockpit-page/src/socket.rs",
+  "let left = self.1.saturating_duration_since(Instant::now());",
+  "let left = Duration::from_secs(1);",
+  "letter_now",
+  "cockpit-page"
+ ],
+ [
+  "125 is long",
+  "adapters/cockpit-page/src/socket.rs",
+  "usize::from(short) <= SHORT",
+  "usize::from(short) < SHORT",
+  "shortest_head",
+  "cockpit-page"
+ ],
+ [
+  "an old picture is sent",
+  "adapters/cockpit-page/src/board.rs",
+  "self.newest.insert(place, newest);",
+  "self.newest.entry(place).or_insert(newest);",
+  "showing",
+  "cockpit-page"
+ ],
+ [
+  "no limit on the way",
+  "adapters/cockpit-page/src/board.rs",
+  "seat.on_the_way.len() < ON_THE_WAY",
+  "true",
+  "keep_up",
+  "cockpit-page"
+ ],
+ [
+  "what is shown is still on the way",
+  "adapters/cockpit-page/src/board.rs",
+  "*sent > number",
+  "*sent != number",
+  "keep_up",
+  "cockpit-page"
+ ],
+ [
+  "one that hangs is vouched for",
+  "adapters/cockpit-page/src/board.rs",
+  "newest.is_paused || same.steps != newest.steps",
+  "true",
+  "vouched",
+  "cockpit-page"
+ ],
+ [
+  "never stale",
+  "adapters/cockpit-page/src/board.rs",
+  "now.saturating_duration_since(newest.at) <= STALE",
+  "true",
+  "vouche",
+  "cockpit-page"
+ ],
+ [
+  "a hung step is a new one",
+  "adapters/cockpit-page/src/board.rs",
+  "shows.paused || same.steps != shows.steps",
+  "true",
+  "nobody_vouches",
+  "cockpit-page"
+ ],
+ [
+  "paused is dark",
+  "adapters/cockpit-page/src/board.rs",
+  "shows.paused || same.steps",
+  "same.steps",
+  "while_the_simulator",
+  "cockpit-page"
+ ],
+ [
+  "no whole after dark",
+  "adapters/cockpit-page/src/board.rs",
+  " || before.is_none()",
+  "",
+  "dark_display",
+  "cockpit-page"
+ ],
+ [
+  "a wish for all is not heard",
+  "adapters/cockpit-page/src/board.rs",
+  "            seat.wants_whole = true;\n",
+  "",
+  "whole_one",
+  "cockpit-page"
+ ],
+ [
+  "a wish for all has to wait",
+  "adapters/cockpit-page/src/board.rs",
+  "            seat.on_the_way.clear();\n",
+  "",
+  "at_once",
+  "cockpit-page"
+ ],
+ [
+  "pixels for nobody",
+  "adapters/cockpit-page/src/board.rs",
+  "shows.filter(|_| self.lookers(place) > 0)",
+  "shows",
+  "somebody_sees",
+  "cockpit-page"
+ ],
+ [
+  "the wrong display",
+  "adapters/cockpit-page/src/board.rs",
+  "self.newest.get(&seat.place)",
+  "self.newest.values().next()",
+  "own_display",
+  "cockpit-page"
+ ],
+ [
+  "any size",
+  "adapters/cockpit-page/src/pages.rs",
+  "shows.rgba.len() != bytes",
+  "shows.rgba.is_empty()",
+  "another_size",
+  "cockpit-page"
+ ],
+ [
+  "all of it each time",
+  "adapters/cockpit-page/src/sitting/writing.rs",
+  ".filter(|_| !is_whole)",
+  ".filter(|_| false)",
+  "what_the_deck_shows",
+  "cockpit-page"
+ ],
+ [
+  "the same is sent as nothing",
+  "adapters/cockpit-page/src/sitting/writing.rs",
+  "still(sent, newest, false, word)?;\n            } else",
+  "sent.picture = Some(newest);\n            } else",
+  "looks_the_same",
+  "cockpit-page"
+ ],
+ [
+  "no word of the end",
+  "adapters/cockpit-page/src/sitting/writing.rs",
+  "Next::Close(reason) => word(FromDeck::Closing(reason))?",
+  "Next::Close(_) => {}",
+  "deck_ends",
+  "cockpit-page"
+ ],
+ [
+  "builds on nothing",
+  "adapters/cockpit-page/src/parts.rs",
+  "(number, builds_on), size",
+  "(number, None), size",
+  "picture_before",
+  "cockpit-page"
+ ],
+ [
+  "unchanged pixels have colour",
+  "adapters/cockpit-page/src/parts.rs",
+  "if old == new { [0; 4] } else { sent }",
+  "sent",
+  "left_to_the_page",
+  "cockpit-page"
+ ],
+ [
+  "a part too narrow",
+  "adapters/cockpit-page/src/parts.rs",
+  "right.saturating_sub(left).saturating_add(1)",
+  "right.saturating_sub(left).max(1)",
+  "what_has_changed",
+  "cockpit-page"
+ ],
+ [
+  "more is wrong",
+  "adapters/cockpit-page/src/parts.rs",
+  "(0..changed.len()).rev()",
+  "0..changed.len()",
+  "all_of_it",
+  "cockpit-page"
+ ],
+ [
+  "nothing is let go",
+  "adapters/cockpit-page/src/sitting.rs",
+  "        locked(&shared.hands).let_go(seat);\n",
+  "",
+  "let_go",
+  "cockpit-page"
+ ],
+ [
+  "a finger lifts at the cut",
+  "adapters/cockpit-page/src/hands.rs",
+  "let phase = Phase::Cancelled;",
+  "let phase = Phase::Up;",
+  "let",
+  "cockpit-page"
+ ],
+ [
+  "others let go too",
+  "adapters/cockpit-page/src/hands.rs",
+  "position(|(by, _, _)| *by == seat)",
+  "position(|_| true)",
+  "of_nothing_else",
+  "cockpit-page"
+ ],
+ [
+  "the first that goes releases",
+  "adapters/cockpit-page/src/hands.rs",
+  "                if !by_others(self) {\n",
+  "                if true {\n",
+  "two_pages",
+  "cockpit-page"
+ ],
+ [
+  "two press twice",
+  "adapters/cockpit-page/src/hands.rs",
+  "if !is_down {",
+  "if true {",
+  "two_pages",
+  "cockpit-page"
+ ],
+ [
+  "fingers of all pages are one",
+  "adapters/cockpit-page/src/hands.rs",
+  "            .saturating_mul(FINGERS)\n",
+  "            .saturating_mul(0)\n",
+  "no_two_pages",
+  "cockpit-page"
+ ],
+ [
+  "beside the picture",
+  "adapters/cockpit-page/src/hands.rs",
+  "across.clamp(0.0, width)",
+  "across",
+  "its_edge",
+  "cockpit-page"
+ ],
+ [
+  "turns without end",
+  "adapters/cockpit-page/src/hands.rs",
+  "by.clamp(-MOST_TURNED, MOST_TURNED)",
+  "by",
+  "without_end",
+  "cockpit-page"
+ ],
+ [
+  "a queue without end",
+  "adapters/cockpit-page/src/hands.rs",
+  "self.heard.len() < MOST_WAITING",
+  "true",
+  "queue",
+  "cockpit-page"
+ ],
+ [
+  "a page moves all",
+  "adapters/cockpit-page/src/sitting.rs",
+  "FromCockpit::Hand(hand) if display.has(&hand)",
+  "FromCockpit::Hand(hand) if hand.place.0 < 99",
+  "only_what_is_on_it",
+  "cockpit-page"
+ ],
+ [
+  "a page has every word",
+  "adapters/cockpit-page/src/sitting.rs",
+  "_ => return Err(End::Foreign(\"a page has no word in this\"))",
+  "_ => return Ok(())",
+  "no_word_in",
+  "cockpit-page"
+ ],
+ [
+  "a quiet one stays",
+  "adapters/cockpit-page/src/sitting.rs",
+  "QUIET: Duration = Duration::from_secs(5)",
+  "QUIET: Duration = Duration::from_secs(60)",
+  "says_nothing",
+  "cockpit-page"
+ ],
+ [
+  "a longer word passes",
+  "adapters/cockpit-page/src/sitting.rs",
+  "head.fields().saturating_add(head.rest()) != body.len()",
+  "head.fields().saturating_add(head.rest()) > body.len()",
+  "broken",
+  "cockpit-page"
+ ],
+ [
+  "no limit of calls",
+  "adapters/cockpit-page/src/pages.rs",
+  "before < MOST_CALLS",
+  "before < 1_000",
+  "no_place_for_ever",
+  "cockpit-page"
+ ],
+ [
+  "a call keeps its place",
+  "adapters/cockpit-page/src/pages.rs",
+  "self.0.calls.fetch_sub(1, Ordering::Relaxed);",
+  "",
+  "no_place_for_ever",
+  "cockpit-page"
+ ],
+ [
+  "a name breaks the line",
+  "adapters/cockpit-page/src/deck.rs",
+  "name.replace(char::is_control, \" \")",
+  "name.to_owned()",
+  "learns",
+  "cockpit-page"
+ ],
+ [
+  "another number in the script",
+  "adapters/cockpit-page/src/page.js",
+  "HAND = 71",
+  "HAND = 72",
+  "numbers_of_the_link",
+  "cockpit-page"
+ ],
+ [
+  "a token in the address",
+  "adapters/cockpit-page/src/page.js",
+  "`ws://${location.host}/link`",
+  "`ws://${location.host}/link?token=${kept.token}`",
+  "no_token",
+  "cockpit-page"
+ ],
+ [
+  "no sign of the page",
+  "adapters/cockpit-page/src/request.rs",
+  "img-src data:; ",
+  "",
+  "only_its_own",
+  "cockpit-page"
+ ]
+]
