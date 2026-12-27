@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Fang Luo
 //! The airports of a pack, and the questions they answer.
 
-mod dates;
 #[cfg(test)]
 mod tests;
 mod told;
@@ -15,10 +14,13 @@ use avionics_base::navdata::{
     Airport, AirportMark, Count, Database, Edition, Found, NavDb, NavDbError, NavPoint, PointKind,
     Surface,
 };
-use flightbag_core::AirportDatabase;
 use flightbag_core::airport::AirportRecord;
+use flightbag_core::{AirportDatabase, AuthoritySource};
 
-use dates::Dates;
+use crate::dates::{self, Dates};
+use crate::search::{between, give, has_in_it, nearest_first};
+
+const COVERAGE: &str = "Airports";
 
 /// The airports, runways and radio frequencies of a pack.
 #[derive(Debug, Clone)]
@@ -56,7 +58,11 @@ impl Airports {
         if pack.is_empty() {
             return Err(NavDbError::Unreadable);
         }
-        let dates = Dates::of(pack.records());
+        // Those elsewhere have dates too, but none that ends.
+        let american = pack.records().iter();
+        let american = american.filter(|record| record.authority == AuthoritySource::FaaNasr);
+        let oldest = american.map(|record| record.effective_ymd).min();
+        let dates = oldest.and_then(Dates::beginning);
         Ok(Self { pack, dates })
     }
 
@@ -76,58 +82,10 @@ impl Airports {
         wanted: impl Fn(&AirportRecord) -> bool,
         each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
     ) -> Result<Found, NavDbError> {
-        if !near.is_on_earth() {
-            return Err(NavDbError::NotCovered);
-        }
         let all = self.pack.records().iter().filter(|record| wanted(record));
-        let mut found: Vec<_> = all
-            .map(|record| (told::place(record).distance_nm(near), record))
-            .collect();
-        found.sort_by(|(one, _), (other, _)| one.total_cmp(other));
-        Ok(give(
-            found.into_iter().map(|(_, record)| record),
-            most,
-            each,
-        ))
+        let found = nearest_first(all, near, |record| told::place(record))?;
+        Ok(give(found, told::point, most, each).found())
     }
-}
-
-/// Gives `records` in turn, and says that there may be more than the pack has.
-fn give<'a>(
-    records: impl Iterator<Item = &'a AirportRecord>,
-    most: usize,
-    each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
-) -> Found {
-    let mut count = Count::of(most);
-    count.uncovered();
-    for record in records {
-        let Some(point) = told::point(record) else {
-            count.leave_out();
-            continue;
-        };
-        if count.give(|| each(&point)).is_break() {
-            break;
-        }
-    }
-    count.found()
-}
-
-/// Whether `place` lies between the south-west and north-east corners, which may have the date
-/// line between them.
-fn between(place: LatLon, [south_west, north_east]: [LatLon; 2]) -> bool {
-    let (west, east) = (south_west.lon_deg, north_east.lon_deg);
-    let lon = place.lon_deg;
-    let across = if west <= east {
-        lon >= west && lon <= east
-    } else {
-        lon >= west || lon <= east
-    };
-    across && place.lat_deg >= south_west.lat_deg && place.lat_deg <= north_east.lat_deg
-}
-
-/// Whether `text` has `part` in it, small or large letters alike.
-fn has_in_it(text: &str, part: &str) -> bool {
-    text.to_uppercase().contains(&part.to_uppercase())
 }
 
 impl NavDb for Airports {
@@ -141,8 +99,8 @@ impl NavDb for Airports {
     ) -> Result<Found, NavDbError> {
         let mut count = Count::of(usize::MAX);
         let edition = match &self.dates {
-            Some(dates) => dates.edition(),
-            None => dates::undated(),
+            Some(dates) => dates.edition(COVERAGE),
+            None => dates::undated(COVERAGE),
         };
         // Whoever asked for more than one gets no more either way.
         let _enough = count.give(|| each(&edition));
@@ -234,6 +192,6 @@ impl NavDb for Airports {
             let tier = (one.tier as u8).cmp(&(other.tier as u8));
             tier.then(other.longest_runway_m.total_cmp(&one.longest_runway_m))
         });
-        Ok(give(found.into_iter(), most, each))
+        Ok(give(found.into_iter(), told::point, most, each).found())
     }
 }

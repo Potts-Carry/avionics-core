@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! How long the airports of a pack are good.
+//! How long the data of a pack are good.
 
 use alloc::format;
 use alloc::string::String;
 
 use avionics_base::navdata::{Edition, Holds};
-use flightbag_core::airport::AirportRecord;
-use flightbag_core::{AiracCycle, AuthoritySource};
+use flightbag_core::AiracCycle;
 
-const COVERAGE: &str = "Airports";
+#[cfg(test)]
+mod tests;
+
 const DAY_S: i64 = 86_400;
 const MONTHS: [&str; 12] = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
 
-/// The dates of the oldest American airport in a pack. Those elsewhere have none that ends.
+/// The dates of an American edition, which is good for 28 days.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Dates {
+pub(crate) struct Dates {
     cycle: String,
     effective: String,
     expires: String,
@@ -62,13 +63,9 @@ fn written(utc_s: i64) -> String {
 }
 
 impl Dates {
-    /// Those of `records`. None where nobody can tell: without American airports, or if one
-    /// has a day on which no edition begins.
-    pub(super) fn of(records: &[AirportRecord]) -> Option<Self> {
-        let american = records
-            .iter()
-            .filter(|record| record.authority == AuthoritySource::FaaNasr);
-        let first = days(american.map(|record| record.effective_ymd).min()?);
+    /// Those of the edition that begins on `ymd`. None if none begins on that day.
+    pub(crate) fn beginning(ymd: [u16; 3]) -> Option<Self> {
+        let first = days(ymd);
         // An edition begins in the morning, so the one of a day is in force at its end.
         let cycle = AiracCycle::active_at_unix_seconds((first + 1) * DAY_S - 1);
         let span_utc_s = cycle.effective_unix_seconds();
@@ -85,10 +82,10 @@ impl Dates {
         })
     }
 
-    pub(super) fn edition(&self) -> Edition<'_> {
+    pub(crate) fn edition<'a>(&'a self, coverage: &'a str) -> Edition<'a> {
         Edition {
             holds: Holds::Navigation,
-            coverage: COVERAGE,
+            coverage,
             // bounded: a field with this name, not the iterator.
             cycle: &self.cycle,
             effective: &self.effective,
@@ -100,9 +97,9 @@ impl Dates {
 }
 
 /// The edition of a pack of which nobody can tell how long it is good.
-pub(super) fn undated() -> Edition<'static> {
+pub(crate) fn undated(coverage: &str) -> Edition<'_> {
     Edition {
-        coverage: COVERAGE,
+        coverage,
         ..Edition::default()
     }
 }

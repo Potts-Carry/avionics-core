@@ -16,7 +16,7 @@ use flightbag_core::airport::{
 /// Where the largest of them is.
 pub(super) const NORTH_MEADOW: (f64, f64) = (10.0, -30.0);
 /// The day from which the American ones are good.
-pub(super) const NOVEMBER: [u16; 3] = [2026, 11, 26];
+const NOVEMBER: [u16; 3] = [2026, 11, 26];
 /// How far the first threshold of its longest runway is displaced, metres.
 pub(super) const DISPLACED_M: f32 = 300.0;
 
