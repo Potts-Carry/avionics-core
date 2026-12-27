@@ -7,7 +7,8 @@ use std::{
     future::poll_fn,
     sync::{Arc, Mutex, PoisonError},
     task::{Poll, Waker},
-    time::Duration,
+    thread,
+    time::{Duration, Instant},
 };
 
 use sim_glass::{MapContent, MapDetail, MapProjection, Rect};
@@ -80,6 +81,9 @@ fn bare(maps: &GlassMaps) -> f64 {
 
 /// A tile that was refused is asked for again after a pause, longer each time, and the engine
 /// asks only while it draws. A map nobody moves must fill its hole all the same.
+///
+/// The engine leaves a server that is too busy alone by the clock on the wall, whatever time the
+/// frames tell. So these frames tell that time: thousands could be over before the first pause.
 #[test]
 fn a_still_map_fills_a_hole_once_its_tiles_can_be_had() {
     let gpu = gpu();
@@ -102,11 +106,12 @@ fn a_still_map_fills_a_hole_once_its_tiles_can_be_had() {
         rect: RECT,
     };
     let frame = frame_of(vec![above(RECT, projection, MapDetail::default())]);
-    let mut now = Duration::ZERO;
+    let begun = Instant::now();
     let mut holed = false;
     for _ in 0..FRAMES {
-        now += FRAME;
-        maps.draw(now, &frame, 1.0).expect("the map draws");
+        thread::sleep(FRAME);
+        maps.draw(begun.elapsed(), &frame, 1.0)
+            .expect("the map draws");
         finish_frame(&gpu, &maps);
         if maps.settled() {
             let bare = bare(&maps);
