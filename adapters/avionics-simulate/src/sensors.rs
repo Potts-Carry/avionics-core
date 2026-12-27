@@ -80,17 +80,20 @@ impl Sensors {
         self
     }
 
-    /// The same with receivers to navigate by, which hear the stations of the simulator. Without
-    /// them there are none, and no message of one. They are the deck's own: where the aircraft of
-    /// the simulator has some too, neither knows what the others are tuned to.
+    /// The same with receivers to navigate by, which hear the stations of the simulator, and with
+    /// radios to talk with. Without them there are none, and no message of one. They are the deck's
+    /// own: where the aircraft of the simulator has some too, neither knows what the others are
+    /// tuned to. The simulator tells of no power and no failure of them, so a deck that knows that
+    /// one has no power leaves its message out.
     #[must_use]
     pub fn with_receivers(mut self, fitted: Receivers) -> Self {
         self.receivers = radios::Set::new(fitted);
         self
     }
 
-    /// Tunes a radio to navigate by, or a unit that measures distances, which has a frequency of
-    /// its own and follows no radio by itself. It hears on it at the next step.
+    /// Tunes a radio to navigate by or to talk with, or a unit that measures distances, which has a
+    /// frequency of its own and follows no radio by itself. It hears on it at the next step. A radio to
+    /// talk with takes the channels of 25 and those of 8.33 kHz.
     ///
     /// # Errors
     ///

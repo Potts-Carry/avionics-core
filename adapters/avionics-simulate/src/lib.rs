@@ -18,7 +18,8 @@
 //!
 //! The receivers to navigate by are the deck's own too ([`Sensors::with_receivers`]). They hear the
 //! simulator's stations at the antenna, each on the frequency that [`Sensors::tune`] set. The
-//! simulator tells of no power and no failure of them.
+//! simulator tells of no power and no failure of them. So are the radios to talk with, on which nobody is
+//! heard here.
 //!
 //! The keys and knobs of a deck stand in the cockpit of the simulator as [`Fitted`]. [`Hands`] tells what
 //! was done with them since the step before, in the words of the link to a cockpit.

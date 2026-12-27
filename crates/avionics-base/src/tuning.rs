@@ -107,6 +107,13 @@ impl Channels {
         self.at(khz.div_euclid(MHZ), channel)
     }
 
+    /// Whether `khz` is the name of one of these channels.
+    #[must_use]
+    pub fn has(self, khz: u32) -> bool {
+        let name = i64::from(khz);
+        self.at(name.div_euclid(MHZ), self.below(name)) == khz
+    }
+
     /// The channel in its megahertz on which `khz` is, or the next below.
     fn below(self, khz: i64) -> i64 {
         let within = khz.rem_euclid(MHZ);

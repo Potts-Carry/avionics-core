@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! The receivers that a deck brings along, and the stations of the simulator that they hear.
+//! The radios that a deck brings along, and the stations of the simulator that they hear.
+//!
+//! On a radio to talk with nobody is heard: the simulator has no voices. It keeps its frequencies.
 //!
 //! The simulator tells of a station as soon as its signal is good enough, with its letters, so no
 //! time goes by until they are decoded. Over a range it hears nothing, rather than a range that
@@ -14,7 +16,7 @@ use avionics_base::readings::{
     UnitKind,
 };
 use avionics_base::time::Time;
-use avionics_base::tuning::Tune;
+use avionics_base::tuning::{Channels, Tune};
 use sim_avionics_bay::Readings;
 use sim_navaids::{
     DmeReading, Field, GLIDE_FULL_SCALE_DDM, LOCALIZER_FULL_SCALE_DDM, MarkerSensitivity,
@@ -24,10 +26,8 @@ use sim_navaids::{
 use crate::ranges::within;
 use crate::sensors::instant;
 
-/// The channels to navigate by, in kilohertz.
-const CHANNELS: core::ops::RangeInclusive<u32> = 108_000..=117_950;
-/// From one of them to the next.
-const CHANNEL: usize = 50;
+/// The frequencies that there are for a radio, from the first to the last, in kilohertz.
+const FREQUENCIES: [f64; 2] = [108_000.0, 136_990.0];
 /// What a localizer of the simulator rises to beside its course and holds from there out.
 const CLEARANCE_DDM: f64 = 0.18;
 /// No deflection of the simulator is so many full scales.
@@ -46,8 +46,13 @@ const BETWEEN_TONES: Duration = Duration::from_millis(250);
 
 /// The receivers that a deck brings along. None is tuned at first, and one that is not tuned hears
 /// nothing and has no data.
+///
+/// A deck that names only what it has and takes the rest from the default stays as it is when a kind is
+/// added here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Receivers {
+    /// How many radios to talk with.
+    pub coms: u8,
     /// How many radios to navigate by.
     pub navs: u8,
     /// How many units that measure distances to stations. Each has a frequency of its own.
@@ -63,7 +68,7 @@ pub enum NotSet {
     #[error("no such receiver is fitted")]
     NoReceiver,
     /// It cannot receive that frequency.
-    #[error("the frequency is no channel to navigate by")]
+    #[error("the frequency is no channel of that radio")]
     NoChannel,
     /// A unit that measures distances has no second frequency.
     #[error("the unit has no standby frequency")]
@@ -88,6 +93,7 @@ struct Lamps {
 /// The receivers with their settings.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub(crate) struct Set {
+    coms: Vec<Tuned>,
     navs: Vec<Tuned>,
     dmes: Vec<Tuned>,
     markers: Option<Lamps>,
@@ -105,6 +111,7 @@ pub(crate) struct Said {
 impl Set {
     pub(crate) fn new(fitted: Receivers) -> Self {
         Self {
+            coms: vec![Tuned::default(); usize::from(fitted.coms)],
             navs: vec![Tuned::default(); usize::from(fitted.navs)],
             dmes: vec![Tuned::default(); usize::from(fitted.dmes)],
             markers: fitted.markers.map(|sensitivity| Lamps {
@@ -116,9 +123,11 @@ impl Set {
 
     /// Tunes a receiver as a deck asks, both frequencies or none.
     pub(crate) fn tune(&mut self, tune: &Tune) -> Result<(), NotSet> {
-        let receivers = match tune.radio.kind {
-            UnitKind::Nav => &mut self.navs,
-            UnitKind::Dme => &mut self.dmes,
+        let (receivers, channels) = match tune.radio.kind {
+            // Those 25 kHz apart are among them.
+            UnitKind::Com => (&mut self.coms, Channels::COM_833),
+            UnitKind::Nav => (&mut self.navs, Channels::NAV),
+            UnitKind::Dme => (&mut self.dmes, Channels::NAV),
             _ => return Err(NotSet::NoReceiver),
         };
         let index = usize::from(tune.radio.number).checked_sub(1);
@@ -127,6 +136,7 @@ impl Set {
         if tune.radio.kind == UnitKind::Dme && tune.standby.is_some() {
             return Err(NotSet::NoStandby);
         }
+        let channel = |asked| channel(asked, channels);
         let active = tune.active.map(channel).transpose()?;
         let standby = tune.standby.map(channel).transpose()?;
         receiver.active = active.or(receiver.active);
@@ -145,13 +155,18 @@ impl Set {
     pub(crate) fn hear(&mut self, readings: &Readings<'_>) -> Said {
         let at = instant(readings.antenna.at);
         let mut said = Said::default();
+        for (kind, radios) in [(UnitKind::Com, &self.coms), (UnitKind::Nav, &self.navs)] {
+            let radios = (1..=u8::MAX).zip(radios);
+            let radios = radios.map(|(number, radio)| {
+                let radio = Radio {
+                    active: khz(radio.active),
+                    standby: khz(radio.standby),
+                };
+                Message::measured(at, kind, number, radio)
+            });
+            said.radios.extend(radios);
+        }
         for (number, nav) in (1..=u8::MAX).zip(&mut self.navs) {
-            let radio = Radio {
-                active: khz(nav.active),
-                standby: khz(nav.standby),
-            };
-            let radio = Message::measured(at, UnitKind::Nav, number, radio);
-            said.radios.push(radio);
             let signal = Message::measured(at, UnitKind::Nav, number, nav.signal(readings));
             said.signals.push(signal);
         }
@@ -285,17 +300,17 @@ impl Lamps {
     }
 }
 
-/// The channel that is `asked` for.
-fn channel(asked: Kilohertz) -> Result<u32, NotSet> {
-    let mut channels = CHANNELS.step_by(CHANNEL);
-    let channel = channels.find(|channel| Kilohertz(f64::from(*channel)) == asked);
-    channel.ok_or(NotSet::NoChannel)
+/// The one of the `channels` that is `asked` for.
+fn channel(asked: Kilohertz, channels: Channels) -> Result<u32, NotSet> {
+    let khz = asked.0 as u32;
+    let is_one = f64::from(khz) == asked.0 && channels.has(khz);
+    is_one.then_some(khz).ok_or(NotSet::NoChannel)
 }
 
 fn khz(channel: Option<u32>) -> Reading<Kilohertz> {
-    let (first, last) = CHANNELS.into_inner();
+    let [first, last] = FREQUENCIES;
     channel.map_or(Reading::no_data(), |khz| {
-        within(f64::from(khz), f64::from(first), f64::from(last))
+        within(f64::from(khz), first, last)
     })
 }
 
