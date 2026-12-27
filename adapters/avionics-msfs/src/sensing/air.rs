@@ -22,7 +22,7 @@ use crate::record::{Condition, Record};
 pub(super) fn mach(record: &Record, range: Range<Mach>) -> Reading<Mach> {
     let conditions =
         [names::AIRSPEED_FAILS, names::ALTITUDE_FAILS].map(|name| record.condition(name));
-    if conditions.contains(&Condition::Failed) {
+    if conditions == [Condition::Failed; 2] {
         return reading(Condition::Failed, None, range);
     }
     let told = record
