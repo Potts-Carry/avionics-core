@@ -16,8 +16,10 @@
 //! cannot be taken out of a [`Frame`](simulator::Frame) or a [`Record`], and neither prints it.
 //! The unit has no lag, no drift and no error in a turn: that is assumed.
 //!
-//! **The radios are all that is written.** [`Msfs::tune`] sends what a deck asks for once. Whether a
-//! radio took it, the next records tell, and nothing else says so.
+//! **The radios and the transponder are all that is written.** [`Msfs::tune`] and [`Msfs::squawk`]
+//! send what a deck asks for once. Whether it was taken, the next records tell, and nothing else
+//! says so. The simulator takes no mode of the transponder. **No deck shows the code that is read
+//! yet**: in which unit the simulator tells it was not seen, and another could be a wrong code.
 //!
 //! With the feature `stand-in` there is a stand-in for the way and the simulator behind it, for the
 //! tests of a program.
@@ -70,12 +72,13 @@ mod stand_in;
 mod standstill;
 #[cfg(test)]
 mod tests;
+mod transponder;
 mod tuning;
 mod wire;
 
 #[cfg(any(test, feature = "connection"))]
 pub use connection::{Connection, Heard};
-pub use error::{TuneError, WireError};
+pub use error::{SquawkError, TuneError, WireError};
 pub use installation::{AttitudeUnit, EngineSensors, Installation, Powerplant, Ranges, Resolution};
 pub use line::Broken;
 #[cfg(any(test, feature = "connection"))]

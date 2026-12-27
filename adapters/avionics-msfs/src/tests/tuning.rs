@@ -20,14 +20,14 @@ fn tune(kind: UnitKind, number: u8, active: Option<f64>, standby: Option<f64>) -
 }
 
 /// The two, and the instant of the last turn.
-struct Both {
-    stand_in: StandIn,
-    msfs: Msfs<Way>,
-    now: Instant,
+pub(super) struct Both {
+    pub(super) stand_in: StandIn,
+    pub(super) msfs: Msfs<Way>,
+    pub(super) now: Instant,
 }
 
 impl Both {
-    fn start(fitted: Installation) -> Self {
+    pub(super) fn start(fitted: Installation) -> Self {
         let stand_in = StandIn::start();
         Self {
             msfs: Msfs::open(stand_in.way(), fitted),
@@ -36,13 +36,13 @@ impl Both {
         }
     }
 
-    fn flying() -> Self {
+    pub(super) fn flying() -> Self {
         let mut both = Self::start(installation());
         assert_eq!(both.frame(), Simulation::Flies);
         both
     }
 
-    fn frame(&mut self) -> Simulation {
+    pub(super) fn frame(&mut self) -> Simulation {
         self.stand_in.fly(0.02);
         self.stand_in.send();
         self.msfs.turn_blocking(self.now).unwrap().simulation
@@ -52,11 +52,16 @@ impl Both {
         self.msfs.tune(asked, self.now)
     }
 
-    /// What the first radio to talk with shows in the next frame.
-    fn com_1(&mut self) -> [f64; 2] {
+    /// What the next frame tells.
+    pub(super) fn record(&mut self) -> Record {
         self.stand_in.fly(0.02);
         self.stand_in.send();
-        let record = self.msfs.turn_blocking(self.now).unwrap().record.unwrap();
+        self.msfs.turn_blocking(self.now).unwrap().record.unwrap()
+    }
+
+    /// What the first radio to talk with shows in the next frame.
+    fn com_1(&mut self) -> [f64; 2] {
+        let record = self.record();
         let sensed = Sensors::new(installation()).sense_at(&record, AT);
         let radio = sensed.readings().radios[0].read_at(AT);
         [radio.active, radio.standby].map(|khz| khz.valid().unwrap().0)
@@ -117,7 +122,11 @@ fn every_radio_has_its_own_events() {
         "NAV2_STBY_SET_HZ",
     ];
     assert_eq!(names, expected);
-    assert_eq!(installation().wanted().events, expected);
+    let fitted = Installation {
+        transponder: false,
+        ..installation()
+    };
+    assert_eq!(fitted.wanted().events, expected);
 }
 
 #[test]
@@ -144,6 +153,7 @@ fn a_radio_that_is_not_fitted_is_not_tuned() {
     let fitted = Installation {
         coms: 1,
         navs: 0,
+        transponder: false,
         ..installation()
     };
     let named = ["COM_RADIO_SET_HZ", "COM_STBY_RADIO_SET_HZ"];

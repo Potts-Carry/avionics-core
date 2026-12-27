@@ -5,16 +5,17 @@
 use std::time::{Duration, Instant};
 
 use avionics_base::step::{Event, Events, Pacer, Steps};
+use avionics_base::transponder::Squawk;
 use avionics_base::tuning::Tune;
 
-use crate::error::TuneError;
+use crate::error::{SquawkError, TuneError};
 use crate::installation::Installation;
 use crate::moments::{Flown, Went};
 use crate::names;
 use crate::record::Record;
 use crate::simulator::{Frame, Heard, Simulator};
 use crate::standstill::{Frames, LATE};
-use crate::tuning;
+use crate::{transponder, tuning};
 
 /// The longest wait for a frame.
 pub const PATIENCE: Duration = Duration::from_millis(20);
@@ -202,14 +203,37 @@ impl<S: Simulator> Msfs<S> {
     /// When the simulation neither flies nor is paused, or there is no such radio or no such frequency:
     /// then nothing is sent. Also when the connection breaks. Nothing of it is sent later.
     pub fn tune(&mut self, tune: &Tune, now: Instant) -> Result<(), TuneError> {
-        let simulation = self.simulation(now);
-        if !matches!(simulation, Simulation::Flies | Simulation::Paused) {
+        if !self.has_flight(now) {
             return Err(TuneError::NoFlight);
         }
         for event in tuning::events(tune, &self.fitted)? {
             self.way.send(event)?;
         }
         Ok(())
+    }
+
+    /// Sends the code and the identification that `squawk` asks for, once. It is `now` as this begins.
+    /// Whether the transponder has taken them the next records tell.
+    ///
+    /// # Errors
+    ///
+    /// When the simulation neither flies nor is paused, there is no such transponder, or a mode is asked
+    /// for, which the simulator does not take: then nothing is sent. Also when the connection
+    /// breaks. Nothing of it is sent later.
+    pub fn squawk(&mut self, squawk: &Squawk, now: Instant) -> Result<(), SquawkError> {
+        if !self.has_flight(now) {
+            return Err(SquawkError::NoFlight);
+        }
+        for event in transponder::events(squawk, &self.fitted)? {
+            self.way.send(event)?;
+        }
+        Ok(())
+    }
+
+    /// Somebody flies, if only in a pause.
+    fn has_flight(&self, now: Instant) -> bool {
+        let simulation = self.simulation(now);
+        matches!(simulation, Simulation::Flies | Simulation::Paused)
     }
 
     fn take(&mut self, frame: &Frame, now: Instant, turn: &mut Turn) {
