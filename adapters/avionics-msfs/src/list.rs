@@ -55,6 +55,24 @@ impl List {
         read
     }
 
+    /// Reads `count` values that come without numbers, in the order of the list: so the
+    /// simulator tells of the aircraft around, for whom numbers cannot be asked. Nothing is
+    /// read when they are not as many as were asked for, as nobody knows then which is which.
+    #[cfg(any(test, feature = "connection"))]
+    #[must_use]
+    pub fn read_in_order(&self, count: u32, values: &[u8]) -> Values {
+        let mut reader = Reader(values);
+        let mut read = Values::default();
+        if usize::try_from(count) == Ok(self.0.len()) {
+            for (name, _, kind) in &self.0 {
+                if read.take(&mut reader, name, *kind).is_none() {
+                    break;
+                }
+            }
+        }
+        read
+    }
+
     /// Reads `count` numbers in the order of the list, each as it came, be it infinite or none. What
     /// the simulator left out is `None`, and so is what follows something that cannot be read.
     pub(crate) fn read_numbers(&self, count: u32, values: &[u8]) -> Vec<Option<f64>> {

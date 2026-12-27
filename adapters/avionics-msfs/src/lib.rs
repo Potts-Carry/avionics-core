@@ -94,4 +94,4 @@ pub use simulator::Simulator;
 pub use stand_in::{StandIn, Way};
 pub use standstill::{FLIES_ON, Frames, LATE, STANDS_STILL};
 #[cfg(any(test, feature = "connection"))]
-pub use wire::{Data, HIGHEST, Inbox, Kind, Message, Order, Period};
+pub use wire::{BELOW, Data, HIGHEST, Inbox, Kind, Message, Order, Period};

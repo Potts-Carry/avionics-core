@@ -46,3 +46,25 @@ fn nothing_is_read_behind_what_cannot_be_read() {
     // More are told of than came.
     assert_eq!(list().read(u32::MAX, &[]).number("A"), None);
 }
+
+#[test]
+fn values_without_numbers_are_read_in_the_order_of_the_list_or_not_at_all() {
+    // As the simulator tells of an aircraft around: no number stands before a value.
+    let bytes = [
+        &number(0, 5.0)[4..],
+        &number(0, 1.0)[4..],
+        &word(0, b"N1")[4..],
+    ]
+    .concat();
+    let values = list().read_in_order(3, &bytes);
+    assert_eq!(values.number("A"), Some(5.0));
+    assert!(values.flag("B"));
+    assert_eq!(values.word("TITLE"), Some("N1"));
+    for count in [2, 4] {
+        let values = list().read_in_order(count, &bytes);
+        assert_eq!(values.number("A"), None, "{count} of 3");
+    }
+    // What was cut off is missing.
+    let values = list().read_in_order(3, &bytes[..12]);
+    assert_eq!((values.number("A"), values.number("B")), (Some(5.0), None));
+}
