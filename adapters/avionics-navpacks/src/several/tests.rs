@@ -428,6 +428,30 @@ fn airspaces_airways_and_obstacles_share_one_limit() {
 }
 
 #[test]
+fn what_one_of_them_has_all_have() {
+    let ground = Made {
+        has_terrain: true,
+        ..Made::default()
+    };
+    assert!(of([Made::default(), ground]).has(Database::Terrain));
+    assert!(!of([Made::default()]).has(Database::Terrain));
+}
+
+#[test]
+fn nobody_is_asked_once_the_deck_has_enough() {
+    let made = || Made {
+        obstacles: 2,
+        ..Made::default()
+    };
+    let mut given = 0;
+    let found = of([made(), made()]).obstacles(HERE, 9.0, 9, &mut |_| {
+        given += 1;
+        ControlFlow::Break(())
+    });
+    assert_eq!((given, found.unwrap().ended), (1, Ended::Enough));
+}
+
+#[test]
 fn of_two_localizers_the_nearer_one_is_meant() {
     let with = |north_deg: Option<f64>| Made {
         localizer: north_deg.map(|deg| LatLon::new(HERE.lat_deg + deg, HERE.lon_deg)),

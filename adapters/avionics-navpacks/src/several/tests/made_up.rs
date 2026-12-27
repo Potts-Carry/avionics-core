@@ -10,8 +10,8 @@ use avionics_base::legs::{Code, Given, Leg};
 use avionics_base::memory::Ident;
 use avionics_base::navdata::{
     Airport, AirportFrequency, Airspace, AirspaceClass, AirspaceId, AirwayLeg, AirwayLevel,
-    ApproachGuidance, Count, Found, FrequencyUse, NavDb, NavDbError, NavPoint, Obstacle, PointKind,
-    ProcedureHead, ProcedureKind, ProcedureLeg, Site, Usage,
+    ApproachGuidance, Count, Database, Found, FrequencyUse, NavDb, NavDbError, NavPoint, Obstacle,
+    PointKind, ProcedureHead, ProcedureKind, ProcedureLeg, Site, Usage,
 };
 
 /// Where the tests are, in the middle of an ocean.
@@ -39,6 +39,8 @@ pub(super) struct Made {
     pub(super) edition: u32,
     pub(super) airways: Vec<[&'static str; 3]>,
     pub(super) obstacles: usize,
+    /// It has the ground as well.
+    pub(super) has_terrain: bool,
 }
 
 impl Made {
@@ -64,6 +66,13 @@ impl Made {
 }
 
 impl NavDb for Made {
+    fn has(&self, database: Database) -> bool {
+        match database {
+            Database::Terrain => self.has_terrain,
+            _ => true,
+        }
+    }
+
     fn airport(&self, ident: &str, take: &mut dyn FnMut(&Airport<'_>)) -> Result<bool, NavDbError> {
         self.whole()?;
         let is_it = |point: &&NavPoint| point.kind == PointKind::Airport && point.ident == ident;

@@ -1,0 +1,242 @@
+[
+ [
+  "absent counts as nothing",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "            errors.is_open = true;\n",
+  "            errors.is_open = false;\n",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "missing is a failure",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "let is_other = matches!(error, NavDbError::Missing | NavDbError::OtherEdition);",
+  "let is_other = false;",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "the first error",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "weight(worst) < weight(error)",
+  "weight(worst) > weight(error)",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "covered all the same",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "            self.count.uncovered();\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "nothing left out",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "            self.count.leave_out();\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "an error silences",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "if !self.has_answer {",
+  "if !self.has_answer || self.errors.is_open {",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "one name is one point",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  ".any(|(.., at)| at.distance_nm(point.at) < SAME_NM)",
+  ".any(|_| true)",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "the kind does not count",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "let key = (&point.ident, point.kind);",
+  "let key = (&point.ident, PointKind::Fix);",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "twice",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "if !known.has(point(found)) {",
+  "if true {",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "not one more",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "most.saturating_add(1)",
+  "most",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "nothing learnt",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "        known.learn(list.iter().map(&point));\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "an empty one first",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "one.is_none().cmp(&other.is_none())",
+  "other.is_none().cmp(&one.is_none())",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "the last before the first",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "order(point(one), point(other))",
+  "order(point(other), point(one))",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "goes on after enough",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "        if count.give(|| each(&next)).is_break() {\n            break;\n        }",
+  "        let _more = count.give(|| each(&next));",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "asks on at the limit",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "        if count.found().ended != Ended::All {\n            break;\n        }\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "procedures of all",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "if is_given || ended != Ended::All {",
+  "if ended != Ended::All {",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "no such thing in spite of a failure",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "if has_answer && !errors.is_open {",
+  "if has_answer {",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "a sequence from two",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "        if is_given {\n            return Ok(Some(answer));\n        }\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "within one twice is one",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "let is_new = !self.before.contains(&key);",
+  "let is_new = !self.before.contains(&key) && !self.now.contains(&key);",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "none given before",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "        self.before.append(&mut self.now);\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "towers last",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "other.towered.cmp(&one.towered)",
+  "one.towered.cmp(&other.towered)",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "short runways first",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "runway(other).total_cmp(&runway(one))",
+  "runway(one).total_cmp(&runway(other))",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "any kind first",
+  "adapters/avionics-navpacks/src/several/merge.rs",
+  "let kind = one.kind.cmp(&other.kind);",
+  "let kind = Ordering::Equal;",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "no approach from another",
+  "adapters/avionics-navpacks/src/several.rs",
+  "let instrument = self.has_approach(&mark.point.ident);",
+  "let instrument = None;",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "an approach unknown is none",
+  "adapters/avionics-navpacks/src/several.rs",
+  "        let found = searched.ok()?;",
+  "        let Ok(found) = searched else { return Some(false) };",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "the first localizer",
+  "adapters/avionics-navpacks/src/several.rs",
+  "nearest = found.filter(is_nearer).or(nearest);",
+  "nearest = nearest.or(found);",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "one way of an airway",
+  "adapters/avionics-navpacks/src/several.rs",
+  "            ends.sort();\n",
+  "",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "floors do not count",
+  "adapters/avionics-navpacks/src/several.rs",
+  "[space.floor_ft, space.ceiling_ft]",
+  "[0.0, space.ceiling_ft]",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "has all",
+  "adapters/avionics-navpacks/src/several.rs",
+  "merge::present(&self.parts).any(|part| part.has(database))",
+  "merge::present(&self.parts).all(|part| part.has(database))",
+  "several",
+  "avionics-navpacks"
+ ],
+ [
+  "which one failed",
+  "adapters/avionics-navpacks/src/several.rs",
+  "Some((at, *part.as_ref().err()?))",
+  "Some((at.min(0), *part.as_ref().err()?))",
+  "several",
+  "avionics-navpacks"
+ ]
+]
