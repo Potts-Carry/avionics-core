@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "avionics-navpacks"
+description = "Navigation data from the packs of a flight bag, as the avionics ask for it"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
+flightbag-airports = { workspace = true }
+flightbag-core = { workspace = true }
+
+[lints]
+workspace = true

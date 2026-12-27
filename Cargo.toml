@@ -4,6 +4,7 @@
 resolver = "3"
 members = [
     "adapters/avionics-msfs",
+    "adapters/avionics-navpacks",
     "adapters/avionics-record",
     "adapters/avionics-simulate",
     "adapters/avionics-variation",
@@ -61,6 +62,10 @@ sim-transponder = { git = "https://github.com/SokolySystems/Simulate", rev = "aa
 # The revision that the simulator names, or there are two models of the field.
 world-core = { git = "https://github.com/SokolySystems/world", rev = "b7f18d2f09064624efe98d81517c636bdab50427" }
 world-geomag = { git = "https://github.com/SokolySystems/world", rev = "b7f18d2f09064624efe98d81517c636bdab50427" }
+
+# The revision that the simulator names, or there are two lists of airports.
+flightbag-airports = { git = "https://github.com/SokolySystems/Flightbag", rev = "d9b437c099a6efa747bb49ab52b145a4c646f23c", default-features = false }
+flightbag-core = { git = "https://github.com/SokolySystems/Flightbag", rev = "d9b437c099a6efa747bb49ab52b145a4c646f23c", default-features = false }
 
 indicate-instrument-glyphs = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
 indicate-instrument-scene = { git = "https://github.com/SokolySystems/Indicate", rev = "2d16c8e8f56be723b4d5df51b1c5c14d245de57b" }
