@@ -12,11 +12,11 @@ use avionics_base::navdata::{
 use flightbag_core::AirportDatabase;
 use flightbag_core::airport::AirportRecord;
 
-use super::{Airports, dates::Dates, told};
+use super::{Airports, told};
 
 mod made_up;
 
-use made_up::{DISPLACED_M, NORTH_MEADOW, NOVEMBER, records};
+use made_up::{DISPLACED_M, NORTH_MEADOW, records};
 
 const HERE: LatLon = LatLon::new(NORTH_MEADOW.0, NORTH_MEADOW.1);
 const FEET_IN_NM: f64 = 6_076.12;
@@ -227,34 +227,23 @@ fn lights_are_told_only_where_they_are_published() {
 }
 
 #[test]
-fn the_edition_ends_28_days_after_it_begins() {
+fn the_oldest_airport_says_how_long_the_pack_is_good() {
     let mut records = records();
-    records.truncate(2);
-    let mut of = |days: [[u16; 3]; 2]| {
-        for (record, day) in records.iter_mut().zip(days) {
-            record.effective_ymd = day;
-        }
-        Dates::of(&records)
-    };
-    let dates = of([NOVEMBER, NOVEMBER]).unwrap();
-    let edition = dates.edition();
-    assert_eq!(edition.cycle, "2612");
-    assert_eq!(edition.effective, "26-NOV-2026");
-    assert_eq!(edition.expires, "24-DEC-2026");
-    // 09:01 of that day in universal time.
-    assert_eq!(edition.effective_utc_s, Some(1_795_683_660));
-    let end = 1_795_683_660.0 + 28.0 * 86_400.0;
-    assert!(!edition.expired(end - 1.0));
-    assert!(edition.expired(end));
-    // The oldest counts.
-    assert_eq!(
-        of([NOVEMBER, [2026, 1, 22]]).unwrap().edition().cycle,
-        "2601"
-    );
-    let leap = of([NOVEMBER, [2024, 2, 22]]).unwrap();
-    assert_eq!(leap.edition().expires, "21-MAR-2024");
-    // No edition begins on that day.
-    assert_eq!(of([NOVEMBER, [2026, 1, 23]]), None);
+    for (day, cycle) in [
+        ([2026, 1, 22], "2601"),
+        // No edition begins on that day.
+        ([2026, 1, 23], ""),
+    ] {
+        records[1].effective_ymd = day;
+        let airports = Airports::read(&packed(records.clone())).unwrap();
+        let mut told = None;
+        let asked = airports.editions(&mut |edition| {
+            told = Some((edition.cycle.to_string(), edition.is_undated()));
+            ControlFlow::Continue(())
+        });
+        assert!(asked.is_ok());
+        assert_eq!(told, Some((cycle.to_string(), cycle.is_empty())));
+    }
 }
 
 #[test]
