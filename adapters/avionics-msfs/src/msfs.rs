@@ -246,7 +246,7 @@ impl<S: Simulator> Msfs<S> {
     /// A frame of use came at `now`.
     fn tell(&mut self, simulation: Simulation, now: Instant) {
         self.told = Some((simulation, now));
-        self.frames.hear(now, simulation != Simulation::NoFlight);
+        self.frames.hear(now, true);
     }
 
     /// Whether the simulator's clock is seen to go on without a frame: it flies, and nothing is
