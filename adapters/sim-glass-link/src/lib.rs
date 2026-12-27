@@ -14,14 +14,19 @@
 //! and in what form, is the [`Protocol`] both ends must have in common. [`search`] finds
 //! hosts of every panel and says which each has, so one device can show whichever runs.
 //!
-//! The link has no secrets and no encryption: it belongs on a network whose devices may all
-//! see and work the simulated aircraft.
+//! A station is let in only when its crew has given the [code](glass_pairing::Code) that the host
+//! shows; after that it is known by a [token](glass_pairing::Token), as long as the host runs. The
+//! rules are those of [`glass_pairing`]. What a host is called and which panel it has is told to
+//! everybody who [looks](search).
+//!
+//! There is **no encryption**: whoever listens on the network sees the state, the code and the token.
 
 mod change;
 mod error;
 mod files;
 mod greeting;
 mod host;
+mod pass;
 mod protocol;
 mod search;
 mod station;
@@ -32,6 +37,7 @@ mod wire;
 pub use error::LinkError;
 pub use files::{Fetched, FileHead};
 pub use host::{DEFAULT_PORT, Heard, Host, Reach};
+pub use pass::Pass;
 pub use protocol::Protocol;
 pub use search::{Found, search};
 pub use station::Station;

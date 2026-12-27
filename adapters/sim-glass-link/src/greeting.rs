@@ -19,7 +19,12 @@
 //! two bytes, and its body. One that the reader does not know is passed over. So whoever adds a
 //! field that the other end must understand raises the number of the panel's form too.
 
+use std::fmt;
+
+use glass_pairing::Token;
+
 use crate::error::LinkError;
+use crate::pass::{Pass, Refusal};
 use crate::protocol::{Protocol, Spoken};
 
 const MARK: [u8; 8] = *b"GLASSLK2";
@@ -33,6 +38,12 @@ pub(crate) const LONGEST: usize = 8 + 1 + 4 + 1 + LONGEST_NAME + 4 + LONGEST_TAI
 /// What the host calls itself, in UTF-8. This list holds every kind of field there has been;
 /// a number in it is never used again.
 const HOST_NAME: u16 = 1;
+/// The code that the crew has typed at a station, in UTF-8.
+const CODE: u16 = 2;
+/// What a station is known by, in letters: it shows it, and the host gives it one.
+const TOKEN: u16 = 3;
+/// Why the host does not let the station in, a [`Refusal`].
+const REFUSED: u16 = 4;
 
 /// Why an end greets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,12 +58,22 @@ pub(crate) enum Purpose {
 }
 
 /// A greeting. Its tail is looked at only when the head fits.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct Greeting {
     pub purpose: Purpose,
     /// The panel. Its name is empty and its number 0 for one that only looks.
     pub panel: Spoken,
     tail: Vec<u8>,
+}
+
+/// The tail may have a code or a token in it, so it is not told.
+impl fmt::Debug for Greeting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Greeting")
+            .field("purpose", &self.purpose)
+            .field("panel", &self.panel)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Greeting {
@@ -69,19 +90,31 @@ impl Greeting {
         }
     }
 
-    /// Of a station that shows the panel of `protocol`.
-    pub(crate) fn shows(protocol: Protocol) -> Result<Self, LinkError> {
-        Self::sound(Purpose::Shows, protocol.spoken(), Vec::new())
+    /// Of a station that shows the panel of `protocol` and is to be let in with `pass`.
+    pub(crate) fn shows(protocol: Protocol, pass: &Pass) -> Result<Self, LinkError> {
+        let mut tail = Vec::new();
+        match pass {
+            Pass::Nothing => {}
+            Pass::Code(code) => add(&mut tail, CODE, code.as_bytes())?,
+            Pass::Token(token) => add(&mut tail, TOKEN, token.letters().as_bytes())?,
+        }
+        Self::sound(Purpose::Shows, protocol.spoken(), tail)
     }
 
     /// Of a host called `name` that has the panel of `protocol`.
     pub(crate) fn has(protocol: Protocol, name: &str) -> Result<Self, LinkError> {
-        let too_long = |_| LinkError::Unfit("the name of the host is too long");
-        let length = u16::try_from(name.len()).map_err(too_long)?;
-        let mut tail = HOST_NAME.to_le_bytes().to_vec();
-        tail.extend(length.to_le_bytes());
-        tail.extend(name.as_bytes());
+        let mut tail = Vec::new();
+        add(&mut tail, HOST_NAME, name.as_bytes())?;
         Self::sound(Purpose::Has, protocol.spoken(), tail)
+    }
+
+    /// The same greeting of a host, with what comes of the pass of a station.
+    pub(crate) fn with(mut self, admitted: Result<&Token, Refusal>) -> Result<Self, LinkError> {
+        match admitted {
+            Ok(token) => add(&mut self.tail, TOKEN, token.letters().as_bytes())?,
+            Err(refusal) => add(&mut self.tail, REFUSED, &refusal.bytes())?,
+        }
+        Self::sound(self.purpose, self.panel, self.tail)
     }
 
     fn sound(purpose: Purpose, panel: Spoken, tail: Vec<u8>) -> Result<Self, LinkError> {
@@ -147,6 +180,33 @@ impl Greeting {
         name.map_or(Ok(String::new()), |(_, body)| text(body))
     }
 
+    /// What the station has to be let in with. A token that is none is as good as nothing.
+    pub(crate) fn pass(&self) -> Result<Pass, LinkError> {
+        if let Some(code) = self.field(CODE)? {
+            return Ok(Pass::Code(text(code)?));
+        }
+        let token = self.field(TOKEN)?.map(text).transpose()?;
+        let token = token.and_then(|token| Token::of(&token));
+        Ok(token.map_or(Pass::Nothing, Pass::Token))
+    }
+
+    /// What the host has given the station to be known by.
+    pub(crate) fn admitted(&self) -> Result<Token, LinkError> {
+        if let Some(refusal) = self.field(REFUSED)? {
+            return Err(Refusal::read(refusal).error());
+        }
+        let token = self.field(TOKEN)?.map(text).transpose()?;
+        let token = token.and_then(|token| Token::of(&token));
+        // A host from before the codes gives none.
+        token.ok_or(LinkError::Older)
+    }
+
+    fn field(&self, wanted: u16) -> Result<Option<&[u8]>, LinkError> {
+        let fields = self.fields()?;
+        let found = fields.into_iter().find(|(kind, _)| *kind == wanted);
+        Ok(found.map(|(_, body)| body))
+    }
+
     /// The fields of the tail, also those that nobody here knows.
     pub(crate) fn fields(&self) -> Result<Vec<(u16, &[u8])>, LinkError> {
         let mut fields: Vec<(u16, &[u8])> = Vec::new();
@@ -162,6 +222,16 @@ impl Greeting {
         }
         Ok(fields)
     }
+}
+
+/// Puts a field at the end of a tail.
+fn add(tail: &mut Vec<u8>, kind: u16, body: &[u8]) -> Result<(), LinkError> {
+    let too_long = |_| LinkError::Unfit("a greeting is too long");
+    let length = u16::try_from(body.len()).map_err(too_long)?;
+    tail.extend(kind.to_le_bytes());
+    tail.extend(length.to_le_bytes());
+    tail.extend(body);
+    Ok(())
 }
 
 /// Whether the greeting `bytes` is of a station of an older version.

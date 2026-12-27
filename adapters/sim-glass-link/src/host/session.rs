@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::net::{IpAddr, Shutdown, TcpStream};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
 use tracing::warn;
@@ -16,6 +16,7 @@ use crate::change;
 use crate::error::LinkError;
 use crate::files::{FileHead, Offered, Reading};
 use crate::greeting::{self, Greeting, Purpose};
+use crate::pass::{self, Refusal};
 use crate::wire::{self, Kind, TO_HOST, TO_STATION, Wanted};
 
 /// A station says something at least every second; one this quiet is gone.
@@ -66,14 +67,37 @@ impl Session {
             return Err(LinkError::Older);
         }
         let hello = Greeting::read(&hello)?;
+        let mut answer = |welcome: &Greeting| -> Result<(), LinkError> {
+            Ok(wire::write(
+                &mut stream,
+                Kind::Welcome,
+                &[&welcome.bytes()],
+            )?)
+        };
+        let fits = match hello.purpose {
+            Purpose::Looks => {
+                answer(&shared.welcome)?;
+                return Ok(None);
+            }
+            Purpose::Shows => shared.protocol.check(&hello.panel),
+            Purpose::Has => Err(LinkError::Foreign("a host greets a host")),
+        };
         // One that is turned away is told first what there is.
-        wire::write(&mut stream, Kind::Welcome, &[&shared.welcome])?;
-        match hello.purpose {
-            Purpose::Looks => return Ok(None),
-            Purpose::Shows => shared.protocol.check(&hello.panel)?,
-            Purpose::Has => return Err(LinkError::Foreign("a host greets a host")),
-        }
-        hello.fields()?;
+        let pass = match fits.and_then(|()| hello.pass()) {
+            Ok(pass) => pass,
+            Err(error) => {
+                answer(&shared.welcome)?;
+                return Err(error);
+            }
+        };
+        let admitted = pass::admit(&mut locked(&shared.pairing), &pass, Instant::now());
+        answer(
+            &shared
+                .welcome
+                .clone()
+                .with(admitted.as_ref().map_err(|why| *why))?,
+        )?;
+        admitted.map_err(Refusal::error)?;
         Ok(Some(Self {
             number: shared.next.fetch_add(1, Ordering::Relaxed),
             near: is_near(stream.peer_addr()?.ip(), stream.local_addr()?.ip()),

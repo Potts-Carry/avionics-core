@@ -43,6 +43,18 @@ pub enum LinkError {
     /// What this end calls itself or its panel cannot be said in a greeting.
     #[error("this end cannot greet: {0}")]
     Unfit(&'static str),
+    /// The host lets in only devices that have given its code, which it shows now.
+    #[error("the simulator shows a code, which has to be given here first")]
+    NotPaired,
+    /// That was not the code of the host.
+    #[error("that is not the code that the simulator shows")]
+    WrongCode,
+    /// After too many wrong codes the host looks at none for so long.
+    #[error("too many wrong codes: the simulator takes none for {} s", .0.as_secs())]
+    Paused(std::time::Duration),
+    /// The host has no code, so it lets nobody in.
+    #[error("the simulator lets no device in")]
+    Closed,
     /// The host has another panel.
     #[error("the simulator has another panel, {panel}")]
     OtherPanel {

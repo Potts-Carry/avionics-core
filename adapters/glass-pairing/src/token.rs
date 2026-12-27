@@ -19,6 +19,21 @@ impl Token {
         Ok(Self(random))
     }
 
+    /// The token that a device was given as `letters`, or none if they are of no token.
+    #[must_use]
+    pub fn of(letters: &str) -> Option<Self> {
+        let mut bytes = [0_u8; 16];
+        if letters.len() != 32 || !letters.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            return None;
+        }
+        for (index, byte) in bytes.iter_mut().enumerate() {
+            let place = index.checked_mul(2)?;
+            let two = letters.get(place..place.checked_add(2)?)?;
+            *byte = u8::from_str_radix(two, 16).ok()?;
+        }
+        Some(Self(bytes))
+    }
+
     /// The token for the device: 32 of the letters 0 to 9 and a to f.
     #[must_use]
     pub fn letters(&self) -> String {

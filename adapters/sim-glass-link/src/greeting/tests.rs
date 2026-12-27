@@ -20,7 +20,7 @@ fn with_tail(tail: &[u8]) -> Vec<u8> {
 fn the_bytes_of_a_greeting_never_change() {
     let has = Greeting::has(CLOCK, "a host").unwrap();
     assert_eq!(has.bytes(), with_tail(b"\x01\0\x06\0a host"));
-    let shows = Greeting::shows(CLOCK).unwrap();
+    let shows = Greeting::shows(CLOCK, &Pass::Nothing).unwrap();
     assert_eq!(shows.bytes(), b"GLASSLK2\x01\x02\x01\0\0\x05clock\0\0\0\0");
     assert_eq!(Greeting::looks().bytes(), b"GLASSLK2\0\0\0\0\0\0\0\0\0\0");
     for greeting in [has, shows, Greeting::looks()] {
@@ -33,6 +33,46 @@ fn the_bytes_of_a_greeting_never_change() {
     message.clear();
     wire::write(&mut message, Kind::Welcome, &[]).unwrap();
     assert_eq!(message, [0, 0, 0, 0, 2]);
+}
+
+/// What lets a station in and what comes of it, in bytes.
+#[test]
+fn the_pass_and_the_answer_stand_in_the_tail() {
+    const LETTERS: &str = "00112233445566778899aabbccddeeff";
+    let token = Token::of(LETTERS).unwrap();
+    let as_field = |kind: u8| [&[kind, 0, 32, 0], LETTERS.as_bytes()].concat();
+    for (pass, tail) in [
+        (Pass::Nothing, Vec::new()),
+        (
+            Pass::Code("012345".to_owned()),
+            b"\x02\0\x06\x00012345".to_vec(),
+        ),
+        (Pass::Token(token.clone()), as_field(3)),
+    ] {
+        let shows = Greeting::shows(CLOCK, &pass).unwrap();
+        assert!(shows.bytes().ends_with(&tail), "{pass:?}");
+        assert_eq!(
+            Greeting::read(&shows.bytes()).unwrap().pass().unwrap(),
+            pass
+        );
+    }
+    let has = || Greeting::has(CLOCK, "").unwrap();
+    let admits = has().with(Ok(&token)).unwrap();
+    assert!(admits.bytes().ends_with(&as_field(3)));
+    assert_eq!(admits.admitted().unwrap(), token);
+    for (refusal, body) in [
+        (Refusal::NotPaired, [0, 0]),
+        (Refusal::WrongCode, [1, 0]),
+        (Refusal::Paused(60), [2, 60]),
+        (Refusal::Closed, [3, 0]),
+    ] {
+        let refuses = has().with(Err(refusal)).unwrap();
+        assert!(refuses.bytes().ends_with(&[4, 0, 2, 0, body[0], body[1]]));
+        let said = refuses.admitted().unwrap_err().to_string();
+        assert_eq!(said, refusal.error().to_string());
+    }
+    let silent = has().admitted().unwrap_err();
+    assert!(matches!(silent, LinkError::Older), "{silent:?}");
 }
 
 #[test]
@@ -90,9 +130,9 @@ fn only_one_that_looks_names_no_panel() {
 #[test]
 fn a_name_or_a_tail_has_a_greatest_length() {
     const LONG: &str = "0123456789012345678901234567890123456789012345678901234567890123";
-    assert!(Greeting::shows(Protocol::new(LONG, 1)).is_ok());
+    assert!(Greeting::shows(Protocol::new(LONG, 1), &Pass::Nothing).is_ok());
     const LONGER: &str = "01234567890123456789012345678901234567890123456789012345678901234";
-    assert!(Greeting::shows(Protocol::new(LONGER, 1)).is_err());
+    assert!(Greeting::shows(Protocol::new(LONGER, 1), &Pass::Nothing).is_err());
     let most = LONGEST_TAIL - 4;
     let longest = Greeting::has(Protocol::new(LONG, 1), &"a".repeat(most)).unwrap();
     assert_eq!(longest.bytes().len(), LONGEST);
