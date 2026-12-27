@@ -30,6 +30,9 @@ const HEADER: usize = 12;
 const LONGEST: usize = 1 << 20;
 /// The highest priority of a group of events: it hears of them before all others.
 pub const HIGHEST: u32 = 1;
+/// A priority below that and above the simulator's own.
+#[cfg(any(test, feature = "connection"))]
+pub const BELOW: u32 = 1_900_000_000;
 /// An event is sent with a priority in place of its group.
 const GROUP_IS_PRIORITY: u32 = 0x10;
 
@@ -135,6 +138,27 @@ impl Order {
             .number(GROUP_IS_PRIORITY)
     }
 
+    /// Asks to be told in the group `group` whenever the event `event`, which is `name`, comes
+    /// to the simulator. It goes on to all others.
+    #[cfg(any(test, feature = "connection"))]
+    #[must_use]
+    pub fn hear_event(group: u32, event: u32, name: &str) -> Self {
+        const FOR_OTHERS_TOO: u32 = 0;
+        Self::new(0x07, name)
+            .number(group)
+            .number(event)
+            .number(FOR_OTHERS_TOO)
+    }
+
+    /// Gives the group `group` of events this `priority`.
+    #[cfg(any(test, feature = "connection"))]
+    #[must_use]
+    pub fn rank_group(group: u32, priority: u32) -> Self {
+        Self::new(0x09, "the priority of a group")
+            .number(group)
+            .number(priority)
+    }
+
     /// Adds the variable `name` in `unit` to the list `list`, where it has the number `datum`.
     #[must_use]
     pub fn define(list: u32, datum: u32, (name, unit): (&str, &str), kind: Kind) -> Self {
@@ -161,6 +185,38 @@ impl Order {
             .number(0)
             .number(0)
             .number(0)
+    }
+
+    /// Asks once for what is on the list `list` of every aircraft within `metres`. Unlike the
+    /// other requests this one has no room for flags, so the values come without numbers:
+    /// [`List::read_in_order`](crate::List::read_in_order) reads them.
+    #[cfg(any(test, feature = "connection"))]
+    #[must_use]
+    pub fn request_aircraft(request: u32, list: u32, metres: u32) -> Self {
+        const AIRCRAFT: u32 = 2;
+        Self::new(0x0F, "the aircraft around")
+            .number(request)
+            .number(list)
+            .number(metres)
+            .number(AIRCRAFT)
+    }
+
+    /// Puts the variables of the list `list`, which are `about` something, where `values` says. All
+    /// of the list are set, in its order.
+    #[cfg(any(test, feature = "connection"))]
+    #[must_use]
+    pub fn set(list: u32, values: &[f64], about: &str) -> Self {
+        let bytes: Vec<u8> = values
+            .iter()
+            .flat_map(|value| value.to_le_bytes())
+            .collect();
+        Self::new(0x10, about)
+            .number(list)
+            .number(USER)
+            .number(0)
+            .number(1)
+            .number(length_of(&bytes))
+            .bytes(&bytes)
     }
 
     /// Asks to be told of the system event `name`, as `event`.
@@ -240,7 +296,7 @@ pub struct Data {
     pub entry: [u32; 2],
     /// How many values there are.
     pub count: u32,
-    /// The values, each after its number.
+    /// The values, each after its number, but for those of the aircraft around.
     pub values: Vec<u8>,
 }
 

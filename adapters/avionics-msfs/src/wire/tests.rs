@@ -131,3 +131,42 @@ fn the_simulators_own_answers_are_understood() {
     assert_eq!(next(), Some(runs));
     assert_eq!(next(), None);
 }
+
+#[test]
+fn values_are_set_on_the_users_aircraft() {
+    let packet = Order::set(4, &[0.25, -1.0], "the controls").packet(0);
+    assert_eq!(word(&packet, 0) as usize, 16 + 20 + 16);
+    assert_eq!(word(&packet, 8), 0xF000_0010);
+    let head: Vec<u32> = (4..9).map(|n| word(&packet, n * 4)).collect();
+    assert_eq!(head, [4, USER, 0, 1, 16]);
+    let values = [&packet[36..44], &packet[44..]];
+    let values = values.map(|bytes| f64::from_le_bytes(bytes.try_into().unwrap()));
+    assert_eq!(values, [0.25, -1.0]);
+}
+
+#[test]
+fn an_event_is_heard_in_a_group_that_takes_it_from_nobody() {
+    let heard = Order::hear_event(1, 201, "HEADING_BUG_SET").packet(0);
+    assert_eq!(heard.len(), 16 + 12);
+    let numbers = [8, 16, 20, 24].map(|at| word(&heard, at));
+    assert_eq!(numbers, [0xF000_0007, 1, 201, 0]);
+    let ranked = Order::rank_group(1, HIGHEST).packet(0);
+    assert_eq!(ranked.len(), 16 + 8);
+    assert_eq!([8, 16, 20].map(|at| word(&ranked, at)), [0xF000_0009, 1, 1]);
+}
+
+#[test]
+fn the_aircraft_around_are_asked_for_within_a_distance() {
+    let packet = Order::request_aircraft(3, 5, 74_000).packet(0);
+    assert_eq!(packet.len(), 16 + 16);
+    let numbers = [8, 16, 20, 24, 28].map(|at| word(&packet, at));
+    assert_eq!(numbers, [0xF000_000F, 3, 5, 74_000, 2]);
+}
+
+/// A program that sends an event with this priority does not hear it in a group of the highest.
+#[test]
+fn there_is_a_priority_between_the_highest_and_the_simulators_own() {
+    let packet = Order::send_event(1, "AUTOPILOT_OFF", 0, BELOW).packet(0);
+    assert_eq!(word(&packet, 28), 1_900_000_000);
+    assert!(word(&packet, 28) > HIGHEST);
+}
