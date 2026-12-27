@@ -3,7 +3,7 @@
 //! The navaids and fixes of a pack, and the questions they answer.
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod told;
 
 use alloc::vec::Vec;

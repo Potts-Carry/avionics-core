@@ -31,7 +31,7 @@ fn read(pack: &[u8]) -> Result<Waypoints, NavDbError> {
     Waypoints::read(pack, &listed)
 }
 
-fn waypoints() -> Waypoints {
+pub(crate) fn waypoints() -> Waypoints {
     read(&packed(&ENTRIES, false)).unwrap()
 }
 
