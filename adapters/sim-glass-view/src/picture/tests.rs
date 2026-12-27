@@ -4,7 +4,7 @@
 
 use sim_render::HeadlessGpu;
 
-use super::*;
+use super::{coming::BYTES_PER_PIXEL, *};
 
 /// Two rows of one pixel, each with a gap of four bytes.
 const LINES: [u8; 16] = [1, 2, 3, 4, 0, 0, 0, 0, 5, 6, 7, 8, 0, 0, 0, 0];
@@ -108,5 +108,55 @@ fn what_failed_drawings_wrote_does_not_pile_up() {
         }
         let more = in_use().saturating_sub(before);
         assert!(more < 20 * PART, "{more} bytes more, at_submit {at_submit}");
+    }
+}
+
+/// The film of a picture that was begun can be drawn anew at once.
+#[test]
+fn begun_pictures_are_those_of_their_time() {
+    let gpu = pollster::block_on(HeadlessGpu::new()).expect("a GPU");
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let film = device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width: 3,
+            height: 2,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::COPY_SRC | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let view = film.create_view(&wgpu::TextureViewDescriptor::default());
+    let begun = |colour| {
+        let begun = UnitPicture::begun(device, queue, &film, |encoder| {
+            encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(colour),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            Ok(())
+        });
+        begun.expect("it is begun")
+    };
+    let pictures = [wgpu::Color::RED, wgpu::Color::BLUE].map(begun);
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("the GPU comes to an end");
+    for (coming, pixel) in pictures.iter().zip([[255, 0, 0, 255], [0, 0, 255, 255]]) {
+        let picture = coming.take().expect("it is there").expect("it is whole");
+        assert_eq!([picture.width(), picture.height()], [3, 2]);
+        assert_eq!(picture.rgba(), pixel.repeat(6));
+        assert!(!matches!(coming.take(), Some(Ok(_))), "it comes once");
     }
 }

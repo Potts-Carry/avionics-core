@@ -13,15 +13,15 @@
 //! of these interfaces and no barrier: whoever has the device can read what is drawn with it. A
 //! host that shows maps for the screen alone must not.
 //!
-//! `UnitPicture::taken_blocking` copies what a host has drawn itself. Nothing in it looks at what
+//! `UnitPicture::taken_blocking` and `UnitPicture::begun` copy what a host has drawn itself. Nothing in them looks at what
 //! that is. Never to be copied that way:
 //!
 //! - imagery, terrain or buildings that a provider lets be looked at only, such as photorealistic
 //!   3D tiles, and anything read out of their depth;
-//! - published charts, and the ground ahead through a windscreen;
+//! - published charts;
 //! - a view's own texture, [`UnitView::screen`], when its frame has a map of one of these.
 //!
-//! Maps from above of open data may be, with the credit of their owners in the picture.
+//! Maps of open data may be, from above and of the ground ahead, with the credit of their owners in the picture.
 
 #[cfg(not(target_arch = "wasm32"))]
 mod camera;
@@ -34,8 +34,8 @@ mod tests;
 mod view;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use camera::UnitCamera;
+pub use camera::{UnitCamera, watched};
 pub use error::GlassViewError;
 #[cfg(not(target_arch = "wasm32"))]
-pub use picture::UnitPicture;
+pub use picture::{ComingPicture, UnitPicture};
 pub use view::{MapPicture, UnitView};

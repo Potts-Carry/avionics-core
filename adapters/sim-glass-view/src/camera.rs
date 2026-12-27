@@ -46,13 +46,14 @@ fn quiet(scope: wgpu::ErrorScopeGuard) -> Result<(), GlassViewError> {
     }
 }
 
-/// Does `work`, and fails with the first error that `device` reports meanwhile. It says more
-/// than what `work` makes of it, which may even be a picture.
+/// Does `work`, and fails with the first error that `device` reports meanwhile on this thread. It
+/// says more than what `work` makes of it, which may even be a picture. Such errors do not reach
+/// the host's own handler, and that of wgpu panics.
 ///
 /// After a failure it submits an empty list. wgpu keeps what was written to buffers and textures
 /// until the next submission, and refuses one of commands that are not valid before it takes any
 /// of that. So failure after failure would use up the memory.
-pub(crate) fn watched<T>(
+pub fn watched<T>(
     (device, queue): (&wgpu::Device, &wgpu::Queue),
     work: impl FnOnce() -> Result<T, GlassViewError>,
 ) -> Result<T, GlassViewError> {

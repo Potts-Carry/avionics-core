@@ -3,6 +3,7 @@
 //! Pictures in memory of frames with maps of open data.
 
 use std::{
+    collections::VecDeque,
     mem,
     sync::Arc,
     time::{Duration, Instant},
@@ -15,12 +16,16 @@ use sim_render::{
 };
 
 use super::{
-    CreditPlace, OpenGround, OpenMapError,
+    CreditPlace, OpenGround, OpenMapError, OpenMaps,
     credit::{Letterer, Plate},
     laying::{Laid, Layer, has_place, upload},
     painter::{Finished, Ground, Progress},
 };
 use crate::camera::picture_size;
+
+mod begun;
+
+pub use begun::{Begun, CollectedPicture};
 
 /// How long the camera goes without ground after the display's device could not draw it, and how
 /// long it keeps a view before it makes another.
@@ -72,6 +77,10 @@ struct OnGround<'a> {
 /// that the owners of the data ask for is drawn over everything else; there is no ground without
 /// it.
 ///
+/// That is [`Self::picture_blocking`], for maps from above. [`Self::begin`] draws over the maps of
+/// an [`OpenMaps`] instead, which can have the ground ahead, and [`Self::collect`] gives what was
+/// begun; a camera for these alone is made with [`OpenGround::none`].
+///
 /// When the ground cannot be drawn, the picture is taken without. But a lack of memory on the
 /// graphics card can take the whole device, and with it every picture; the host then has to begin
 /// anew, with another device and another camera.
@@ -90,6 +99,10 @@ pub struct OpenMapCamera {
     failed_at: Option<Instant>,
     /// When the view was last made anew.
     renewed_at: Option<Instant>,
+    /// Whether the last picture that was begun failed.
+    is_spoilt: bool,
+    /// The pictures on their way, the oldest first.
+    coming: VecDeque<begun::Coming>,
 }
 
 /// The maps of `frame`, if all of them are from above and of open data.
@@ -165,6 +178,8 @@ impl OpenMapCamera {
             brought: Vec::new(),
             failed_at: None,
             renewed_at: None,
+            is_spoilt: false,
+            coming: VecDeque::new(),
         })
     }
 
@@ -399,7 +414,18 @@ impl OpenMapCamera {
             .iter()
             .map(|(id, view)| MapPicture { id, view })
             .collect();
-        self.view.encode(device, queue, encoder, frame, &pictures)?;
+        self.compose((device, queue), encoder, frame, &pictures)
+    }
+
+    /// Records the drawing of `frame` over `pictures` into the film.
+    fn compose(
+        &mut self,
+        (device, queue): (&wgpu::Device, &wgpu::Queue),
+        encoder: &mut wgpu::CommandEncoder,
+        frame: &UnitFrame,
+        pictures: &[MapPicture<'_>],
+    ) -> Result<(), GlassViewError> {
+        self.view.encode(device, queue, encoder, frame, pictures)?;
         let screen = OverlayQuad::vector_overlay(ViewportRect::FULL, self.view.screen());
         let target = CompositorTarget {
             view: &self.film_view,

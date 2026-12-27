@@ -1,0 +1,194 @@
+[
+ [
+  "a chart is let in",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "MapContent::Chart(_) => Err(OpenMapError::NotOpen {\n            id: view.id.clone(),\n        }),",
+  "MapContent::Chart(_) => Ok(view.clone()),",
+  "a_chart_another_device",
+  "sim-glass-maps"
+ ],
+ [
+  "any device",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "if maps.device() != device {",
+  "if false {",
+  "a_chart_another_device",
+  "sim-glass-maps"
+ ],
+ [
+  "no limit on the way",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "const COMING: usize = 3;",
+  "const COMING: usize = 4;",
+  "three_pictures_are",
+  "sim-glass-maps"
+ ],
+ [
+  "the number is lost",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "        Some(CollectedPicture {\n            number,",
+  "        Some(CollectedPicture {\n            number: number.min(1),",
+  "three_pictures_are",
+  "sim-glass-maps"
+ ],
+ [
+  "the newest first",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "self.coming.push_back(Coming {",
+  "self.coming.push_front(Coming {",
+  "three_pictures_are",
+  "sim-glass-maps"
+ ],
+ [
+  "nothing is given up",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "        self.coming.clear();",
+  "        self.coming.truncate(3);",
+  "three_pictures_are",
+  "sim-glass-maps"
+ ],
+ [
+  "ground ahead left out",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "if is_missing && matches!",
+  "if false && matches!",
+  "a_chart_another_device|refuses_ends_no_other",
+  "sim-glass-maps"
+ ],
+ [
+  "a map from above without credit refuses all",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "matches!(view.content, MapContent::Conformal(_)) {\n                return",
+  "true {\n                return",
+  "a_chart_another_device",
+  "sim-glass-maps"
+ ],
+ [
+  "no credit no matter",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "(Some(_), None) => GroundState::NoCredit",
+  "(Some(_), None) => GroundState::Whole",
+  "a_chart_another_device",
+  "sim-glass-maps"
+ ],
+ [
+  "the maps are not laid under",
+  "adapters/sim-glass-maps/src/open/camera/begun.rs",
+  "self.compose((device, queue), encoder, &credited, &pictures)",
+  "self.compose((device, queue), encoder, frame, &[]).and(Ok(drop(pictures)))",
+  "is_in_the_picture_as",
+  "sim-glass-maps"
+ ],
+ [
+  "any frame's maps",
+  "adapters/sim-glass-maps/src/open/maps.rs",
+  "drawn.scale == scale && drawn.asked == asked",
+  "drawn.scale == scale",
+  "is_in_the_picture_as",
+  "sim-glass-maps"
+ ],
+ [
+  "any size",
+  "adapters/sim-glass-maps/src/open/maps.rs",
+  "drawn.scale == scale && drawn.asked == asked",
+  "drawn.asked == asked",
+  "one_set_of_maps",
+  "sim-glass-maps"
+ ],
+ [
+  "the window's maps are not taken",
+  "adapters/sim-glass-maps/src/open/maps.rs",
+  "[&self.picture, &self.window].into_iter()",
+  "[&self.picture, &self.picture].into_iter()",
+  "one_set_of_maps",
+  "sim-glass-maps"
+ ],
+ [
+  "charts are drawn",
+  "adapters/sim-glass-maps/src/open/maps.rs",
+  "!matches!(view.content, MapContent::Chart(_))",
+  "true || matches!(view.content, MapContent::Chart(_))",
+  "a_chart_another_device",
+  "sim-glass-maps"
+ ],
+ [
+  "five maps",
+  "adapters/sim-glass-maps/src/open/maps.rs",
+  "const MOST: usize = 4;",
+  "const MOST: usize = 5;",
+  "a_fifth_map",
+  "sim-glass-maps"
+ ],
+ [
+  "one asked for gives way",
+  "adapters/sim-glass-maps/src/maps.rs",
+  "left.filter(|(_, (_, map))| map.asked_in() != frame)",
+  "left.filter(|(_, (_, map))| map.asked_in() <= frame)",
+  "a_fifth_map",
+  "sim-glass-maps"
+ ],
+ [
+  "the newest gives way",
+  "adapters/sim-glass-maps/src/maps.rs",
+  "left.min_by_key(|(_, (_, map))| map.asked_in())",
+  "left.max_by_key(|(_, (_, map))| map.asked_in())",
+  "a_fifth_map",
+  "sim-glass-maps"
+ ],
+ [
+  "nobody watches the device",
+  "adapters/sim-glass-maps/src/open/maps.rs",
+  ".watching(&gpu)",
+  "",
+  "refuses_ends_no_other",
+  "sim-glass-maps"
+ ],
+ [
+  "tried in every frame",
+  "adapters/sim-glass-maps/src/maps.rs",
+  "const RESTS_FOR: Duration = Duration::from_secs(1);",
+  "const RESTS_FOR: Duration = Duration::ZERO;",
+  "refuses_ends_no_other",
+  "sim-glass-maps"
+ ],
+ [
+  "never tried again",
+  "adapters/sim-glass-maps/src/maps.rs",
+  "const RESTS_FOR: Duration = Duration::from_secs(1);",
+  "const RESTS_FOR: Duration = Duration::from_secs(100);",
+  "refuses_ends_no_other",
+  "sim-glass-maps"
+ ],
+ [
+  "what others removed is counted",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "                Err(error) if error.kind() == ErrorKind::NotFound => {\n                    bytes = bytes.saturating_sub(file.bytes);\n                }\n",
+  "",
+  "counts_as_gone",
+  "sim-glass-maps"
+ ],
+ [
+  "nobody tidies",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  ".spawn(move || cache.tidy_blocking());",
+  ".spawn(move || drop(cache));",
+  "tidied_beside",
+  "sim-glass-maps"
+ ],
+ [
+  "without a network it is whole",
+  "adapters/sim-glass-maps/src/ground.rs",
+  "u8::from(of.z) >= FINE_ENOUGH.min(finest)",
+  "u8::from(of.z) >= FINE_ENOUGH.min(finest).min(0)",
+  "without_a_network_is_known",
+  "sim-glass-maps"
+ ],
+ [
+  "half a row",
+  "adapters/sim-glass-view/src/picture/coming.rs",
+  "let row = width.saturating_mul(BYTES_PER_PIXEL);",
+  "let row = width.saturating_mul(BYTES_PER_PIXEL / 2);",
+  "begun_pictures",
+  "sim-glass-view"
+ ]
+]

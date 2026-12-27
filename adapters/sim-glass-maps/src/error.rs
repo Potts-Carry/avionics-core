@@ -4,6 +4,8 @@
 
 use std::path::PathBuf;
 
+#[cfg(not(target_arch = "wasm32"))]
+use sim_glass_view::GlassViewError;
 use sim_maplibre::MapAdapterError;
 
 /// Why a map could not be drawn.
@@ -35,6 +37,24 @@ pub enum GlassMapError {
         /// The engine's reason.
         #[source]
         source: MapAdapterError,
+    },
+    /// The frame asks for more maps than are drawn at a time.
+    #[error("map {id} is one too many: only {most} are drawn at a time")]
+    TooMany {
+        /// The map's name.
+        id: String,
+        /// How many there can be.
+        most: usize,
+    },
+    /// The graphics device reported an error while the map was drawn.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[error("the graphics device failed at map {id}")]
+    Device {
+        /// The map's name.
+        id: String,
+        /// The device's reason.
+        #[source]
+        source: GlassViewError,
     },
 }
 

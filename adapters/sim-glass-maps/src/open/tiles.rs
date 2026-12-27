@@ -5,11 +5,13 @@
 use std::{
     collections::BTreeSet,
     fs::{self, DirEntry},
+    io::ErrorKind,
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, OnceLock, PoisonError,
         atomic::{AtomicBool, AtomicU64, Ordering},
     },
+    thread,
     time::{Duration, Instant, SystemTime},
 };
 
@@ -116,16 +118,27 @@ impl TileCache {
         self.limit / 8
     }
 
+    fn tidy_blocking(&self) {
+        let left = self.trim_blocking();
+        tracing::debug!(left, limit = self.limit, "tiles on the disk");
+    }
+
     /// Removes the oldest files if there are too many. Returns the bytes that stay.
     fn trim_blocking(&self) -> u64 {
         let mut files = Vec::new();
         for part in within(&self.folder).filter(is_of_the_library) {
             list(&part.path(), &mut files);
         }
-        let mut bytes: u64 = files.iter().map(|file| file.bytes).sum();
+        let bytes: u64 = files.iter().map(|file| file.bytes).sum();
         if bytes <= self.limit {
             return bytes;
         }
+        self.remove_oldest(files, bytes)
+    }
+
+    /// Removes the oldest of `files`, which take `bytes`, until a quarter of the limit is free.
+    /// Returns the bytes that stay.
+    fn remove_oldest(&self, mut files: Vec<Kept>, mut bytes: u64) -> u64 {
         files.sort_by_key(|file| file.written);
         for file in files {
             if bytes <= self.limit / 4 * 3 {
@@ -134,6 +147,10 @@ impl TileCache {
             // The library asks again for an answer whose file is gone.
             match fs::remove_file(&file.path) {
                 Ok(()) => bytes = bytes.saturating_sub(file.bytes),
+                // Another program that uses the folder was first.
+                Err(error) if error.kind() == ErrorKind::NotFound => {
+                    bytes = bytes.saturating_sub(file.bytes);
+                }
                 Err(error) => {
                     tracing::warn!(error = %error, "an old tile cannot be removed from the disk");
                 }
@@ -343,16 +360,33 @@ impl Supply {
 
     /// Holds the folder to its limit, if enough has come since the last time.
     pub(super) fn tidy_blocking(&mut self) {
-        let Some(cache) = &self.cache else { return };
+        if let Some(cache) = self.untidy() {
+            cache.tidy_blocking();
+        }
+    }
+
+    /// The same on a thread of its own, for a thread that draws a display.
+    pub(super) fn tidy_beside(&mut self) {
+        let Some(cache) = self.untidy() else { return };
+        let began = thread::Builder::new()
+            .name("open-tiles".to_owned())
+            .spawn(move || cache.tidy_blocking());
+        if let Err(error) = began {
+            tracing::warn!(error = %error, "no thread to look after the tiles on the disk");
+        }
+    }
+
+    /// The folder, if enough has come since it was last looked at.
+    fn untidy(&mut self) -> Option<TileCache> {
+        let cache = self.cache.as_ref()?;
         let came = self.news.came.load(Ordering::Relaxed);
         let due = self
             .trimmed_at
             .is_none_or(|at| came.saturating_sub(at) >= cache.step().max(1));
-        if due {
+        due.then(|| {
             self.trimmed_at = Some(came);
-            let left = cache.trim_blocking();
-            tracing::debug!(left, limit = cache.limit, "tiles on the disk");
-        }
+            cache.clone()
+        })
     }
 }
 

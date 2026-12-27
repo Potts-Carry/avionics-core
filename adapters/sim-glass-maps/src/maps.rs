@@ -6,6 +6,10 @@ use std::time::Duration;
 
 use sim_glass::{Chart, ChartFromAbove, MapContent, MapView, UnitFrame};
 use sim_glass_view::MapPicture;
+#[cfg(not(target_arch = "wasm32"))]
+use sim_glass_view::watched;
+#[cfg(not(target_arch = "wasm32"))]
+use sim_maplibre::HostGpu;
 use sim_maplibre::SharedMapRuntime;
 use web_time::Instant;
 
@@ -15,6 +19,10 @@ use crate::{
     surface::{Common, Map},
     vectors::Vectors,
 };
+
+/// How long after a map failed on a watched device it is tried again.
+#[cfg(not(target_arch = "wasm32"))]
+const RESTS_FOR: Duration = Duration::from_secs(1);
 
 /// Draws the maps that display units ask for, each into a texture of its own.
 ///
@@ -60,6 +68,11 @@ pub struct GlassMaps {
     failed: Vec<(String, Duration)>,
     /// When a page of the terminal charts last failed to be drawn.
     page_failed_at: Option<Duration>,
+    /// The device whose errors end only the map that they are of.
+    #[cfg(not(target_arch = "wasm32"))]
+    watched: Option<(wgpu::Device, wgpu::Queue)>,
+    /// The most maps there are at a time.
+    most: usize,
 }
 
 impl GlassMaps {
@@ -80,6 +93,9 @@ impl GlassMaps {
             clock: Clock::default(),
             failed: Vec::new(),
             page_failed_at: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            watched: None,
+            most: usize::MAX,
         })
     }
 
@@ -119,6 +135,13 @@ impl GlassMaps {
             if turn > 0 && started.elapsed() >= self.pacing.budget {
                 break;
             }
+            #[cfg(not(target_arch = "wasm32"))]
+            if self.rests(&view.id, now) {
+                continue;
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            let drawn = self.draw_watched(view, scale);
+            #[cfg(target_arch = "wasm32")]
             let drawn = self.draw_one(view, scale);
             self.failed.retain(|(id, _)| *id != view.id);
             if let Err(error) = drawn {
@@ -244,6 +267,19 @@ impl GlassMaps {
         if let Some((_, map)) = self.maps.iter_mut().find(|(id, _)| *id == view.id) {
             return map.draw(view, common);
         }
+        if self.maps.len() >= self.most {
+            // The one that was longest not asked for gives way, if this frame does not ask for it.
+            let frame = self.clock.frame();
+            let left = self.maps.iter().enumerate();
+            let left = left.filter(|(_, (_, map))| map.asked_in() != frame);
+            let Some((index, _)) = left.min_by_key(|(_, (_, map))| map.asked_in()) else {
+                return Err(GlassMapError::TooMany {
+                    id: view.id.clone(),
+                    most: self.most,
+                });
+            };
+            self.maps.remove(index);
+        }
         let mut map = Map::new(view, common)?;
         map.draw(view, common)?;
         self.maps.push((view.id.clone(), map));
@@ -254,6 +290,54 @@ impl GlassMaps {
 /// What the maps of open data ask.
 #[cfg(not(target_arch = "wasm32"))]
 impl GlassMaps {
+    /// The same maps. An error that `gpu` reports while one of them is drawn ends that map alone,
+    /// and it is tried again after a while; elsewhere such errors go to the host's handler.
+    #[must_use]
+    pub(crate) fn watching(mut self, gpu: &HostGpu) -> Self {
+        self.watched = Some((gpu.device.clone(), gpu.queue.clone()));
+        self
+    }
+
+    /// The same maps, of which there are never more than `most`.
+    #[must_use]
+    pub(crate) const fn at_most(mut self, most: usize) -> Self {
+        self.most = most;
+        self
+    }
+
+    /// How long a map that no frame asks for is kept.
+    pub(crate) const fn keeps_for(&self) -> Duration {
+        self.pacing.keep
+    }
+
+    /// Gives up every map.
+    pub(crate) fn give_up(&mut self) {
+        self.maps.clear();
+        self.failed.clear();
+    }
+
+    /// Whether the map named `id` failed so lately that it is not tried yet. If the device has no
+    /// memory left, making the map anew in every frame would only make it worse.
+    fn rests(&self, id: &str, now: Duration) -> bool {
+        let failed = self.failed.iter().find(|(known, _)| known == id);
+        self.watched.is_some() && failed.is_some_and(|(_, at)| now.saturating_sub(*at) < RESTS_FOR)
+    }
+
+    fn draw_watched(&mut self, view: &MapView, scale: f64) -> Result<(), GlassMapError> {
+        let Some((device, queue)) = self.watched.clone() else {
+            return self.draw_one(view, scale);
+        };
+        let drawn = watched((&device, &queue), || Ok(self.draw_one(view, scale)));
+        drawn.unwrap_or_else(|source| {
+            // What it got from a device in trouble may be good for nothing.
+            self.maps.retain(|(id, _)| *id != view.id);
+            Err(GlassMapError::Device {
+                id: view.id.clone(),
+                source,
+            })
+        })
+    }
+
     /// Whether the maps have all the tiles that they do not wait out a pause for, and have had
     /// them long enough that nothing coarse is left of the time before.
     pub(crate) fn is_fine(&self) -> bool {

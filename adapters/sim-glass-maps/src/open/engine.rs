@@ -39,7 +39,7 @@ pub(crate) struct Engine {
     began: Instant,
 }
 
-fn lost(error: &dyn std::error::Error) -> Lost {
+pub(super) fn lost(error: &dyn std::error::Error) -> Lost {
     let mut words = error.to_string();
     let mut cause = error.source();
     while let Some(error) = cause {
@@ -58,7 +58,7 @@ fn with_margin(view: &MapView) -> MapView {
     }
 }
 
-fn frame_of(maps: Vec<MapView>) -> UnitFrame {
+pub(super) fn frame_of(maps: Vec<MapView>) -> UnitFrame {
     let sheet = Sheet {
         maps,
         scenes: Vec::new(),
@@ -164,18 +164,18 @@ impl Display {
         }
         Ok(grounds)
     }
+}
 
-    /// How far the maps are, by what the engine says itself: it knows when it asks again.
-    fn progress(&self, description_failed: bool) -> Progress {
-        if self.maps.failed().next().is_some() {
-            return Progress::Lacking(FAILED);
-        }
-        let coming = !self.maps.is_fine() || (self.maps.awaits_vectors() && !description_failed);
-        match self.maps.asks_again_in() {
-            _ if coming => Progress::Coming,
-            Some(pause) => Progress::Lacking(pause),
-            None => Progress::Whole,
-        }
+/// How far `maps` are, by what the engine says itself: it knows when it asks again.
+pub(super) fn progress(maps: &GlassMaps, description_failed: bool) -> Progress {
+    if maps.failed().next().is_some() {
+        return Progress::Lacking(FAILED);
+    }
+    let coming = !maps.is_fine() || (maps.awaits_vectors() && !description_failed);
+    match maps.asks_again_in() {
+        _ if coming => Progress::Coming,
+        Some(pause) => Progress::Lacking(pause),
+        None => Progress::Whole,
     }
 }
 
@@ -200,7 +200,7 @@ impl Draws for Engine {
         Ok(Drawn {
             grounds,
             failed: display.maps.failed().map(str::to_owned).collect(),
-            progress: display.progress(self.supply.news.description_failed()),
+            progress: progress(&display.maps, self.supply.news.description_failed()),
         })
     }
 }

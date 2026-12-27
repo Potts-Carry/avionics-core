@@ -33,7 +33,9 @@ use crate::{
     palette,
 };
 
+mod bounded;
 mod date_line;
+mod frame_by_frame;
 mod refined;
 
 const RECT: Rect = Rect::new(0.0, 0.0, 400.0, 300.0);
@@ -49,7 +51,7 @@ const LAKE: [f64; 2] = [39.695, -75.585];
 
 /// A server that can be cut off.
 #[derive(Clone)]
-struct Line {
+pub(super) struct Line {
     world: SharedLoader,
     cut: Arc<AtomicBool>,
     /// While it is cut off, it still brings all but the tiles of the plan with this place.

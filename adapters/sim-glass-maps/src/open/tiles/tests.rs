@@ -247,3 +247,114 @@ fn the_folder_is_looked_at_again_when_enough_has_come() {
     supply.tidy_blocking();
     assert!(kept(at).len() < 9, "an eighth of the limit has come");
 }
+
+/// A display must not stand still while a folder is looked through.
+#[test]
+fn a_folder_is_tidied_beside_the_display() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let at = folder.path();
+    let cache = TileCache::new(at.to_path_buf(), 80_000);
+    let sources = MapSources::real_world();
+    let mut supply = Supply::of(Everything::default(), &SERVERS, sources, Some(cache));
+    (0..9).for_each(|n| keep(at, n));
+    supply.tidy_beside();
+    let begun = Instant::now();
+    while kept(at).len() == 9 {
+        assert!(begun.elapsed() < Duration::from_secs(60), "nobody tidies");
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Another program was first: what it has removed is gone all the same, and no newer answer has to
+/// go for it.
+#[test]
+fn what_another_program_has_removed_counts_as_gone() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let at = folder.path();
+    let cache = TileCache::new(at.to_path_buf(), 100);
+    let file = |n: u64| Kept {
+        path: at.join(n.to_string()),
+        bytes: 20,
+        written: SystemTime::UNIX_EPOCH + Duration::from_secs(n),
+    };
+    // Of six files the three oldest have to go, and two of them have gone already.
+    (2..6).for_each(|n| fs::write(at.join(n.to_string()), [0; 20]).expect("a file"));
+    assert_eq!(cache.remove_oldest((0..6).map(file).collect(), 120), 60);
+    let there = |n: &u32| at.join(n.to_string()).exists();
+    assert_eq!((0..6).filter(there).collect::<Vec<u32>>(), [3, 4, 5]);
+}
+
+/// The name of the folder for a program that this test has started.
+const SHARED: &str = "OPEN_TILES_SHARED_FOLDER";
+
+/// Writes the same answers as everybody else, reads them, and now and then removes the oldest.
+fn uses(at: &Path, who: u8) {
+    const ANSWERS: usize = 12;
+    let cache = TileCache::new(at.to_path_buf(), 600_000);
+    for round in 0..15 {
+        for n in 0..ANSWERS {
+            let name = format!("tile {}", (n + usize::from(who)) % ANSWERS);
+            // Each answer is of one value only and says its length, so half of one would show.
+            let length = 20_000 + 1_000 * usize::from(who) + round;
+            let written = cacache::write_sync(at, &name, vec![who; length]);
+            drop(written);
+            if let Ok(read) = cacache::read_sync(at, &name) {
+                let by = read.first().copied().expect("an answer is not empty");
+                assert!(read.iter().all(|value| *value == by), "two answers in one");
+                let its_length = 20_000 + 1_000 * usize::from(by);
+                let is_whole = (its_length..its_length + 15).contains(&read.len());
+                assert!(is_whole, "{} bytes of {by}", read.len());
+            }
+        }
+        if round % 5 == 4 {
+            cache.trim_blocking();
+        }
+    }
+}
+
+/// The library that keeps the answers for the engine's client, used by three programs with two
+/// displays each at the same time.
+#[test]
+fn several_programs_and_displays_can_share_a_folder() {
+    let displays = |at: &Path, who: u8| {
+        thread::scope(|scope| {
+            let display = scope.spawn(|| uses(at, who));
+            uses(at, who + 1);
+            display.join().expect("the other display is content");
+        });
+    };
+    if let Some(shared) = std::env::var_os(SHARED) {
+        let who = std::env::var("OPEN_TILES_WHO").expect("a number");
+        let shared = Path::new(&shared);
+        displays(&shared.join("tiles"), who.parse().expect("a number"));
+        fs::write(shared.join(who), "was here").expect("a file");
+        return;
+    }
+    let folder = tempfile::tempdir().expect("a folder");
+    let at = &folder.path().join("tiles");
+    let this = std::env::current_exe().expect("this program");
+    let (_, module) = module_path!()
+        .split_once("::")
+        .expect("a module of a crate");
+    let name = format!("{module}::several_programs_and_displays_can_share_a_folder");
+    let others = ["3", "5"].map(|who| {
+        let mut other = std::process::Command::new(&this);
+        other.args(["--exact", &name]);
+        other.env(SHARED, folder.path()).env("OPEN_TILES_WHO", who);
+        (who, other.spawn().expect("another program"))
+    });
+    displays(at, 1);
+    for (who, mut other) in others {
+        let ended = other.wait().expect("it ends");
+        assert!(ended.success(), "program {who}");
+        assert!(
+            folder.path().join(who).exists(),
+            "program {who} did nothing"
+        );
+    }
+    // Whatever they did to each other, the folder still takes answers and gives them back.
+    (0..12).for_each(|n| keep(at, n));
+    let whole =
+        |n: &u8| cacache::read_sync(at, format!("tile {n}")).is_ok_and(|a| a == vec![*n; 10_000]);
+    assert_eq!((0..12).filter(whole).count(), 12);
+}
