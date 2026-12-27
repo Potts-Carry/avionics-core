@@ -52,6 +52,18 @@ fn nothing_but_a_whole_token_lets_in() {
 }
 
 #[test]
+fn a_device_can_keep_a_token_as_letters() {
+    let token = paired(&mut pairing(), Instant::now());
+    assert_eq!(Token::of(&token.letters()), Some(token.clone()));
+    let letters = token.letters();
+    let signed = format!("+{}", &letters[1..]);
+    let wide = format!("é{}", &letters[2..]);
+    for wrong in ["", &letters[1..], &format!("{letters}0"), &signed, &wide] {
+        assert_eq!(Token::of(wrong), None, "{wrong}");
+    }
+}
+
+#[test]
 fn five_wrong_codes_make_a_pause_that_the_right_one_does_not_end() {
     let (mut pairing, now) = (pairing(), Instant::now());
     for _ in 0..WRONG_CODES {
