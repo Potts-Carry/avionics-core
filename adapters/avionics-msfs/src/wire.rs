@@ -215,7 +215,7 @@ impl Order {
             .number(USER)
             .number(0)
             .number(1)
-            .number(length_of(&bytes))
+            .number(length_of(&bytes) / 8)
             .bytes(&bytes)
     }
 
