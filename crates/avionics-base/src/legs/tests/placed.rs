@@ -4,7 +4,7 @@
 
 use crate::earth::LatLon;
 use crate::legs::trial::{Tour, Trial};
-use crate::legs::{Code, Given, Leg, Length, Moving, Pair, Side, Wind};
+use crate::legs::{Code, Flown, Given, Leg, Length, Moving, Pair, Side, Wind};
 
 use super::{PLACES, SPEEDS_KT, TURNING, WINDS, fix};
 
@@ -168,4 +168,63 @@ fn an_ordinary_flight_with_long_gaps_loses_no_leg_and_no_turn() {
             }
         }
     }
+}
+
+/// At `at` in calm air, for a flight at `airspeed_kt`.
+fn there(at: LatLon, track_deg: f64, airspeed_kt: f64) -> Moving {
+    moving(&Trial::new(at, track_deg, airspeed_kt, WINDS[0]))
+}
+
+#[test]
+fn on_a_turn_and_little_beside_it_an_aircraft_is_not_elsewhere() {
+    let at = PLACES[0];
+    // Fast, on a heading that is turned to the long way round: the turn leads back behind the
+    // place where it began.
+    let given = Given {
+        course_deg: Some(270.0),
+        turn: Some(Side::Right),
+        ..Given::default()
+    };
+    let leg = Leg::coded(Code::Vm, &given).expect("a leg");
+    let pair = Pair {
+        leg: &leg,
+        next: None,
+    };
+    let start = there(at, 0.0, 250.0);
+    let flown = Flown::from_here(pair, &start)
+        .expect("room")
+        .expect("a turn");
+    let turn = *flown.piece().expect("a turn");
+    let radius_nm = start.pace.radius_nm();
+    assert!(radius_nm > 1.5 && turn.length_nm() > 4.0 * radius_nm);
+    let south = turn.place(turn.length_nm() * 0.75);
+    assert!(south.about(at, 0.0).along_nm < -NEAR_NM);
+    assert!(!flown.is_elsewhere(pair, &there(south, 200.0, 250.0)));
+    // One that has not turned with it is not elsewhere yet, and then it is.
+    for (ahead_nm, is_elsewhere) in [(radius_nm + 1.5, false), (6.0 * radius_nm, true)] {
+        let ahead = there(at.moved(0.0, ahead_nm), 0.0, 250.0);
+        assert_eq!(flown.is_elsewhere(pair, &ahead), is_elsewhere, "{ahead_nm}");
+    }
+}
+
+#[test]
+fn beside_no_piece_it_follows_the_line_of_the_leg() {
+    let at = PLACES[0];
+    let leg = Leg::course(fix("TO", at), 45.0);
+    let pair = Pair {
+        leg: &leg,
+        next: None,
+    };
+    let start = there(at.moved(200.0, 14.0), 0.0, 120.0);
+    let mut flown = Flown::from_here(pair, &start)
+        .expect("room")
+        .expect("a line");
+    let last = flown.row().segments.len() - 1;
+    assert!(last > 1);
+    flown.find(&leg, &there(at.moved(90.0, 20.0), 0.0, 120.0));
+    assert_eq!(flown.piece, last);
+    // Beside one it is that one.
+    let on_its_way = flown.row().segments[1].place(1.0);
+    flown.find(&leg, &there(on_its_way, 0.0, 120.0));
+    assert_eq!(flown.piece, 1);
 }

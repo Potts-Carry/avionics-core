@@ -220,3 +220,21 @@ fn no_turn_is_told_of_behind_an_end_that_is_no_place_yet() {
     assert_eq!(flight.plan.waits(), Some(Waits::ForAltitude));
     assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
 }
+
+#[test]
+fn a_gap_over_the_fix_of_a_hold_does_not_leave_it() {
+    let hold = coded(Code::Hm, "HOLDS");
+    let mut flight = departure(&[leg("HOLDS", 0.2), hold, leg("BEHIND", 0.5)]);
+    flight.fly(13.0);
+    // Once round, on the way inbound: north, as the leg behind the hold.
+    while wrap_180(flight.track_deg).abs() < 90.0 {
+        flight.fly(STEP_NM);
+    }
+    while wrap_180(flight.track_deg).abs() > 0.5 {
+        flight.fly(STEP_NM);
+    }
+    flight.fly(2.0);
+    flight.at = LatLon::new(0.23, 0.0);
+    flight.look();
+    assert_eq!(flight.plan.waits(), Some(Waits::Holding));
+}

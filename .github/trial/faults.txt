@@ -1,0 +1,178 @@
+[
+ [
+  "needle follows the way",
+  "crates/avionics-plan/src/navigation/underway.rs",
+  "let line = flown.line_ahead(here);",
+  "let line = flown.line_ahead(here).filter(|_| false);",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "overflown points only",
+  "crates/avionics-plan/src/navigation/phase.rs",
+  "if flown.row().open || flown.row().next.turning.is_some() || next.is_hold() {",
+  "if !self.active.as_ref()?.leg.leg().overfly || next.is_hold() {",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "an open end is a place",
+  "crates/avionics-plan/src/navigation/phase.rs",
+  "if flown.row().open || flown",
+  "if flown",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "a cut corner turns twice",
+  "crates/avionics-plan/src/navigation/phase.rs",
+  "flown.row().next.turning.is_some() || next.is_hold()",
+  "next.is_hold()",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "the line ahead for ever",
+  "crates/avionics-base/src/legs/joining.rs",
+  "let is_ahead = self.piece < joining.pieces;",
+  "let is_ahead = true;",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "no line where it is not met",
+  "crates/avionics-base/src/legs/row.rs",
+  "joining = line.map(|line| Joining::with(&line, straight));",
+  "joining = None;",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "lost by a new plan of the turn",
+  "crates/avionics-base/src/legs/row.rs",
+  "            joining: self.joining,\n",
+  "            joining: None,\n",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "along loses it",
+  "crates/avionics-base/src/legs/row.rs",
+  "Some(joined(self.until_ended(pen)?, joining))",
+  "{ let _j = joining; self.until_ended(pen) }",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "at its fix no line",
+  "crates/avionics-base/src/legs/row.rs",
+  "Shape::alone(self.leg).map(|line| Joining::with(&line, 1))",
+  "None",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "never elsewhere",
+  "crates/avionics-base/src/legs/placed.rs",
+  "begun.along_nm < -moving.near_nm || off_nm > wide_nm + moving.near_nm",
+  "false",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "only far away",
+  "crates/avionics-base/src/legs/placed.rs",
+  "begun.along_nm < -moving.near_nm || off_nm",
+  "off_nm",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "only behind",
+  "crates/avionics-base/src/legs/placed.rs",
+  "begun.along_nm < -moving.near_nm || off_nm > wide_nm + moving.near_nm",
+  "begun.along_nm < -moving.near_nm",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "too soon",
+  "crates/avionics-base/src/legs/placed.rs",
+  "off_nm > wide_nm + moving.near_nm",
+  "off_nm > 0.0",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "near does not count",
+  "crates/avionics-base/src/legs/placed.rs",
+  "if off_nm <= moving.near_nm || self",
+  "if self",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "find knows no own line",
+  "crates/avionics-base/src/legs/placed.rs",
+  ".or_else(own).unwrap_or(0)",
+  ".unwrap_or(0).max(usize::from(own().is_none() && false))",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "seen is not handed on",
+  "crates/avionics-base/src/legs/placed.rs",
+  "self.seen = before.seen;",
+  "let _b = before;",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "no gap is seen",
+  "crates/avionics-base/src/legs/placed.rs",
+  "seen.distance_nm(moving.at) > far_nm",
+  "false && seen.distance_nm(moving.at) > far_nm",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "behind the end already",
+  "crates/avionics-base/src/legs/placed.rs",
+  "!self.has_gap(moving) || !self.seen.is_some_and(was_before)",
+  "!self.has_gap(moving) || self.seen.is_none() || !was_before(piece.start())",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "the track does not count",
+  "crates/avionics-base/src/legs/placed.rs",
+  "const ALONG_DEG: f64 = 45.0;",
+  "const ALONG_DEG: f64 = 400.0;",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "behind the last leg nothing",
+  "crates/avionics-base/src/legs/placed.rs",
+  "return along(&on, moving);",
+  "return along(&on, moving).filter(|_| false);",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "a hold does not go on",
+  "crates/avionics-base/src/legs/placed.rs",
+  "self.row().open || self.row().round.is_some()",
+  "self.row().open",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ],
+ [
+  "leaving is forgotten",
+  "crates/avionics-plan/src/navigation/underway.rs",
+  "self.leaves_hold |= flown.is_leaving();",
+  "",
+  ".",
+  "-p avionics-base -p avionics-plan"
+ ]
+]

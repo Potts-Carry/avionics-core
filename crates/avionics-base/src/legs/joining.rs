@@ -62,8 +62,7 @@ impl Flown {
     #[must_use]
     pub fn line_ahead(&self, at: LatLon) -> Option<Located> {
         let joining = self.row().joining?;
-        let is_in_corner = self.is_turned_onto() && self.piece == 0;
-        let is_ahead = self.piece < joining.pieces && !is_in_corner;
+        let is_ahead = self.piece < joining.pieces;
         is_ahead.then(|| joining.line.locate(at))
     }
 }

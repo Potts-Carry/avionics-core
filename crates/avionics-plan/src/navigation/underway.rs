@@ -120,9 +120,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
             self.joined_inside = joined_inside && self.is_on_approach();
             self.joined_direct = joined_direct;
             self.take_up(&begin, moving);
-            let flown = self.active.as_ref().zip(self.flown.as_mut()).zip(before);
-            if let Some(((active, flown), before)) = flown {
-                flown.follow(&before, active.leg.leg(), moving);
+            if let Some((flown, before)) = self.flown.as_mut().zip(before) {
+                flown.follow(&before);
             }
         }
         let active_changed = was.0 != self.active_place();

@@ -162,3 +162,26 @@ fn put_elsewhere_on_the_way_onto_a_course_it_joins_from_there() {
     assert!(guidance.across_nm.unwrap().abs() < 0.01, "{guidance:?}");
     assert_eq!(flight.fly(45.0), names(["TWO"]));
 }
+
+#[test]
+fn a_leg_whose_end_was_behind_already_is_not_over_after_a_gap() {
+    let mut plan = small();
+    activate(&mut plan, 1, NOWHERE);
+    // The crew has activated a leg that ends behind the aircraft.
+    let mut flight = Flight::new(plan, 1.2, 0.0, 0.0);
+    flight.look();
+    assert!(!flight.put(1.4, 0.0, 0.0).is_to);
+    assert_eq!(flight.goal(), "ONE");
+}
+
+#[test]
+fn the_missed_approach_point_is_not_flown_past_unseen() {
+    let mut plan = with_approach(RULES);
+    activate(&mut plan, 5, NOWHERE);
+    let mut flight = Flight::new(plan, 3.95, 0.0, 0.0);
+    flight.look();
+    let to_go_nm = flight.plan.guidance(flight.at).unwrap().to_go_nm;
+    let beyond_deg = (to_go_nm + 2.0) / degree_nm();
+    flight.put(3.95 + beyond_deg, 0.0, 0.0);
+    assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
+}

@@ -35,26 +35,19 @@ impl Flown {
     /// Goes to the piece of `leg` the aircraft is beside, once the leg has been taken up from its
     /// beginning, wherever the aircraft is. Beside none it is the line of the leg itself.
     pub fn find(&mut self, leg: &Leg, moving: &Moving) {
-        // The turn at the end begins only where the line has been flown up to it.
-        let ahead = self.row().segments.len();
-        let ahead = ahead.saturating_sub(usize::from(self.row().next.turning.is_some()));
-        let pieces = self.row().segments.iter().take(ahead).enumerate();
+        let pieces = self.row().segments.iter().enumerate();
         let beside = pieces
             .map(|(at, piece)| (at, off_nm(piece, moving.at)))
             .min_by(|(_, one), (_, other)| one.total_cmp(other))
             .filter(|(_, off_nm)| *off_nm <= moving.near_nm);
-        let own = || (0..ahead).find(|at| self.is_own_line(leg, *at));
+        let own = || (0..self.row().segments.len()).find(|at| self.is_own_line(leg, *at));
         self.piece = beside.map(|(at, _)| at).or_else(own).unwrap_or(0);
     }
 
-    /// Goes on from the leg `before`, which is over, where `leg` has just been taken up. Between
-    /// two steps the aircraft can have flown past the beginning of this one as well.
-    pub fn follow(&mut self, before: &Self, leg: &Leg, moving: &Moving) {
+    /// Goes on from the leg `before`, which is over, where this one has just been taken up.
+    /// Between two steps the aircraft can have flown past the beginning of this one as well.
+    pub const fn follow(&mut self, before: &Self) {
         self.seen = before.seen;
-        let is_off = |piece| off_nm(piece, moving.at) > moving.near_nm;
-        if self.has_gap(moving) && self.piece().is_some_and(is_off) {
-            self.find(leg, moving);
-        }
     }
 
     /// The piece behind the one that is flown that the aircraft has come to since the last step,

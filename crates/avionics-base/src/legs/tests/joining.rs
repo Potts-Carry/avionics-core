@@ -153,3 +153,30 @@ fn a_turn_planned_for_another_speed_keeps_the_line_ahead() {
     assert_eq!(recut.joining, before.joining);
     assert!(recut.joining.is_some());
 }
+
+#[test]
+fn a_course_without_a_place_at_its_end_is_ahead_too() {
+    let at = PLACES[0];
+    let given = Given {
+        fix: Some(fix("FROM", at)),
+        course_deg: Some(COURSE_DEG),
+        altitude_ft: Some(5_000.0),
+        ..Given::default()
+    };
+    let leg = Leg::coded(Code::Fa, &given).expect("a leg");
+    let begin = Begin::from(at.moved(COURSE_DEG + 90.0, 3.0), COURSE_DEG);
+    let told = ahead(&taken_up(&leg, None, &begin));
+    let (_, across_nm) = told[0].1.expect("a line ahead");
+    assert!((across_nm - 3.0).abs() < 0.01, "{across_nm}");
+    assert_eq!(told.last().expect("pieces").1, None);
+}
+
+#[test]
+fn at_its_fix_a_course_is_the_line_although_nothing_is_flown() {
+    let at = PLACES[0];
+    let leg = Leg::course(fix("TO", at), COURSE_DEG);
+    let flown = taken_up(&leg, None, &Begin::from(at.moved(180.0, 0.02), 0.0));
+    assert!(flown.piece().is_none());
+    let line = flown.line_ahead(at).expect("the line");
+    assert!(wrap_180(line.course_deg - COURSE_DEG).abs() < 0.01);
+}
