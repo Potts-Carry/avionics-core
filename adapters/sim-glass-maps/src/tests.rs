@@ -12,6 +12,7 @@ mod late;
 mod lifecycle;
 mod names;
 mod on_a_unit;
+mod open;
 mod pavement;
 mod pictures;
 #[path = "../../sim-glass-view/src/tests/readback.rs"]

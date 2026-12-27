@@ -206,20 +206,6 @@ impl GlassMaps {
         self.shown().any(Map::awaits_an_answer)
     }
 
-    /// The last picture of the map named `id`, as tightly packed RGBA rows, top first.
-    #[cfg(test)]
-    pub(crate) fn read_rgba_blocking(&self, id: &str) -> Option<Result<Vec<u8>, GlassMapError>> {
-        let (_, map) = self.maps.iter().find(|(name, _)| name == id)?;
-        Some(
-            map.surface()
-                .read_rgba()
-                .map_err(|source| GlassMapError::Engine {
-                    id: id.to_owned(),
-                    source,
-                }),
-        )
-    }
-
     /// Notes the maps `frame` asks for and returns their views, those that were longest not
     /// tried first. One that fails waits for its turn like the others, or it would keep them
     /// from being drawn whenever time is short.
@@ -262,6 +248,57 @@ impl GlassMaps {
         map.draw(view, common)?;
         self.maps.push((view.id.clone(), map));
         Ok(())
+    }
+}
+
+/// What the maps of open data ask.
+#[cfg(not(target_arch = "wasm32"))]
+impl GlassMaps {
+    /// Whether the maps have all the tiles that they do not wait out a pause for, and have had
+    /// them long enough that nothing coarse is left of the time before.
+    pub(crate) fn is_fine(&self) -> bool {
+        self.shown().all(Map::settled)
+    }
+
+    /// Whether tiles of a map are on their way.
+    #[cfg(test)]
+    pub(crate) fn awaits_tiles(&self) -> bool {
+        self.shown().any(|map| map.surface().awaits_tiles())
+    }
+
+    /// Whether the description of the vector tiles may yet come.
+    pub(crate) const fn awaits_vectors(&self) -> bool {
+        self.vectors.awaited()
+    }
+
+    /// How long until the engine asks again for something that it was refused, if it was. It asks
+    /// only when it draws.
+    pub(crate) fn asks_again_in(&self) -> Option<Duration> {
+        let now = self.clock.now();
+        let tiles = self
+            .shown()
+            .filter_map(|map| map.surface().next_retry_delay(now));
+        tiles.chain(self.vectors.asks_in(now)).min()
+    }
+
+    /// When the engine last drew the map named `id`.
+    pub(crate) fn engine_drew_at(&self, id: &str) -> Option<Duration> {
+        let (_, map) = self.maps.iter().find(|(name, _)| name == id)?;
+        map.drawn_at().and(map.engine_drew_at())
+    }
+
+    /// The last picture of the map named `id`, as tightly packed RGBA rows, top first. Besides
+    /// the tests, only the maps of open data may ask for it.
+    pub(crate) fn read_rgba_blocking(&self, id: &str) -> Option<Result<Vec<u8>, GlassMapError>> {
+        let (_, map) = self.maps.iter().find(|(name, _)| name == id)?;
+        Some(
+            map.surface()
+                .read_rgba()
+                .map_err(|source| GlassMapError::Engine {
+                    id: id.to_owned(),
+                    source,
+                }),
+        )
     }
 }
 
