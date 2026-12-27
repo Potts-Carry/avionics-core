@@ -177,7 +177,7 @@ impl Line {
             self.sent.push_back(order);
             self.sequence = self.sequence.wrapping_add(1);
         }
-        let sent = self.write_blocking(&packets, patience.max(SHORTEST));
+        let sent = self.write_blocking(&packets, patience.max(STUCK));
         self.has_ended |= sent.is_err();
         Ok(sent?)
     }
