@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 /// scenery or the computer is busy, the flight stands still, and no sensor has failed. This
 /// is how long after a frame of a flight a silence is taken for that, while the connection is
 /// there. Another simulator took up to 18 seconds to load a flight, and 6 for another weather.
-pub const STANDS_STILL: Duration = Duration::from_secs(20);
+pub const STANDS_STILL: Duration = Duration::from_secs(10);
 /// So long if its clock is seen to go on meanwhile: only its frames do not come then.
 pub const FLIES_ON: Duration = Duration::from_secs(5);
 /// A silence as short as this is only a late frame.
