@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["try-**"]
   pull_request:
 
 permissions:
@@ -83,3 +83,12 @@ jobs:
       - name: The plugin for X-Plane
         shell: bash
         run: scripts/plugin.sh
+
+  # A trial only: planted faults, one after the other.
+  faults:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - run: python3 .github/trial/faults.py
