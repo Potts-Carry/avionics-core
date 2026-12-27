@@ -4,10 +4,11 @@
 
 use avionics_base::command::{Decide, Decided};
 use avionics_base::earth::LatLon;
-use avionics_base::navdata::{AltitudeLimit, NavPoint};
+use avionics_base::navdata::NavPoint;
 
 use super::underway::Sequence;
 use super::{ActiveLeg, Direct, Here, Navigation, Waits};
+use crate::altitude::{self, CrewAltitude};
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
 use crate::plan::{Along, Plan, Removal, Slot};
@@ -67,6 +68,14 @@ pub enum PlanCommand {
         /// How far behind that it comes, nautical miles; below zero before it.
         nm: f64,
     },
+    /// Sets, takes away or gives back the altitude at a leg: see [`Plan::set_altitude`]. On the
+    /// leg that is flown it takes the place of one that was given with a direct course.
+    SetAltitude {
+        /// At which leg.
+        leg: LegId,
+        /// Which altitude counts there.
+        altitude: CrewAltitude,
+    },
     /// Takes a leg out: see [`Plan::remove`].
     Remove(LegId),
     /// Takes a part out: see [`Plan::remove_part`].
@@ -116,6 +125,8 @@ enum Change<'a> {
     DirectToPoint(&'a NavPoint, Direct),
     Insert(Slot, &'a NavPoint),
     InsertAlong(Along),
+    /// At the leg at this place.
+    SetAltitude(usize, CrewAltitude),
     Remove(Removal),
     Invert,
     Halt,
@@ -128,7 +139,7 @@ enum Change<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[must_use]
 pub struct PlanOutcome {
-    /// The plan has other legs.
+    /// The plan has other legs, or another altitude at one.
     pub plan_changed: bool,
     /// Another leg is flown, or the same from elsewhere.
     pub active_changed: bool,
@@ -176,6 +187,9 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
             }
             PlanCommand::InsertAlong { of, nm } => {
                 Change::InsertAlong(self.decide_along(*of, *nm, given)?)
+            }
+            PlanCommand::SetAltitude { leg, altitude } => {
+                Change::SetAltitude(self.plan.check_altitude(*leg, *altitude)?, *altitude)
             }
             PlanCommand::RemoveAirway(id) => Change::Remove(self.plan.removal_of_airway(*id)?),
             PlanCommand::Remove(id) => Change::Remove(self.plan.removal(*id)?),
@@ -236,6 +250,7 @@ impl<const LEGS: usize> Decide for Navigation<LEGS> {
                 self.alter(here, fill).is_ok()
             }
             Change::InsertAlong(along) => self.insert_along(along, here),
+            Change::SetAltitude(place, altitude) => self.set_altitude(place, altitude, here),
             Change::Remove(removal) => self.alter(here, |plan, _| plan.take_out(removal)).is_ok(),
             Change::Invert => self.turn_round(here),
             Change::Halt => {
@@ -283,6 +298,21 @@ impl<const LEGS: usize> Navigation<LEGS> {
             from: here.filter(|_| direct.course_deg.is_none()),
             direct: Some(direct),
         });
+    }
+
+    /// Sets the altitude at a leg of the plan, also while that is flown. Its line stays.
+    fn set_altitude(&mut self, place: usize, altitude: CrewAltitude, here: Here) -> bool {
+        if self.active_place() == Some(place) {
+            let active = self.active.as_mut();
+            if let Some(direct) = active.and_then(|active| active.direct.as_mut()) {
+                direct.altitude = None;
+            }
+        }
+        let set = |plan: &mut Plan<LEGS>, _: &mut _| {
+            plan.put_altitude(place, altitude);
+            Ok(())
+        };
+        self.alter(here, set).is_ok()
     }
 
     /// Without its points a plan is not flown.
@@ -403,7 +433,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
 
 fn check_direct(direct: &Direct, here: &Here) -> Result<(), PlanRefusal> {
     let is_course = direct.course_deg.is_none_or(f64::is_finite);
-    if !is_course || !direct.altitude.is_none_or(is_known) {
+    if !is_course || !direct.altitude.is_none_or(altitude::is_sound) {
         return Err(PlanRefusal::NotSound);
     }
     here.at.map(drop).ok_or(PlanRefusal::NoPosition)
@@ -418,14 +448,5 @@ fn away_nm(at: LatLon, [from, to]: [LatLon; 2]) -> f64 {
         at.distance_nm(to)
     } else {
         place.across_nm.abs()
-    }
-}
-
-fn is_known(limit: AltitudeLimit) -> bool {
-    match limit {
-        AltitudeLimit::At(ft) | AltitudeLimit::AtOrAbove(ft) | AltitudeLimit::AtOrBelow(ft) => {
-            ft.is_finite()
-        }
-        AltitudeLimit::Between(low, high) => low.is_finite() && high.is_finite(),
     }
 }

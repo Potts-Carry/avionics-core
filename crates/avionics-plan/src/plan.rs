@@ -4,6 +4,7 @@
 
 mod airway;
 mod along;
+mod altitude;
 mod edit;
 mod fill;
 mod keep;
@@ -16,8 +17,9 @@ mod turn;
 use core::ops::Range;
 
 use avionics_base::memory::List;
-use avionics_base::navdata::{AltitudeLimit, ProcedureKind};
+use avionics_base::navdata::ProcedureKind;
 
+use super::altitude::CrewAltitude;
 use super::ends::PlanEnd;
 use super::figures::{Before, Distance, LegFigures, along_row};
 use super::leg::{Part, PlanLeg};
@@ -124,6 +126,8 @@ pub struct PlanRules {
 struct Placed {
     end: PlanEnd,
     id: LegId,
+    /// Of its leg.
+    altitude: CrewAltitude,
     /// Its airport was not found when it was looked up.
     is_locked: bool,
 }
@@ -259,15 +263,6 @@ impl<const LEGS: usize> Plan<LEGS> {
     pub fn to_landing(&self) -> Range<usize> {
         let last = self.legs.iter().rposition(|leg| !leg.is_missed());
         0..last.map_or(0, |last| last.saturating_add(1))
-    }
-
-    /// Gives the leg at `place` an altitude of the crew.
-    pub(crate) fn set_altitude(&mut self, place: usize, limit: AltitudeLimit) {
-        let leg = self.legs.get_mut(place..place.saturating_add(1));
-        let leg = leg.and_then(<[PlanLeg]>::first_mut);
-        if let Some(leg) = leg {
-            leg.set_altitude(limit);
-        }
     }
 
     /// Where the missed approach ends in which the leg `id` lies. None: it is no such leg.

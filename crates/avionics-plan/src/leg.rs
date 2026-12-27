@@ -9,6 +9,7 @@ use avionics_base::navdata::{
     AltitudeLimit, FixRole, NavPoint, PointKind, ProcedureKind, ProcedureLeg,
 };
 
+use super::altitude::CrewAltitude;
 use super::numbers::LegId;
 use super::source::{LegSource, OnAirway};
 
@@ -65,6 +66,7 @@ pub struct PlanLeg {
     /// What is known of the point at its fix. Name and place are those of the fix.
     point: Option<NavPoint>,
     source: LegSource,
+    altitude: CrewAltitude,
     is_locked: bool,
 }
 
@@ -79,6 +81,7 @@ impl PlanLeg {
             leg: Leg::track(Fix { ident, at }),
             point: None,
             source: LegSource::Own,
+            altitude: CrewAltitude::Published,
             is_locked: false,
         }
     };
@@ -99,6 +102,7 @@ impl PlanLeg {
             leg,
             point: Some(point),
             source: LegSource::Own,
+            altitude: CrewAltitude::Published,
             is_locked: false,
         }
     }
@@ -165,8 +169,8 @@ impl PlanLeg {
         }
     }
 
-    pub(crate) const fn set_altitude(&mut self, limit: AltitudeLimit) {
-        self.leg.altitude = Some(limit);
+    pub(crate) const fn set_altitude(&mut self, altitude: CrewAltitude) {
+        self.altitude = altitude;
     }
 
     /// It stands in the enroute part from now on.
@@ -201,9 +205,10 @@ impl PlanLeg {
         is_there && self.is_hold() == other.is_hold()
     }
 
-    /// It stands in the same part, and is flown alike to the same point.
+    /// It stands in the same part, and is flown alike to the same point at the same altitude.
     pub(crate) fn is_same_way(&self, other: &Self) -> bool {
-        self.part == other.part && self.leg == other.leg
+        let is_as_high = self.altitude() == other.altitude();
+        self.part == other.part && self.leg == other.leg && is_as_high
     }
 
     /// The leg of a procedure. The hold that a missed approach ends in gets its role here, so that
@@ -229,6 +234,7 @@ impl PlanLeg {
             leg,
             point,
             source: LegSource::Own,
+            altitude: CrewAltitude::Published,
             is_locked: false,
         }
     }
@@ -257,7 +263,24 @@ impl PlanLeg {
         self.is_locked
     }
 
-    /// How it is flown, and what ends it.
+    /// The altitude that counts at its end: that of the crew, or the published one.
+    #[must_use]
+    pub const fn altitude(&self) -> Option<AltitudeLimit> {
+        match self.altitude {
+            CrewAltitude::Published => self.leg.altitude,
+            CrewAltitude::Own(limit) => Some(limit),
+            CrewAltitude::Off => None,
+        }
+    }
+
+    /// What the crew says of the altitude there.
+    #[must_use]
+    pub const fn crew_altitude(&self) -> CrewAltitude {
+        self.altitude
+    }
+
+    /// How it is flown, and what ends it. The altitude in it is the published one: see
+    /// [`Self::altitude`].
     #[must_use]
     pub const fn leg(&self) -> &Leg {
         &self.leg

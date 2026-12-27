@@ -6,6 +6,7 @@ use avionics_base::memory::List;
 
 use super::underway::Sequence;
 use super::{ActiveLeg, Direct, Here, Navigation};
+use crate::altitude::CrewAltitude;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::LegId;
 use crate::plan::ActiveRemoved;
@@ -39,7 +40,7 @@ impl PlanLeg {
         };
         let mut leg = self.directly(direct.course_deg);
         if let Some(limit) = direct.altitude {
-            leg.set_altitude(limit);
+            leg.set_altitude(CrewAltitude::Own(limit));
         }
         leg
     }

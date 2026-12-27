@@ -296,6 +296,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         let leg = placed.map(|placed| {
             let mut leg = PlanLeg::to(placed.id, part, placed.end.point());
             leg.set_locked(placed.is_locked);
+            leg.set_altitude(placed.altitude);
             if part == Part::Destination && approaches {
                 leg.flown_over()
             } else {
@@ -355,11 +356,14 @@ fn numbered(
     end: PlanEnd,
     numbers: &mut Numbers,
 ) -> Result<Placed, PlanRefusal> {
-    let id = kept_id(old, Some(&end)).or_else(|| numbers.next());
+    let kept = kept_id(old, Some(&end));
+    let altitude = old.filter(|_| kept.is_some()).map(|old| old.altitude);
+    let id = kept.or_else(|| numbers.next());
     let id = id.ok_or(PlanRefusal::NoNumber)?;
     Ok(Placed {
         end,
         id,
+        altitude: altitude.unwrap_or_default(),
         is_locked: false,
     })
 }
