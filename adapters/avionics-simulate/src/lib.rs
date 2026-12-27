@@ -20,6 +20,9 @@
 //! simulator's stations at the antenna, each on the frequency that [`Sensors::tune`] set. The
 //! simulator tells of no power and no failure of them.
 //!
+//! The keys and knobs of a deck stand in the cockpit of the simulator as [`Fitted`]. [`Hands`] tells what
+//! was done with them since the step before, in the words of the link to a cockpit.
+//!
 //! A deck adds what belongs to its aircraft: the signals that have names, among them voltages
 //! and buttons, and its standby instrument. [`Standby`] is one: for it the simulator gives how
 //! the aircraft really moves, and the deck says what it errs by.
@@ -44,6 +47,7 @@
 
 mod equipment;
 mod flight;
+mod hands;
 mod powerplant;
 mod radios;
 mod ranges;
@@ -57,6 +61,7 @@ mod tests;
 mod transponder;
 mod variation;
 
+pub use hands::{Fitted, Hands};
 pub use powerplant::{EngineSensors, Powerplant};
 pub use radios::{NotSet, Receivers};
 pub use ranges::Ranges;
