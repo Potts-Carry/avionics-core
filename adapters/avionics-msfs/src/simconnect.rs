@@ -158,7 +158,8 @@ impl Talk {
         self.runs = None;
         self.paused = None;
         self.aircraft = None;
-        std::mem::take(&mut self.is_met).then_some(Heard::Gone)
+        self.is_met = false;
+        Some(Heard::Gone)
     }
 
     /// Goes by `message`, and gives what it is to those who listen.
