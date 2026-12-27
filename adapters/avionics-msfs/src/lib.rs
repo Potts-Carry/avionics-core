@@ -21,6 +21,8 @@
 //! says so. The simulator takes no mode of the transponder. **No deck shows the code that is read
 //! yet**: in which unit the simulator tells it was not seen, and another could be a wrong code.
 //!
+//! The knobs in the simulator's cockpit send key events. [`Turn::keys`] has those that a deck names.
+//!
 //! With the feature `stand-in` there is a stand-in for the way and the simulator behind it, for the
 //! tests of a program.
 //!

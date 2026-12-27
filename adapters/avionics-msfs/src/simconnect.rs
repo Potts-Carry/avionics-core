@@ -20,8 +20,11 @@ const NAMES: u32 = 2;
 /// The system events.
 const RUNNING: u32 = 1;
 const PAUSED: u32 = 2;
-/// The events that may be sent are numbered from here.
+/// The events that may be sent are numbered from here, and behind them those that are listened to.
 const EVENTS: u32 = 3;
+/// The group of the events that are listened to. It hears of them before anybody can take one away,
+/// and takes none itself.
+const KEYS: u32 = 1;
 /// The title of the aircraft. It comes once a second with the clock, by which a simulator that sends
 /// no frames is seen to fly on.
 const TITLE: &str = "TITLE";
@@ -49,6 +52,7 @@ struct Talk {
     flight: List,
     names: List,
     events: Vec<&'static str>,
+    keys: Vec<(u32, &'static str)>,
     /// The simulator has let the program in.
     is_met: bool,
     runs: Option<bool>,
@@ -121,6 +125,15 @@ impl Talk {
         }
         let named = (EVENTS..).zip(&events);
         greeting.extend(named.map(|(number, name)| Order::name_event(number, name)));
+        let numbered = (EVENTS..).skip(events.len());
+        let keys: Vec<_> = numbered.zip(wanted.keys).collect();
+        for (number, name) in &keys {
+            greeting.push(Order::name_event(*number, name));
+            greeting.push(Order::hear_event(KEYS, *number, name));
+        }
+        if !keys.is_empty() {
+            greeting.push(Order::rank_group(KEYS, HIGHEST));
+        }
         greeting.extend([
             Order::subscribe(RUNNING, "Sim"),
             Order::subscribe(PAUSED, "Pause_EX1"),
@@ -132,6 +145,7 @@ impl Talk {
             flight,
             names,
             events,
+            keys,
             is_met: false,
             runs: None,
             paused: None,
@@ -173,7 +187,12 @@ impl Talk {
             Message::Event { event, value } => match event {
                 RUNNING => self.runs = Some(value != 0),
                 PAUSED => self.paused = Some(value != 0),
-                _ => {}
+                _ => {
+                    let key = self.keys.iter().find(|(number, _)| *number == event);
+                    let (_, name) = key.filter(|_| self.is_met)?;
+                    let name = *name;
+                    return Some(Heard::Key(Event { name, value }));
+                }
             },
             Message::Data(data) if data.request == FLIGHT && self.is_met => {
                 return Some(Heard::Frame(self.frame(&data)));

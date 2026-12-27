@@ -192,6 +192,9 @@ pub struct Installation {
     /// Whether it has a transponder. The simulator has one at most. The code that is read of it is not
     /// certain yet, so no deck shows it.
     pub transponder: bool,
+    /// The simulator's key events that the deck listens to, each once, as those of the knobs in the
+    /// cockpit. Some send every click, and some the finished value.
+    pub keys: &'static [&'static str],
     /// The numbers that the simulator gives the buses of the electric system, 255 at most. The first
     /// is bus 1 for the avionics.
     pub buses: &'static [u32],
@@ -212,6 +215,7 @@ impl Installation {
         Wanted {
             variables: names::all(self),
             events: [tuning::names(self), transponder::names(self)].concat(),
+            keys: self.keys.to_vec(),
         }
     }
 }

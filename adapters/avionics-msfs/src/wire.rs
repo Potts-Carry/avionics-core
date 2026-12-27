@@ -140,7 +140,6 @@ impl Order {
 
     /// Asks to be told in the group `group` whenever the event `event`, which is `name`, comes
     /// to the simulator. It goes on to all others.
-    #[cfg(any(test, feature = "connection"))]
     #[must_use]
     pub fn hear_event(group: u32, event: u32, name: &str) -> Self {
         const FOR_OTHERS_TOO: u32 = 0;
@@ -151,7 +150,6 @@ impl Order {
     }
 
     /// Gives the group `group` of events this `priority`.
-    #[cfg(any(test, feature = "connection"))]
     #[must_use]
     pub fn rank_group(group: u32, priority: u32) -> Self {
         Self::new(0x09, "the priority of a group")
