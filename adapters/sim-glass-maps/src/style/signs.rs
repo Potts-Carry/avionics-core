@@ -3,8 +3,8 @@
 //! The signs and dots a map from above draws by name: the shields of the highways and the
 //! marks of the towns. They are drawn here, so that no server has to be asked for them.
 
-use maplibre::style::StyleImage;
 use sim_maplibre::MapStyle;
+use sim_maplibre::maplibre::style::StyleImage;
 
 /// Pixels of an image for each pixel of the map, so that it is sharp on a fine screen.
 const FINENESS: u32 = 2;

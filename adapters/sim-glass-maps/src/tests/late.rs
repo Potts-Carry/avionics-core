@@ -10,11 +10,11 @@ use std::{
     time::Duration,
 };
 
-use maplibre::io::{
+use sim_glass::{MapContent, MapDetail, MapProjection, Rect};
+use sim_maplibre::maplibre::io::{
     resource_loader::SharedLoader,
     source_client::{ByteRange, HttpClient, SourceFetchError},
 };
-use sim_glass::{MapContent, MapDetail, MapProjection, Rect};
 
 use super::{
     FRAMES, Picture, above, finish_frame, frame_of, gpu,

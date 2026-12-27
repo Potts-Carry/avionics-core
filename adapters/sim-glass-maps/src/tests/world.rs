@@ -4,11 +4,11 @@
 
 use std::sync::Arc;
 
-use maplibre::io::{
+use sim_maplibre::SceneryEndpoints;
+use sim_maplibre::maplibre::io::{
     resource_loader::SharedLoader,
     source_client::{ByteRange, HttpClient, SourceFetchError},
 };
-use sim_maplibre::SceneryEndpoints;
 
 use crate::{Charts, MapSources};
 
