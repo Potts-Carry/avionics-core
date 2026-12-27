@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use glass_pairing::{Code, Pairing};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tracing::{debug, info, warn};
@@ -71,8 +72,9 @@ pub struct Host<A> {
 struct Shared {
     name: String,
     protocol: Protocol,
-    /// The bytes of its greeting.
-    welcome: Vec<u8>,
+    /// Its greeting.
+    welcome: Greeting,
+    pairing: Mutex<Pairing>,
     stopping: AtomicBool,
     next: AtomicU32,
     sessions: Mutex<Vec<Arc<Session>>>,
@@ -84,13 +86,19 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl<A: DeserializeOwned + Send + 'static> Host<A> {
-    /// Listens on `address`, as `name`, for stations that show the panel of `protocol`.
+    /// Listens on `address`, as `name`, for stations that show the panel of `protocol`, and lets in
+    /// those that give `code`. Without one it lets in nobody.
     ///
     /// # Errors
     ///
     /// When the address cannot be listened on, or a name does not fit in a greeting.
-    pub fn listen(address: SocketAddr, name: &str, protocol: Protocol) -> Result<Self, LinkError> {
-        let welcome = Greeting::has(protocol, name)?.bytes();
+    pub fn listen(
+        address: SocketAddr,
+        name: &str,
+        protocol: Protocol,
+        code: Option<Code>,
+    ) -> Result<Self, LinkError> {
+        let welcome = Greeting::has(protocol, name)?;
         let failed = |source| LinkError::Listen { address, source };
         let listener = TcpListener::bind(address).map_err(failed)?;
         let address = listener.local_addr().map_err(failed)?;
@@ -98,6 +106,7 @@ impl<A: DeserializeOwned + Send + 'static> Host<A> {
             name: name.to_owned(),
             protocol,
             welcome,
+            pairing: Mutex::new(Pairing::new(code)),
             stopping: AtomicBool::new(false),
             next: AtomicU32::new(1),
             sessions: Mutex::default(),
@@ -124,6 +133,19 @@ impl<A> Host<A> {
     #[must_use]
     pub const fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// The code that lets a station in, for the host's own computer to show.
+    #[must_use]
+    pub fn code(&self) -> Option<Code> {
+        locked(&self.shared.pairing).code()
+    }
+
+    /// Whether somebody at a station has needed the code since this was last asked. Then the host
+    /// shows it.
+    #[must_use]
+    pub fn take_code_wanted(&self) -> bool {
+        locked(&self.shared.pairing).take_code_wanted()
     }
 
     /// How many stations there are.

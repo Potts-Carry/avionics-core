@@ -13,12 +13,14 @@ use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use glass_pairing::Token;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::error::LinkError;
 use crate::files::{Fetched, Shelf};
 use crate::greeting::{self, Greeting, Purpose};
+use crate::pass::Pass;
 use crate::protocol::Protocol;
 use crate::wire::{self, Kind};
 use inbox::Inbox;
@@ -38,6 +40,7 @@ pub(crate) type Outgoing = (Kind, Vec<u8>);
 pub struct Station<S, A> {
     host: String,
     address: SocketAddr,
+    token: Token,
     stream: TcpStream,
     inbox: Arc<Inbox<S>>,
     send: Option<Sender<Outgoing>>,
@@ -93,23 +96,26 @@ fn unanswered(why: io::Error) -> LinkError {
 }
 
 impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
-    /// Connects to the host at `address`, which has `patience` to take the connection and answer.
+    /// Connects to the host at `address`, which has `patience` to take the connection and answer, and
+    /// is let in with `pass`.
     ///
     /// # Errors
     ///
     /// When nobody answers, or it is no host of the panel of `protocol` or of an older
-    /// version, or takes no more stations, or the name of the panel does not fit in a greeting.
+    /// version, or takes no more stations, or does not let this one in with its pass, or the name of the panel does not fit in a greeting.
     pub fn connect_blocking(
         address: SocketAddr,
         protocol: Protocol,
+        pass: &Pass,
         patience: Duration,
     ) -> Result<Self, LinkError> {
-        let hello = Greeting::shows(protocol)?;
+        let hello = Greeting::shows(protocol, pass)?;
         let began = Instant::now();
         let mut stream = call(address, patience)?;
         let left = patience.saturating_sub(began.elapsed());
         let welcome = greet(&mut stream, left, &hello)?;
         protocol.check(&welcome.panel)?;
+        let token = welcome.admitted()?;
         let host = welcome.host_name()?;
         let (send, outgoing) = channel::<Outgoing>();
         let inbox = Arc::new(Inbox::new(send.clone()));
@@ -139,6 +145,7 @@ impl<S: DeserializeOwned + Send + 'static, A: Serialize> Station<S, A> {
         let station = Self {
             host,
             address,
+            token,
             stream,
             inbox,
             send: Some(send),
@@ -175,6 +182,12 @@ impl<S, A> Station<S, A> {
     #[must_use]
     pub fn host(&self) -> &str {
         &self.host
+    }
+
+    /// What lets this station in again, as long as the host runs. It belongs in no log.
+    #[must_use]
+    pub const fn token(&self) -> &Token {
+        &self.token
     }
 
     /// Where the host is.

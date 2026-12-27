@@ -2,18 +2,21 @@
 // Copyright (C) 2026 Fang Luo
 //! Hosts and stations over real connections on this machine.
 
+mod letting_in;
+
 use std::io::{Read as _, Write as _};
 use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use glass_pairing::Code;
 use serde::{Deserialize, Serialize};
 
 use crate::greeting::Greeting;
 use crate::search::neighbours;
 use crate::station::answer;
 use crate::wire::{self, Kind, TO_HOST, TO_STATION, Wanted};
-use crate::{FileHead, Heard, Host, LinkError, Protocol, Reach, Station, search};
+use crate::{FileHead, Heard, Host, LinkError, Pass, Protocol, Reach, Station, search};
 
 /// Far longer than anything here takes.
 const PATIENCE: Duration = Duration::from_secs(20);
@@ -35,11 +38,22 @@ type ClockStation = Station<Clock, Turn>;
 const CLOCK: Protocol = Protocol::new("clock", 3);
 
 fn host() -> Host<Turn> {
-    Host::listen("127.0.0.1:0".parse().unwrap(), "a clock", CLOCK).unwrap()
+    Host::listen(
+        "127.0.0.1:0".parse().unwrap(),
+        "a clock",
+        CLOCK,
+        Code::new().ok(),
+    )
+    .unwrap()
+}
+
+/// What a station that has read the code of `host` gives.
+fn code(host: &Host<Turn>) -> Pass {
+    Pass::Code(host.code().unwrap().figures())
 }
 
 fn station(host: &Host<Turn>) -> ClockStation {
-    let station = Station::connect_blocking(host.address(), CLOCK, PATIENCE).unwrap();
+    let station = Station::connect_blocking(host.address(), CLOCK, &code(host), PATIENCE).unwrap();
     assert!(matches!(
         host.next_blocking(PATIENCE),
         Some(Heard::Joined(_))
@@ -48,8 +62,8 @@ fn station(host: &Host<Turn>) -> ClockStation {
 }
 
 /// Greets as a station that shows the panel of `protocol`.
-fn say_hello(stream: &mut TcpStream, protocol: Protocol) {
-    let hello = Greeting::shows(protocol).unwrap().bytes();
+fn say_hello(stream: &mut TcpStream, protocol: Protocol, pass: &Pass) {
+    let hello = Greeting::shows(protocol, pass).unwrap().bytes();
     wire::write(stream, Kind::Hello, &[&hello]).unwrap();
 }
 
@@ -110,7 +124,8 @@ fn a_station_knows_when_the_host_is_gone() {
     assert_eq!(station.latest_blocking(PATIENCE), None);
     assert!(station.ended().is_some());
     let address = station.address();
-    let again = ClockStation::connect_blocking(address, CLOCK, Duration::from_millis(500));
+    let again =
+        ClockStation::connect_blocking(address, CLOCK, &Pass::Nothing, Duration::from_millis(500));
     assert!(matches!(again, Err(LinkError::Connect { .. })));
 }
 
@@ -135,7 +150,8 @@ fn a_slow_station_gets_the_newest_state_and_no_queue_of_old_ones() {
 #[test]
 fn ends_of_different_versions_or_panels_do_not_talk() {
     let host = host();
-    let connect = |other| ClockStation::connect_blocking(host.address(), other, PATIENCE);
+    let connect =
+        |other| ClockStation::connect_blocking(host.address(), other, &code(&host), PATIENCE);
     let older = connect(Protocol::new("clock", 2));
     let other_version = LinkError::OtherVersion { own: 2, other: 3 };
     assert_eq!(older.unwrap_err().to_string(), other_version.to_string());
@@ -144,7 +160,7 @@ fn ends_of_different_versions_or_panels_do_not_talk() {
 
     // The host turns away one that would go on all the same.
     let mut liar = TcpStream::connect(host.address()).unwrap();
-    say_hello(&mut liar, Protocol::new("clock", 2));
+    say_hello(&mut liar, Protocol::new("clock", 2), &code(&host));
     assert!(wire::read(&mut liar, TO_HOST).is_ok(), "the welcome");
     assert!(wire::read(&mut liar, TO_HOST).is_err(), "it is cut off");
     assert_eq!(host.stations(), 0);
@@ -178,7 +194,7 @@ fn met(answer: &'static [u8]) -> LinkError {
         wire::read(&mut stream, TO_HOST).unwrap();
         stream.write_all(answer).unwrap();
     });
-    let met = ClockStation::connect_blocking(address, CLOCK, PATIENCE);
+    let met = ClockStation::connect_blocking(address, CLOCK, &Pass::Nothing, PATIENCE);
     other.join().unwrap();
     met.unwrap_err()
 }
@@ -206,7 +222,7 @@ fn an_answer_that_breaks_off_is_a_broken_connection() {
 fn a_host_that_takes_no_more_stations_hangs_up() {
     let host = host();
     let stations = [(); 4].map(|()| station(&host));
-    let met = ClockStation::connect_blocking(host.address(), CLOCK, PATIENCE);
+    let met = ClockStation::connect_blocking(host.address(), CLOCK, &code(&host), PATIENCE);
     assert!(matches!(met, Err(LinkError::HungUp)), "{met:?}");
     assert_eq!(host.stations(), stations.len());
 }
@@ -228,7 +244,8 @@ fn a_host_that_takes_the_connection_and_says_nothing_has_no_more_than_the_patien
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = silent.local_addr().unwrap();
     let began = Instant::now();
-    let met = ClockStation::connect_blocking(address, CLOCK, Duration::from_millis(100));
+    let met =
+        ClockStation::connect_blocking(address, CLOCK, &Pass::Nothing, Duration::from_millis(100));
     let waited = began.elapsed();
     assert!(matches!(met, Err(LinkError::Broken(_))), "{met:?}");
     assert!(waited < Duration::from_secs(5), "{waited:?}");
@@ -245,7 +262,7 @@ fn a_damaged_tail_does_not_hide_that_the_versions_differ() {
         let welcome = b"GLASSLK2\x02\x04\0\0\0\x05clock\x01\0\0\0?";
         wire::write(&mut stream, Kind::Welcome, &[welcome]).unwrap();
     });
-    let met = ClockStation::connect_blocking(address, CLOCK, PATIENCE);
+    let met = ClockStation::connect_blocking(address, CLOCK, &Pass::Nothing, PATIENCE);
     let differ = matches!(met, Err(LinkError::OtherVersion { own: 3, other: 4 }));
     assert!(differ, "{met:?}");
     other.join().unwrap();
@@ -334,7 +351,7 @@ fn a_station_is_sent_no_more_of_a_file_than_it_asked_for() {
         &vec![7; 3 * wire::PIECE],
     )]);
     let mut stream = TcpStream::connect(host.address()).unwrap();
-    say_hello(&mut stream, CLOCK);
+    say_hello(&mut stream, CLOCK, &code(&host));
     let mut next = || wire::read(&mut stream, TO_STATION).unwrap();
     assert_eq!(next().0, Kind::Welcome);
     let (kind, list) = next();
@@ -361,7 +378,7 @@ fn a_stranger_and_a_message_too_long_are_shown_out() {
     assert!(wire::read(&mut stranger, TO_HOST).is_err(), "it is cut off");
 
     let mut liar = TcpStream::connect(host.address()).unwrap();
-    say_hello(&mut liar, CLOCK);
+    say_hello(&mut liar, CLOCK, &code(&host));
     assert!(matches!(
         host.next_blocking(PATIENCE),
         Some(Heard::Joined(_))

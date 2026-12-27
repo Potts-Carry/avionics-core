@@ -56,7 +56,7 @@ check cockpit-xplane-plugin 'avionics-base|cockpit-(link|screen|xplane)' none
 check glass-pairing none none
 check glass-shared none 'wgpu.*'
 check sim-glass none 'indicate-.*'
-check sim-glass-link none none
+check sim-glass-link glass-pairing none
 check sim-glass-screen sim-glass 'indicate-.*'
 check sim-glass-view sim-glass '.*'
 check sim-glass-maps 'sim-glass|sim-glass-view' '.*'
