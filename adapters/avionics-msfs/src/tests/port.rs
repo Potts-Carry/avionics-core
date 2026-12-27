@@ -179,16 +179,29 @@ impl Port {
 
     /// Sends a frame of the variables as they are.
     pub(crate) fn send(&mut self) {
+        let variables = self.variables.clone();
+        self.send_data(3, |name| Some(variables.get(name)?.to_le_bytes().to_vec()));
+    }
+
+    /// Another second has gone by, in which the aircraft is this one.
+    pub(crate) fn name(&mut self, title: &str) {
+        let mut text = title.as_bytes().to_vec();
+        text.resize(32, 0);
+        self.send_data(4, |name| (name == "TITLE").then(|| text.clone()));
+    }
+
+    /// Answers the requests of this `period` with what `told` gives for a name.
+    fn send_data(&mut self, period: u32, told: impl Fn(&str) -> Option<Vec<u8>>) {
         let client = self.client.as_ref().expect("nobody is connected");
-        let requests = client.requests.iter().filter(|request| request.2 == 3);
+        let requests = client.requests.iter().filter(|request| request.2 == period);
         let mut bodies = Vec::new();
         for (request, list, _) in requests {
             let mut count = 0_u32;
             let mut values = Vec::new();
             for datum in &client.lists[list] {
-                if let Some(value) = self.variables.get(&datum.name) {
+                if let Some(value) = told(&datum.name) {
                     values.extend(datum.number.to_le_bytes());
-                    values.extend(value.to_le_bytes());
+                    values.extend(value);
                     count = count.wrapping_add(1);
                 }
             }

@@ -54,6 +54,21 @@ impl List {
         }
         read
     }
+
+    /// Reads `count` numbers in the order of the list, each as it came, be it infinite or none. What
+    /// the simulator left out is `None`, and so is what follows something that cannot be read.
+    pub(crate) fn read_numbers(&self, count: u32, values: &[u8]) -> Vec<Option<f64>> {
+        let mut reader = Reader(values);
+        let mut read = vec![None; self.0.len()];
+        for _ in 0..count {
+            let place = reader.number().and_then(|n| read.get_mut(n as usize));
+            let Some((place, number)) = place.zip(reader.real()) else {
+                break;
+            };
+            *place = Some(number);
+        }
+        read
+    }
 }
 
 /// The values of the variables on a list, by their names.

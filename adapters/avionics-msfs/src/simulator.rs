@@ -35,7 +35,7 @@
 //! 1. The simulator is on this computer. Another address is refused when the way is made, and what
 //!    comes from elsewhere is not read.
 //! 2. The simulator may be started later than this program, be ended, and be started again. The
-//!    way tries to reach it by itself, no more often than every two seconds. That it is not there is
+//!    way tries to reach it by itself, no more often than once a second. That it is not there is
 //!    no error.
 //! 3. The first thing that is told of a connection is [`Heard::Met`], once, when the simulator has
 //!    taken what was asked. The frames come behind it. The last thing is [`Heard::Gone`], once, when

@@ -36,8 +36,8 @@
 //! what comes. A [`Connection`] calls the simulator until it is there, and again when it has gone.
 //! [`Frames`] tell a simulator that only stands still from one that is silent.
 //!
-//! The connection knows nothing of what a variable means, and is no [`Simulator`] yet. Nothing of the
-//! simulator's is in this crate.
+//! The connection knows nothing of what a variable means. [`SimConnect`] is the [`Simulator`] that goes
+//! over it. Nothing of the simulator's is in this crate.
 
 mod connection;
 mod error;
@@ -47,6 +47,7 @@ mod list;
 mod names;
 mod record;
 mod sensing;
+mod simconnect;
 pub mod simulator;
 #[cfg(any(test, feature = "stand-in"))]
 mod stand_in;
@@ -62,6 +63,7 @@ pub use line::{Broken, Line, call_blocking};
 pub use list::{List, Values};
 pub use record::Record;
 pub use sensing::{Sensed, Sensors};
+pub use simconnect::SimConnect;
 pub use simulator::Simulator;
 #[cfg(any(test, feature = "stand-in"))]
 pub use stand_in::{StandIn, Way};
