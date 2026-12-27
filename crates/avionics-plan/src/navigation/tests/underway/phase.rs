@@ -472,3 +472,20 @@ fn the_turn_onto_a_heading_is_ahead_of_a_point_that_is_not_flown_over() {
     let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
     assert!((turn.to_go_nm - to_fix).abs() < 1.0, "{turn:?}");
 }
+
+/// A simulator puts the aircraft back by ten miles while it turns at ONE, and no event tells of it.
+#[test]
+fn an_aircraft_that_is_put_back_out_of_a_turn_is_guided_on_the_leg_again() {
+    let mut flight = corner();
+    flight.look();
+    let turn = flight.plan.turn_ahead(&flight.moving()).unwrap();
+    assert!(flight.fly(turn.to_go_nm + 0.1).is_empty());
+    assert_eq!(flight.plan.turn_ahead(&flight.moving()), None, "in the turn");
+    flight.at = before(0.5, 10.0);
+    flight.track_deg = 0.0;
+    flight.look();
+    // The leg leads north there, with the turn ahead.
+    let guidance = flight.plan.guidance(flight.at).unwrap();
+    assert!((guidance.shown_deg - 0.0).abs() < 0.5, "{guidance:?}");
+    assert!(flight.plan.turn_ahead(&flight.moving()).is_some());
+}
