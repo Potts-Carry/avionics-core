@@ -12,6 +12,7 @@
 #[cfg(test)]
 extern crate std;
 
+mod altitude;
 mod catalogue;
 mod ends;
 mod figures;
@@ -24,6 +25,7 @@ mod refusal;
 mod source;
 mod stored;
 
+pub use altitude::{CrewAltitude, StoredAltitude};
 pub use catalogue::{Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Shelf};
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};

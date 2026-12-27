@@ -4348,6 +4348,7 @@ name = "sim-glass-maps"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "cacache",
  "glam 0.33.12",
  "image",
  "pollster",
@@ -4359,6 +4360,7 @@ dependencies = [
  "sim-maplibre",
  "sim-navdata",
  "sim-render",
+ "tempfile",
  "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",

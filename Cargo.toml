@@ -76,6 +76,8 @@ navigate-contract = { git = "https://github.com/SokolySystems/Navigate", rev = "
 navigate-route = { git = "https://github.com/SokolySystems/Navigate", rev = "926442f7309679b9e148fdc4143215376cc8e9a4" }
 
 async-trait = "0.1"
+# Tests write a folder of tiles as the map engine does, at the version it uses itself.
+cacache = { version = "13.1", default-features = false }
 getrandom = "0.4.3"
 glam = "0.33"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }

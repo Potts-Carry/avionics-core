@@ -19,6 +19,7 @@ use crate::{EndRunway, LoadedProcedure, Numbers, Part, Plan, PlanEnd, PlanLeg, P
 mod after;
 mod airway;
 mod along;
+mod altitudes;
 mod distances;
 mod limits;
 mod look_up;

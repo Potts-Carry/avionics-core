@@ -5,6 +5,7 @@
 use avionics_base::legs::Path;
 
 use super::{ActiveLeg, Direct, Here, Navigation};
+use crate::altitude::CrewAltitude;
 use crate::leg::PlanLeg;
 use crate::numbers::LegId;
 use crate::plan::{Along, WayBack};
@@ -65,7 +66,8 @@ impl<const LEGS: usize> Navigation<LEGS> {
         if let Some((active, new)) = active.zip(new) {
             let altitude = active.direct.and_then(|direct| direct.altitude);
             if let Some(limit) = altitude {
-                self.plan.set_altitude(place.saturating_add(1), limit);
+                let behind = place.saturating_add(1);
+                self.plan.put_altitude(behind, CrewAltitude::Own(limit));
             }
             let direct = active.direct.map(|direct| Direct {
                 altitude: None,
