@@ -29,7 +29,7 @@ fn packed(records: Vec<AirportRecord>) -> Vec<u8> {
         .unwrap()
 }
 
-fn airports() -> Airports {
+pub(crate) fn airports() -> Airports {
     Airports::read(&packed(records())).unwrap()
 }
 

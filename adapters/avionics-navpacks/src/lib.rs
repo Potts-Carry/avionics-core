@@ -25,6 +25,8 @@
 //! gives it along with what the list of the edition says of it, [`Listed`]: a file that is not the
 //! listed one is refused, because its reader would pass over what is damaged without a word.
 //!
+//! [`Several`] makes one database of the two, or of more.
+//!
 //! The airports are made from data of the American aviation authority and of the project
 //! `OurAirports`, the navaids and fixes from data of the former. None of it is for real navigation.
 #![no_std]
@@ -34,7 +36,9 @@ extern crate alloc;
 mod airports;
 mod dates;
 mod search;
+mod several;
 mod waypoints;
 
 pub use airports::Airports;
+pub use several::Several;
 pub use waypoints::{Listed, Waypoints};
