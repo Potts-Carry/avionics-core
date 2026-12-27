@@ -1,0 +1,482 @@
+[
+ [
+  "second look",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "self.new_since.is_some() || self.drawing_new",
+  "self.new_since.is_some()",
+  "a_display_that_stands_still",
+  "sim-glass-maps"
+ ],
+ [
+  "only the first view",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "if board.views != views ||",
+  "if board.views.is_empty() ||",
+  "a_map_that_is_held_up",
+  "sim-glass-maps"
+ ],
+ [
+  "tiles do not bring a picture",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "Progress::Coming => Some(FRAME)",
+  "Progress::Coming => None",
+  "a_map_whose_tiles_arrive",
+  "sim-glass-maps"
+ ],
+ [
+  "never drawn once more",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "(!self.looked_twice).then_some(ONCE_MORE)",
+  "None",
+  "a_whole_map_is_drawn_once_more",
+  "sim-glass-maps"
+ ],
+ [
+  "drawn for ever",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "(!self.looked_twice).then_some(ONCE_MORE)",
+  "Some(ONCE_MORE)",
+  "a_whole_map_is_drawn_once_more",
+  "sim-glass-maps"
+ ],
+ [
+  "no pause",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "Some(pause.max(FRAME))",
+  "Some(FRAME)",
+  "the_engine_says_when",
+  "sim-glass-maps"
+ ],
+ [
+  "no second engine",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "        pause = pause.saturating_mul(2).min(RESTART.1);",
+  "        return;",
+  "makes_room_for_another",
+  "sim-glass-maps"
+ ],
+ [
+  "panic ends the thread",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "catch_unwind(AssertUnwindSafe(|| drawer.draw(which, &views, scale)))",
+  "Ok::<_, ()>(drawer.draw(which, &views, scale))",
+  "an_engine_that_panics",
+  "sim-glass-maps"
+ ],
+ [
+  "nobody ends the thread",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "        self.shared.table().closed = true;\n",
+  "",
+  "the_engine_is_gone",
+  "sim-glass-maps"
+ ],
+ [
+  "the first display alone",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "min_by_key(|(turn, ..)| *turn)",
+  "min_by_key(|(_, which, _)| *which)",
+  "one_engine_draws",
+  "sim-glass-maps"
+ ],
+ [
+  "credits without ground",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "if self.work.is_some() { &CREDITS } else { &[] }",
+  "&CREDITS",
+  "without_ground_there_is",
+  "sim-glass-maps"
+ ],
+ [
+  "ground of other detail",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "ground.id == asked.id && ground.view.detail == now.detail",
+  "ground.id == asked.id",
+  "what_old_ground",
+  "sim-glass-maps"
+ ],
+ [
+  "a chart passes",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "MapContent::TopDown(_) => Ok(view.clone()),\n        MapContent::Chart(_) | MapContent::Conformal(_)",
+  "MapContent::TopDown(_) | MapContent::Chart(_) => Ok(view.clone()),\n        MapContent::Conformal(_)",
+  "a_frame_with_any_other_map",
+  "sim-glass-maps"
+ ],
+ [
+  "no room for the credit",
+  "adapters/sim-glass-maps/src/open/credit.rs",
+  "(w <= seen.w && h <= seen.h).then_some([w, h])",
+  "Some([w, h])",
+  "credit",
+  "sim-glass-maps"
+ ],
+ [
+  "credit beside the map",
+  "adapters/sim-glass-maps/src/open/credit.rs",
+  "plate.is_within(view.rect).then_some(plate)",
+  "Some(plate)",
+  "there_is_no_place",
+  "sim-glass-maps"
+ ],
+ [
+  "newest first",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "files.sort_by_key(|file| file.written)",
+  "files.sort_by_key(|file| std::cmp::Reverse(file.written))",
+  "the_oldest_answers_leave_a_full_folder",
+  "sim-glass-maps"
+ ],
+ [
+  "files of others",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "name == \"tmp\" ||",
+  "true || name == \"tmp\" ||",
+  "the_oldest_answers_leave_a_full_folder",
+  "sim-glass-maps"
+ ],
+ [
+  "looked at once",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "is_none_or(|at| came.saturating_sub(at) >= cache.step().max(1))",
+  "is_none()",
+  "the_folder_is_looked_at",
+  "sim-glass-maps"
+ ],
+ [
+  "the supply does not share",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "SharedLoader::new(Shares::new(gate, since_start))",
+  "SharedLoader::new(gate)",
+  "what_two_displays_need",
+  "sim-glass-maps"
+ ],
+ [
+  "asked twice",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "                Poll::Pending\n",
+  "                Poll::Ready(None)\n",
+  "an_address_is_asked_once",
+  "sim-glass-maps"
+ ],
+ [
+  "nobody is woken",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "            waiting.into_iter().for_each(Waker::wake);",
+  "            drop(waiting);",
+  "who_waits_is_woken",
+  "sim-glass-maps"
+ ],
+ [
+  "who gives up blocks",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "            None => requests.remove(self.url),",
+  "            None => None,",
+  "who_waits_asks",
+  "sim-glass-maps"
+ ],
+ [
+  "old failures serve",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "Duration::from_millis(500)",
+  "Duration::from_millis(1500)",
+  "an_answer_serves",
+  "sim-glass-maps"
+ ],
+ [
+  "another failure",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "error.with_retry_after(self.retry_after)",
+  "error",
+  "a_shared_failure",
+  "sim-glass-maps"
+ ],
+ [
+  "memory without limit",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "while bytes > MOST",
+  "while bytes > usize::MAX - 1",
+  "the_oldest_answers_leave_a_full_memory",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "a_map_that_is_called_whole",
+  "sim-glass-maps"
+ ],
+ [
+  "lacking is whole",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "Some(pause) => Progress::Lacking(pause)",
+  "Some(_) => Progress::Whole",
+  "tests::open::a_map_without",
+  "sim-glass-maps"
+ ],
+ [
+  "the picture is not brought up",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "before.is_none_or(|(_, then)| then != at)",
+  "before.is_none()",
+  "tests::open::",
+  "sim-glass-maps"
+ ],
+ [
+  "1 ground takes the picture away",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "let taken = self.try_ground_blocking((device, queue), frame, &laid, scale);",
+  "let taken = if laid.is_empty() { None } else { Some(self.with_ground_blocking((device, queue), frame, &laid, scale)?) };",
+  "ground_that_cannot_be_drawn",
+  "sim-glass-maps"
+ ],
+ [
+  "1 the deck is not told",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "*state = GroundState::Failed",
+  "*state = GroundState::Absent",
+  "ground_that_cannot_be_drawn",
+  "sim-glass-maps"
+ ],
+ [
+  "2 the gate keeps it",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "            self.beyond.forget_response(request).await;\n        }",
+  "        }",
+  "an_answer_of_no_use",
+  "sim-glass-maps"
+ ],
+ [
+  "2 the memory keeps it",
+  "adapters/sim-glass-maps/src/open/shares.rs",
+  "        self.forget(&request.url);\n",
+  "",
+  "an_answer_of_no_use",
+  "sim-glass-maps"
+ ],
+ [
+  "2 forgets at other servers",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "if self.is_open(&request.url) {",
+  "if !request.url.is_empty() {",
+  "only_the_servers",
+  "sim-glass-maps"
+ ],
+ [
+  "3 torn counts as come",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "!matches!(read, Ok(Ok(())))",
+  "read.is_err()",
+  "a_description_that_cannot_be_read",
+  "sim-glass-maps"
+ ],
+ [
+  "3 torn is kept",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "        self.beyond.forget_response(&request).await;\n",
+  "",
+  "a_description_that_cannot_be_read_is_told",
+  "sim-glass-maps"
+ ],
+ [
+  "4 not looked at once more",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "pause.clamp(FRAME, ONCE_MORE)",
+  "pause.max(FRAME)",
+  "the_engine_says_when",
+  "sim-glass-maps"
+ ],
+ [
+  "4 the budget of a cockpit",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "budget: Duration::MAX",
+  "budget: Duration::from_millis(8)",
+  "every_map_of_a_display",
+  "sim-glass-maps"
+ ],
+ [
+  "4 a page has had its ground",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "        self.handed_on.retain(|(known, _)| is_asked(known));\n",
+  "        let _ = &is_asked;\n",
+  "a_page_that_is_opened",
+  "sim-glass-maps"
+ ],
+ [
+  "5 nobody says look again",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "        if down {\n            return",
+  "        if down && self.is_behind() {\n            return",
+  "looks_again_while_no_engine",
+  "sim-glass-maps"
+ ],
+ [
+  "6 it goes outside",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  "catch_unwind(AssertUnwindSafe(move || drop(drawer)))",
+  "Ok::<(), ()>(drop(drawer))",
+  "an_engine_that_panics_when_it_goes",
+  "sim-glass-maps"
+ ],
+ [
+  "8 no look at the numbers",
+  "adapters/sim-glass-maps/src/open/laying.rs",
+  "    place.map(f64::is_finite) == [true; 4] && is_there(looks.rect) && is_there(rect)",
+  "    let _ = (place, is_there); true",
+  "that_is_not_a_number",
+  "sim-glass-maps"
+ ],
+ [
+  "9 line breaks pass",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "known && is_plain && !steps_up",
+  "let _ = is_plain; known && !steps_up",
+  "only_the_servers",
+  "sim-glass-maps"
+ ],
+ [
+  "refused is no such tile",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "SourceFetchError(Box::new(std::io::Error::other(words)))",
+  "{ drop(words); SourceFetchError::not_found(url) }",
+  "a_map_is_not_whole_when",
+  "sim-glass-maps"
+ ],
+ [
+  "every refusal is a server",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "refused.insert(server.to_owned())",
+  "refused.insert(url.to_owned())",
+  "only_the_servers",
+  "sim-glass-maps"
+ ],
+ [
+  "no plan out of memory",
+  "adapters/sim-glass-maps/src/open/memory.rs",
+  "\"plan\" => self.tiles.plan.get(&place)",
+  "\"plan\" => None",
+  "tiles_in_memory_make",
+  "sim-glass-maps"
+ ],
+ [
+  "1 the bad texture stays",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "self.brought.retain(|(ground, _)| is_laid(ground));",
+  "self.brought.retain(|(ground, _)| laid.is_empty() || is_laid(ground));",
+  "ground_comes_back_after",
+  "sim-glass-maps"
+ ],
+ [
+  "uploads pile up",
+  "adapters/sim-glass-view/src/camera.rs",
+  "    if done.is_err() {\n        queue.submit([]);\n    }\n",
+  "    let _ = queue;\n",
+  "what_failed_drawings_wrote",
+  "sim-glass-view"
+ ],
+ [
+  "the new view is made unwatched",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "        let taken = UnitPicture::taken_blocking(device, queue, &film, |encoder| {\n            let new = pollster::block_on(UnitView::new(device, self.faces, size))?;\n",
+  "        let new = pollster::block_on(UnitView::new(device, self.faces, size))?;\n        let taken = UnitPicture::taken_blocking(device, queue, &film, |encoder| {\n",
+  "a_view_that_cannot_be_made",
+  "sim-glass-maps"
+ ],
+ [
+  "another view at every picture",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "        if rest_after(self.renewed_at).is_some_and(|rest| !rest.is_zero()) {\n            return Err(error);\n        }\n",
+  "",
+  "a_hundred_failed",
+  "sim-glass-maps"
+ ],
+ [
+  "never another view after the first",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "        if rest_after(self.renewed_at).is_some_and(|rest| !rest.is_zero()) {",
+  "        if self.renewed_at.is_some() {",
+  "a_hundred_failed",
+  "sim-glass-maps"
+ ],
+ [
+  "a view that did not help is kept",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "            self.view = old;\n",
+  "            drop(old);\n",
+  "a_hundred_failed",
+  "sim-glass-maps"
+ ],
+ [
+  "a new view that helps is not kept",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "        if let (Err(_), Some(old)) = (&taken, old) {",
+  "        if let (_, Some(old)) = (&taken, old) {",
+  "symbols_come_back",
+  "sim-glass-maps"
+ ],
+ [
+  "ground not laid by now",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "Laid::new((&now.projection, asked.rect), then)?",
+  "Laid::new(then, then)?",
+  "old_ground_lies",
+  "sim-glass-maps"
+ ],
+ [
+  "credit below the symbols",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "let [.., last] = &mut credited.sheets;\n        last.scenes.push(credit.map_err(OpenMapError::Credit)?);",
+  "let [first, ..] = &mut credited.sheets;\n        first.scenes.insert(0, credit.map_err(OpenMapError::Credit)?);",
+  "ground_has_its_credit",
+  "sim-glass-maps"
+ ],
+ [
+  "any server",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "known && is_plain && ",
+  "is_plain && ",
+  "only_the_servers",
+  "sim-glass-maps"
+ ],
+ [
+  "a step up",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "is_plain && !steps_up && ",
+  "is_plain && ",
+  "only_the_servers",
+  "sim-glass-maps"
+ ],
+ [
+  "the description fails unheard",
+  "adapters/sim-glass-maps/src/open/tiles.rs",
+  "failed.store(!matches!(read, Ok(Ok(()))), Ordering::Relaxed)",
+  "failed.store(false, Ordering::Relaxed)",
+  "a_description_that",
+  "sim-glass-maps"
+ ],
+ [
+  "4 a failed map hands on the old",
+  "adapters/sim-glass-maps/src/open/painter.rs",
+  " && !failed.contains(&old.id)",
+  "",
+  "a_page_that_is_opened",
+  "sim-glass-maps"
+ ],
+ [
+  "a spoilt view stays",
+  "adapters/sim-glass-maps/src/open/camera.rs",
+  "self.with_new_view_blocking(at, frame, scale)\n",
+  "Err(error)\n",
+  "symbols_come_back_after",
+  "sim-glass-maps"
+ ],
+ [
+  "the long way over the date line",
+  "adapters/sim-glass-maps/src/open/laying.rs",
+  "        let there = drawn.project(now.lat_deg, now.lon_deg);\n",
+  "        let mut there = drawn.project(now.lat_deg, now.lon_deg);\n        if (now.lon_deg < 0.0) != (drawn.lon_deg < 0.0) {\n            there.x += 1.0e6;\n        }\n",
+  "date_line",
+  "sim-glass-maps"
+ ]
+]
