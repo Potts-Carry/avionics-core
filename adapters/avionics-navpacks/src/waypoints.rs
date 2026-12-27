@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Fang Luo
+//! The navaids and fixes of a pack, and the questions they answer.
+
+#[cfg(test)]
+mod tests;
+mod told;
+
+use alloc::vec::Vec;
+use core::ops::ControlFlow;
+
+use avionics_base::earth::LatLon;
+use avionics_base::navdata::{
+    Count, Database, Edition, Found, NavDb, NavDbError, NavPoint, NavaidMark, PointKind,
+};
+use flightbag_core::waypoints::{HEADER_SIZE, NavPointRecord, SimWptIndex};
+use sha2::{Digest as _, Sha256};
+
+use crate::dates::{self, Dates};
+use crate::search::{between, give, has_in_it, nearest_first};
+
+const COVERAGE: &str = "Navaids and fixes, US";
+
+/// What the list of an edition says of one of its files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Listed<'a> {
+    /// The SHA-256 of the file, in 64 hexadecimal digits.
+    pub sha256_hex: &'a str,
+    /// The first day of the edition: year, month, day. None if the list has none; then nobody can
+    /// tell how long the file is good.
+    pub effective_ymd: Option<[u16; 3]>,
+}
+
+/// The navaids, fixes and visual points of a pack of the United States.
+///
+/// - It never says that there is none: the pack does not tell where the area that it covers ends.
+/// - A station that sends no radials, a DME or TACAN, is marked on a map and found by its name, as
+///   [`PointKind::Vor`]. It is not among the nearest ranges.
+/// - The frequency of a navaid stands in the pack as text beside its name. Where it cannot be
+///   read, it is not known, and the text stays in the name.
+/// - Its airports are not told of, since it has no runways for them: see
+///   [`Airports`](crate::Airports).
+#[derive(Debug, Clone)]
+pub struct Waypoints {
+    pack: SimWptIndex,
+    /// How many entries the reader has passed over.
+    lost: u32,
+    dates: Option<Dates>,
+}
+
+impl Waypoints {
+    /// Those of `pack`, a file that the host has read, if it is the one that is `listed`.
+    ///
+    /// # Errors
+    ///
+    /// [`NavDbError::Unreadable`] if it is not the listed file, of another kind, or has nothing
+    /// that can be read.
+    pub fn read(pack: &[u8], listed: &Listed<'_>) -> Result<Self, NavDbError> {
+        let sum = flightbag_core::lower_hex(&Sha256::digest(pack));
+        if !sum.eq_ignore_ascii_case(listed.sha256_hex) {
+            return Err(NavDbError::Unreadable);
+        }
+        let read = SimWptIndex::from_bytes(pack).ok_or(NavDbError::Unreadable)?;
+        if read.record_count() == 0 {
+            return Err(NavDbError::Unreadable);
+        }
+        let entries = entries(pack).ok_or(NavDbError::Unreadable)?;
+        let good = u32::try_from(read.record_count()).map_err(|_| NavDbError::Unreadable)?;
+        Ok(Self {
+            pack: read,
+            lost: entries.saturating_sub(good),
+            dates: listed.effective_ymd.and_then(Dates::beginning),
+        })
+    }
+
+    /// Those that `wanted` takes, without the airports.
+    fn all(
+        &self,
+        wanted: impl Fn(&NavPointRecord) -> bool,
+    ) -> impl Iterator<Item = &NavPointRecord> {
+        let all = self.pack.records().iter();
+        all.filter(move |record| told::kind(record.kind).is_some() && wanted(record))
+    }
+
+    /// Counts those that the reader has passed over among those left out: they could have been
+    /// any.
+    fn found(&self, mut count: Count) -> Found {
+        count.after(Found {
+            left_out: self.lost,
+            ..Count::of(0).found()
+        });
+        count.found()
+    }
+
+    /// Gives those that are `wanted`, the nearest to `near` first.
+    fn nearest_of(
+        &self,
+        near: LatLon,
+        most: usize,
+        wanted: impl Fn(&NavPointRecord) -> bool,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        let found = nearest_first(self.all(wanted), near, |record| told::place(record))?;
+        Ok(self.found(give(found, told::point, most, each)))
+    }
+
+    /// Those between `corners` that are `wanted`, the more important first.
+    fn on_map(
+        &self,
+        corners: [LatLon; 2],
+        wanted: impl Fn(&NavPointRecord) -> bool,
+    ) -> impl Iterator<Item = &NavPointRecord> {
+        let there = |record: &NavPointRecord| between(told::place(record), corners);
+        let mut found: Vec<_> = self.all(|record| wanted(record) && there(record)).collect();
+        found.sort_by_key(|record| record.kind.prominence_rank());
+        found.into_iter()
+    }
+}
+
+/// How many entries the head of `pack` says there are.
+fn entries(pack: &[u8]) -> Option<u32> {
+    let count = pack.get(..HEADER_SIZE)?.last_chunk()?;
+    Some(u32::from_le_bytes(*count))
+}
+
+impl NavDb for Waypoints {
+    fn has(&self, database: Database) -> bool {
+        database == Database::Navigation
+    }
+
+    fn editions(
+        &self,
+        each: &mut dyn FnMut(&Edition<'_>) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        let mut count = Count::of(usize::MAX);
+        let edition = match &self.dates {
+            Some(dates) => dates.edition(COVERAGE),
+            None => dates::undated(COVERAGE),
+        };
+        // Whoever asked for more than one gets no more either way.
+        let _enough = count.give(|| each(&edition));
+        Ok(count.found())
+    }
+
+    fn named(
+        &self,
+        ident: &str,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        self.nearest_of(near, most, |record| record.ident == ident, each)
+    }
+
+    fn starting_with(
+        &self,
+        prefix: &str,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        self.nearest_of(near, most, |record| record.ident.starts_with(prefix), each)
+    }
+
+    fn searching(
+        &self,
+        text: &str,
+        city: bool,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        if city {
+            return Err(NavDbError::Missing);
+        }
+        let wanted = |record: &NavPointRecord| has_in_it(told::name(record).0, text);
+        self.nearest_of(near, most, wanted, each)
+    }
+
+    fn nearest(
+        &self,
+        kind: PointKind,
+        near: LatLon,
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        if !told::KINDS.contains(&kind) {
+            return Err(NavDbError::Missing);
+        }
+        self.nearest_of(near, most, |record| told::is_a(record.kind, kind), each)
+    }
+
+    fn within(
+        &self,
+        corners: [LatLon; 2],
+        kinds: &[PointKind],
+        most: usize,
+        each: &mut dyn FnMut(&NavPoint) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        if !kinds.iter().any(|kind| told::KINDS.contains(kind)) {
+            return Err(NavDbError::Missing);
+        }
+        let wanted =
+            |record: &NavPointRecord| kinds.iter().any(|kind| told::is_a(record.kind, *kind));
+        let found = self.on_map(corners, wanted);
+        Ok(self.found(give(found, told::point, most, each)))
+    }
+
+    fn navaid_marks(
+        &self,
+        corners: [LatLon; 2],
+        most: usize,
+        each: &mut dyn FnMut(&NavaidMark) -> ControlFlow<()>,
+    ) -> Result<Found, NavDbError> {
+        let found = self.on_map(corners, |record| told::navaid(record.kind).is_some());
+        Ok(self.found(give(found, told::mark, most, each)))
+    }
+}
