@@ -40,36 +40,47 @@ impl<const LEGS: usize> Plan<LEGS> {
         behind.iter_mut().for_each(PlanLeg::join_enroute);
     }
 
-    /// Whether the leg behind the arrival is the airport of the row, and no end of the plan.
+    /// Whether the airport of the row stands behind the arrival, and is no end of the plan. Points
+    /// that the crew put behind it stand there too.
     pub(super) fn has_airport_behind(&self) -> bool {
         self.destination.is_none() && !self.places(Part::Destination).is_empty()
     }
 
+    /// Whether this one stands there.
+    pub(super) fn has_behind(&self, airport: Ident) -> bool {
+        let first = self.part(Part::Destination).first();
+        first.is_some_and(|leg| is_airport(leg, airport))
+    }
+
     /// Lets the airport that the arrival leads to stand behind it, if the row ends with that.
     pub(super) fn put_airport_behind(&mut self, airport: Ident) -> Option<()> {
-        if self.destination.is_some() {
+        if self.destination.is_some() || self.has_airport_behind() {
             return None;
         }
         let place = self.places(Part::Enroute).last()?;
-        let mut leg = self
-            .legs
-            .get(place)
-            .filter(|leg| is_airport(leg, airport))?
-            .clone();
-        self.legs.remove(place)?;
-        leg.join_destination();
-        // There is the room it has just left.
-        self.legs.insert(self.places(Part::Arrival).end, leg).ok()
-    }
-
-    /// Lets it stand at the end of the row again.
-    pub(super) fn put_airport_back(&mut self) -> Option<()> {
-        if !self.has_airport_behind() {
+        let leg = self.legs.get_mut(place)?;
+        if !is_airport(leg, airport) {
             return None;
         }
-        let mut leg = self.legs.remove(self.places(Part::Destination).start)?;
-        leg.join_enroute();
-        self.legs.insert(self.places(Part::Enroute).end, leg).ok()
+        leg.join_destination();
+        let end = self
+            .legs
+            .partition_point(|leg| leg.part() != Part::Approach);
+        self.legs.get_mut(place..end)?.rotate_left(1);
+        Some(())
+    }
+
+    /// Lets it stand at the end of the row again, with all that stands behind it.
+    pub(super) fn put_airport_back(&mut self) {
+        if !self.has_airport_behind() {
+            return;
+        }
+        let (arrival, behind) = (self.places(Part::Arrival), self.places(Part::Destination));
+        let legs = self.legs.get_mut(arrival.start..behind.end);
+        let legs = legs.unwrap_or_default();
+        legs.rotate_left(arrival.len());
+        let back = legs.iter_mut().take(behind.len());
+        back.for_each(PlanLeg::join_enroute);
     }
 }
 
