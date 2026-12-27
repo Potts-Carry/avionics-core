@@ -53,6 +53,7 @@ check cockpit-link avionics-base none
 check cockpit-screen 'avionics-base|cockpit-link' none
 check cockpit-xplane 'avionics-base|cockpit-link' none
 check cockpit-xplane-plugin 'avionics-base|cockpit-(link|screen|xplane)' none
+check glass-pairing none none
 check glass-shared none 'wgpu.*'
 check sim-glass none 'indicate-.*'
 check sim-glass-link none none
