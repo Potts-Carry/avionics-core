@@ -12,6 +12,7 @@ use crate::{
     Here, LegId, Navigation, Numbers, PlanCommand, PlanRefusal, PlanRules, Progress, UnitNumber,
 };
 
+mod altitudes;
 mod direct;
 mod edits;
 mod locked;

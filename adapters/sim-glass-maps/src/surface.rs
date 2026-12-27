@@ -152,6 +152,12 @@ impl Map {
         self.drawn_at
     }
 
+    /// When the engine last drew a frame of a map from above.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) const fn engine_drew_at(&self) -> Option<Duration> {
+        self.engine_drew_at
+    }
+
     /// What its pictures have shown of the ground, if it is a map of the ground ahead.
     pub(crate) fn ground(&self) -> Option<&Ground> {
         (self.subject == Subject::Ahead).then_some(&self.ground)

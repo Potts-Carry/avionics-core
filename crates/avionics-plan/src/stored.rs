@@ -6,6 +6,7 @@ use avionics_base::earth::LatLon;
 use avionics_base::memory::{Full, Ident, List};
 use avionics_base::navdata::{NavPoint, PlaceName, PointKind, ProcedureKind, Region};
 
+use super::altitude::StoredAltitude;
 use super::ends::EndRunway;
 use super::procedure::LoadedProcedure;
 
@@ -64,6 +65,8 @@ pub struct StoredLeg {
     pub place: StoredPlace,
     /// Where it came from.
     pub source: StoredSource,
+    /// The altitude of the crew there.
+    pub altitude: StoredAltitude,
 }
 
 /// An end of a kept plan.
@@ -73,6 +76,8 @@ pub struct StoredEnd {
     pub airport: StoredPoint,
     /// The runway, where one was chosen.
     pub runway: Option<EndRunway>,
+    /// The altitude of the crew at the destination. That of an origin is not looked at.
+    pub altitude: StoredAltitude,
 }
 
 /// A plan as it is kept, of up to `LEGS` points between its ends. It takes far less room than a
@@ -108,6 +113,7 @@ impl<const LEGS: usize> StoredPlan<LEGS> {
             },
             place: StoredPlace::Enroute,
             source: StoredSource::Own,
+            altitude: StoredAltitude::NONE,
         };
         Self {
             name: PlaceName::EMPTY,

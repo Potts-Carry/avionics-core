@@ -123,14 +123,9 @@ fn the_crew_can_choose_a_course_and_an_altitude() {
         let active = flown.active().unwrap();
         assert_eq!(active.figures().course_deg, Some(40.0));
         assert_eq!(active.from(), None);
+        assert_eq!(active.leg().altitude(), Some(AltitudeLimit::At(3_000.0)));
         assert_eq!(
-            active.leg().leg().altitude,
-            Some(AltitudeLimit::At(3_000.0))
-        );
-        assert_eq!(
-            flown.plan().legs()[flown.active_place().unwrap()]
-                .leg()
-                .altitude,
+            flown.plan().legs()[flown.active_place().unwrap()].altitude(),
             None
         );
     };

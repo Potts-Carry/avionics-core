@@ -2,10 +2,9 @@
 // Copyright (C) 2026 Fang Luo
 //! A frame without maps as a picture on the CPU.
 //!
-//! A map may be for the screen alone, so nothing that has had one in it is ever copied:
-//! [`UnitView`] offers no copy of its picture, and a [`UnitCamera`] refuses every frame that
-//! asks for a map. It is also never handed one, unlike a view, which gets the host's maps
-//! with each frame.
+//! A map may be for the screen alone. [`UnitView`] offers no copy of its picture, and a
+//! [`UnitCamera`] refuses every frame that asks for a map. It is also never handed one, unlike a
+//! view, which gets the host's maps with each frame.
 
 use std::pin::pin;
 use std::task::{Context, Poll, Waker};
@@ -49,14 +48,21 @@ fn quiet(scope: wgpu::ErrorScopeGuard) -> Result<(), GlassViewError> {
 
 /// Does `work`, and fails with the first error that `device` reports meanwhile. It says more
 /// than what `work` makes of it, which may even be a picture.
-fn watched<T>(
-    device: &wgpu::Device,
+///
+/// After a failure it submits an empty list. wgpu keeps what was written to buffers and textures
+/// until the next submission, and refuses one of commands that are not valid before it takes any
+/// of that. So failure after failure would use up the memory.
+pub(crate) fn watched<T>(
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
     work: impl FnOnce() -> Result<T, GlassViewError>,
 ) -> Result<T, GlassViewError> {
     let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
     let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
     let done = work();
+    if done.is_err() {
+        queue.submit([]);
+    }
     // The last one begun has to end first.
     let [validation, internal, memory] = [validation, internal, memory].map(quiet);
     // A lack of memory makes the uses of what could not be had invalid as well.
@@ -104,7 +110,7 @@ impl UnitCamera {
         if let Some(id) = a_map_of(frame) {
             return Err(GlassViewError::MapInPicture { id: id.to_owned() });
         }
-        watched(device, || self.take(device, queue, frame))
+        watched((device, queue), || self.take(device, queue, frame))
     }
 
     fn take(
