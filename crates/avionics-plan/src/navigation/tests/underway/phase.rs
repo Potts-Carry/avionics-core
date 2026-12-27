@@ -411,3 +411,46 @@ fn a_direct_course_is_not_cancelled_onto_a_missed_approach_behind() {
     assert!(carry_out(&mut plan, &PlanCommand::CancelDirect, &here).is_ok());
     assert!(!plan.active().unwrap().leg().is_missed());
 }
+
+/// North to OUT, which is not flown over, and then on the heading 090.
+#[test]
+fn the_turn_onto_a_heading_is_ahead_of_a_point_that_is_not_flown_over() {
+    let given = Given {
+        course_deg: Some(90.0),
+        ..Given::default()
+    };
+    let heading = ProcedureLeg {
+        leg: Leg::coded(Code::Vm, &given).unwrap(),
+        point: None,
+    };
+    let mut plan = Small::new(RULES, UnitNumber::ONLY);
+    let filled = plan.change(NOWHERE, |plan, numbers| {
+        plan.set_origin(Some(airport("AAAA", 0.0)), numbers)?;
+        let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT");
+        plan.load(departure, &[leg("OUT", 0.5), heading], numbers)
+    });
+    filled.unwrap();
+    activate(&mut plan, 1, NOWHERE);
+    let mut flight = Flight::new(plan, 0.2, 0.0, 0.0);
+    flight.look();
+    // The aircraft does turn to 090 there.
+    let mut behind = flight.clone();
+    for _ in 0..1_250 {
+        let _outcome = behind.step();
+        if let Some(guidance) = behind.plan.guidance(behind.at) {
+            behind.track_deg = guidance.course_deg;
+        }
+        behind.at = behind.at.moved(behind.track_deg, STEP_NM);
+    }
+    assert!(
+        (behind.track_deg - 90.0).abs() < 1.0,
+        "{}",
+        behind.track_deg
+    );
+    let turn = flight.plan.turn_ahead(&flight.moving());
+    let turn = turn.unwrap();
+    assert_eq!(turn.side, Side::Right);
+    close(turn.change_deg / 90.0, 1.0);
+    let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
+    assert!((turn.to_go_nm - to_fix).abs() < 1.0, "{turn:?}");
+}

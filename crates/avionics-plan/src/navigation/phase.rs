@@ -70,7 +70,7 @@ pub struct TurnAhead {
     /// second half belongs to the next leg.
     pub by_deg: f64,
     /// The whole change of course, degrees: from the course before the turn to that behind it.
-    /// At a corner both halves are in it. Behind a point that is flown over it is that to the
+    /// At a corner both halves are in it. Behind a point where no corner is cut it is that to the
     /// course of the next leg, however far the turn swings to come back to its line.
     pub change_deg: f64,
     /// The bank that keeps to it with the wind behind, degrees, at the present speed. Whether
@@ -97,9 +97,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
         })
     }
 
-    /// The turn that comes next before the end of the active leg, or behind its end where that is
-    /// flown over first. None in the last turn, on a line that goes straight on, on a hold, before
-    /// one, and before the first [`step`](Self::step).
+    /// The turn that comes next before the end of the active leg, or behind its end where no
+    /// corner is cut: where that is flown over, and before a heading. None in the last turn, on a
+    /// line that goes straight on, on a hold, before one, on a leg whose end is no place yet, and
+    /// before the first [`step`](Self::step).
     #[must_use]
     pub fn turn_ahead(&self, moving: &Moving) -> Option<TurnAhead> {
         let (leg, flown) = (&self.active.as_ref()?.leg, self.flown.as_ref()?);
@@ -234,11 +235,10 @@ impl<const LEGS: usize> Navigation<LEGS> {
         last?.1.known_end()
     }
 
-    /// The turn behind the end of the active leg, where that is flown over before it.
+    /// The turn behind the end of the active leg, before which no corner is cut.
     fn turn_behind(&self, flown: &Flown, moving: &Moving) -> Option<TurnAhead> {
         let next = self.goes_on_to()?;
-        let active = self.active.as_ref()?.leg.leg();
-        if !active.overfly || next.is_hold() {
+        if flown.row().open || flown.row().next.turning.is_some() || next.is_hold() {
             return None;
         }
         let pair = Pair {
