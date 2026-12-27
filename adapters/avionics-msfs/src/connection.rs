@@ -118,10 +118,7 @@ impl Connection {
         match self.ended(message) {
             Some(Some(message)) => Heard::Message(message),
             Some(None) => Heard::Nothing,
-            None => {
-                self.has_gone = false;
-                Heard::Gone
-            }
+            None => Heard::Gone,
         }
     }
 
