@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! What a deck asks of the radios, and the channels between which a knob goes.
+//! What a deck asks of the radios, the channels between which a knob goes, and a radio as the crew tunes it.
+
+mod radio;
 
 use crate::readings::{Kilohertz, Unit};
+
+pub use radio::{Frequencies, ON_ITS_WAY, PATIENCE, Tunable};
 
 /// Kilohertz in a megahertz.
 const MHZ: i64 = 1_000;
