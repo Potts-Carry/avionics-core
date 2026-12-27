@@ -76,7 +76,7 @@ pub fn call_blocking(address: SocketAddr, greeting: &[Order]) -> Result<Line, Br
         buffer: vec![0; 1 << 16],
         sequence: 0,
         sent: VecDeque::new(),
-        remembered: greeting.len().max(REMEMBERED),
+        remembered: REMEMBERED.max(1),
         refused: BTreeSet::new(),
     };
     line.send_blocking(greeting)?;
