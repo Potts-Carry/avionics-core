@@ -196,7 +196,7 @@ impl Holder {
 
     fn hold(&mut self, since: Duration, seen: Seen) -> Option<f64> {
         // Who stood still himself may have lost it, and then a zero is of another who has it now.
-        let may_be_lost = seen.passed >= ANEW_AFTER && !self.is_mine(seen.says);
+        let may_be_lost = seen.passed >= LOOKS_AGAIN * 9 && !self.is_mine(seen.says);
         if may_be_lost || self.is_others(seen.says) {
             self.stage = Stage::Waits(Duration::ZERO);
             return None;
