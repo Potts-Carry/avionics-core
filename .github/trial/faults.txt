@@ -1,0 +1,146 @@
+[
+ [
+  "all are let in",
+  "adapters/sim-glass-link/src/host/session.rs",
+  "admitted.map_err(Refusal::error)?;",
+  "",
+  "letting_in",
+  "sim-glass-link"
+ ],
+ [
+  "a token that is not known lets in",
+  "adapters/sim-glass-link/src/pass.rs",
+  "Pass::Token(token) if pairing.is_paired(&token.letters())",
+  "Pass::Token(token) if pairing.count() < 99",
+  "again",
+  "sim-glass-link"
+ ],
+ [
+  "a known one is not let in",
+  "adapters/sim-glass-link/src/pass.rs",
+  "Pass::Token(token) if pairing.is_paired(&token.letters())",
+  "Pass::Token(token) if pairing.count() > 99",
+  "again",
+  "sim-glass-link"
+ ],
+ [
+  "nobody wants the code",
+  "adapters/sim-glass-link/src/pass.rs",
+  "            pairing.want_code();\n",
+  "",
+  "no_state",
+  "sim-glass-link"
+ ],
+ [
+  "a wrong code is none",
+  "adapters/sim-glass-link/src/pass.rs",
+  "Answer::Wrong => Err(Refusal::WrongCode)",
+  "Answer::Wrong => Err(Refusal::NotPaired)",
+  "five_wrong",
+  "sim-glass-link"
+ ],
+ [
+  "a pause without an end",
+  "adapters/sim-glass-link/src/pass.rs",
+  "left.as_millis().div_ceil(1_000)",
+  "left.as_millis().div_ceil(1_000_000)",
+  "five_wrong",
+  "sim-glass-link"
+ ],
+ [
+  "closed is wrong",
+  "adapters/sim-glass-link/src/pass.rs",
+  "Answer::Closed => Err(Refusal::Closed)",
+  "Answer::Closed => Err(Refusal::WrongCode)",
+  "without_a_code",
+  "sim-glass-link"
+ ],
+ [
+  "another panel needs the code first",
+  "adapters/sim-glass-link/src/host/session.rs",
+  "Purpose::Shows => shared.protocol.check(&hello.panel),",
+  "Purpose::Shows => Ok(()),",
+  "another_panel",
+  "sim-glass-link"
+ ],
+ [
+  "looking needs the code",
+  "adapters/sim-glass-link/src/host/session.rs",
+  "                answer(&shared.welcome)?;\n                return Ok(None);",
+  "                locked(&shared.pairing).want_code();\n                answer(&shared.welcome)?;\n                return Ok(None);",
+  "without_a_code",
+  "sim-glass-link"
+ ],
+ [
+  "an older one is told nothing",
+  "adapters/sim-glass-link/src/greeting.rs",
+  "token.ok_or(LinkError::Older)",
+  "token.ok_or(LinkError::HungUp)",
+  "stand_in_the_tail",
+  "sim-glass-link"
+ ],
+ [
+  "the code is told",
+  "adapters/sim-glass-link/src/pass.rs",
+  "Self::Code(_) => \"Code(..)\"",
+  "Self::Code(code) => code",
+  "to_a_log",
+  "sim-glass-link"
+ ],
+ [
+  "the tail is told",
+  "adapters/sim-glass-link/src/greeting.rs",
+  ".field(\"panel\", &self.panel)",
+  ".field(\"panel\", &self.panel)\n            .field(\"tail\", &self.tail)",
+  "to_a_log",
+  "sim-glass-link"
+ ],
+ [
+  "another number for the code",
+  "adapters/sim-glass-link/src/greeting.rs",
+  "const CODE: u16 = 2;",
+  "const CODE: u16 = 5;",
+  "stand_in_the_tail",
+  "sim-glass-link"
+ ],
+ [
+  "another number for the token",
+  "adapters/sim-glass-link/src/greeting.rs",
+  "const TOKEN: u16 = 3;",
+  "const TOKEN: u16 = 5;",
+  "stand_in_the_tail",
+  "sim-glass-link"
+ ],
+ [
+  "another number for no",
+  "adapters/sim-glass-link/src/greeting.rs",
+  "const REFUSED: u16 = 4;",
+  "const REFUSED: u16 = 5;",
+  "stand_in_the_tail",
+  "sim-glass-link"
+ ],
+ [
+  "the seconds are lost",
+  "adapters/sim-glass-link/src/pass.rs",
+  "Self::Paused(seconds) => [2, seconds]",
+  "Self::Paused(_) => [2, 0]",
+  "stand_in_the_tail",
+  "sim-glass-link"
+ ],
+ [
+  "a short token is one",
+  "adapters/glass-pairing/src/token.rs",
+  "letters.len() != 32 || ",
+  "",
+  "keep_a_token",
+  "glass-pairing"
+ ],
+ [
+  "a sign is a letter",
+  "adapters/glass-pairing/src/token.rs",
+  " || !letters.bytes().all(|byte| byte.is_ascii_hexdigit())",
+  "",
+  "keep_a_token",
+  "glass-pairing"
+ ]
+]
