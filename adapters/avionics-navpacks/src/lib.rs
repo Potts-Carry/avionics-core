@@ -21,12 +21,20 @@
 //! - whether a runway is lighted is a guess outside the United States, so no lights are told of
 //!   there.
 //!
-//! It is made from data of the American aviation authority and of the project `OurAirports`. It
-//! is not for real navigation.
+//! [`Waypoints`] answers from another pack, of the navaids and fixes of the United States. The host
+//! gives it along with what the list of the edition says of it, [`Listed`]: a file that is not the
+//! listed one is refused, because its reader would pass over what is damaged without a word.
+//!
+//! The airports are made from data of the American aviation authority and of the project
+//! `OurAirports`, the navaids and fixes from data of the former. None of it is for real navigation.
 #![no_std]
 
 extern crate alloc;
 
 mod airports;
+mod dates;
+mod search;
+mod waypoints;
 
 pub use airports::Airports;
+pub use waypoints::{Listed, Waypoints};

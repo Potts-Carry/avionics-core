@@ -164,6 +164,7 @@ dependencies = [
  "avionics-base",
  "flightbag-airports",
  "flightbag-core",
+ "sha2 0.11.1",
 ]
 
 [[package]]
