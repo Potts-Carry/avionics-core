@@ -112,7 +112,7 @@ fn failed() -> (Attitude, Heading) {
 
 fn attitude(record: &Record, fitted: &AttitudeUnit, ranges: &Ranges) -> Attitude {
     // The simulator counts nose down and left wing down.
-    let turned = |name| record.value(name).map(|degrees| -degrees);
+    let turned = |name| record.value(name);
     let (pitch, bank) = (turned(names::PITCH), turned(names::BANK));
     let measured = |degrees: Option<f64>, range| {
         let degrees = degrees.map(|degrees| fitted.resolution.nearest(degrees));
