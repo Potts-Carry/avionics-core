@@ -4,7 +4,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["try-**"]
   pull_request:
 
 permissions:
@@ -83,3 +83,35 @@ jobs:
       - name: The plugin for X-Plane
         shell: bash
         run: scripts/plugin.sh
+
+  compare:
+    runs-on: ubuntu-latest
+    # Only a finished job saves the cache, and the first run has none.
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+
+      # The debug and release builds of the map engine and its siblings need the room.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # protoc for the build script of the map engine's lettering. The runner has no GPU: Mesa
+      # brings a Vulkan adapter that draws on the processor, and the drawing tests fail without one.
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mesa-vulkan-drivers pkg-config protobuf-compiler vulkan-tools
+          vulkaninfo --summary
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          components: rustfmt, clippy
+          targets: thumbv7em-none-eabihf
+
+      - name: One test in several forms
+        run: python3 .github/trial/compare.py bf174c75b0c3d6c662744ba1f4ff0c68449a1362
