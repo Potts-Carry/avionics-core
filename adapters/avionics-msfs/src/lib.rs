@@ -75,7 +75,6 @@ mod standstill;
 mod tests;
 mod wire;
 
-#[cfg(any(test, feature = "connection"))]
 pub use connection::{Connection, Heard};
 pub use error::WireError;
 pub use installation::{AttitudeUnit, EngineSensors, Installation, Powerplant, Ranges, Resolution};
