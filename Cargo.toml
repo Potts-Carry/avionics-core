@@ -12,6 +12,7 @@ members = [
     "adapters/cockpit-screen",
     "adapters/cockpit-xplane",
     "adapters/cockpit-xplane-plugin",
+    "adapters/glass-pairing",
     "adapters/glass-shared",
     "adapters/sim-glass-link",
     "adapters/sim-glass-maps",
@@ -77,6 +78,7 @@ navigate-route = { git = "https://github.com/SokolySystems/Navigate", rev = "926
 async-trait = "0.1"
 # Tests write a folder of tiles as the map engine does, at the version it uses itself.
 cacache = { version = "13.1", default-features = false }
+getrandom = "0.4.3"
 glam = "0.33"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 libm = "0.2"

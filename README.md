@@ -23,6 +23,7 @@ live in Sim3X and come over one by one.
 | `adapters/sim-glass-view` | A display unit's frame on the GPU |
 | `adapters/sim-glass-maps` | Its maps, drawn by the map engine; those of open data also as pictures in memory, for a cockpit |
 | `adapters/sim-glass-screen` | What a unit has on a screen that a host shows from memory: the picture of its frame as it is now, or nothing |
+| `adapters/glass-pairing` | The code that a deck shows, and the devices that have given it and may work the deck |
 | `adapters/sim-glass-link` | A panel shown and worked on other devices of the same network |
 | `adapters/avionics-simulate` | What the sensors of the simulator's aircraft measure, as the messages that a deck reads; the receivers and the transponder that a deck brings along; its keys and knobs in the cockpit, and the hands on them |
 | `adapters/avionics-variation` | How far magnetic north lies from true north at any place, by the published model of the field; one date for everything in a cockpit |
