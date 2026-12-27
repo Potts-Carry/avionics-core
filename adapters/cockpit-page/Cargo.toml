@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Fang Luo
+[package]
+name = "cockpit-page"
+description = "Shows the displays of a deck on a page in a browser, and carries the hands on it back"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+avionics-base = { path = "../../crates/avionics-base" }
+base64 = { workspace = true }
+cockpit-link = { path = "../../crates/cockpit-link" }
+cockpit-screen = { path = "../cockpit-screen" }
+glass-pairing = { path = "../glass-pairing" }
+png = { workspace = true }
+sha1 = { workspace = true }
+thiserror = { workspace = true }

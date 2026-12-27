@@ -50,6 +50,8 @@ check avionics-xplane avionics-base none
 check glass-instruments 'avionics-scales|sim-glass' 'indicate-.*'
 check avionics-systems avionics-base none
 check cockpit-link avionics-base none
+# simd-adler32 is a published library that writes the sums in a PNG, and nothing of the simulator.
+check cockpit-page 'avionics-base|cockpit-(link|screen)|glass-pairing' simd-adler32
 check cockpit-screen 'avionics-base|cockpit-link' none
 check cockpit-xplane 'avionics-base|cockpit-link' none
 check cockpit-xplane-plugin 'avionics-base|cockpit-(link|screen|xplane)' none
