@@ -98,7 +98,7 @@ impl Line {
                 return self.take(message).map(Some);
             }
             let left = patience.saturating_sub(began.elapsed());
-            if (has_looked && left.is_zero()) || !self.receive_blocking(left)? {
+            if (left.is_zero() || has_looked && left.is_zero()) || !self.receive_blocking(left)? {
                 return Ok(None);
             }
             has_looked = true;
