@@ -63,7 +63,7 @@ impl List {
     pub fn read_in_order(&self, count: u32, values: &[u8]) -> Values {
         let mut reader = Reader(values);
         let mut read = Values::default();
-        if usize::try_from(count) == Ok(self.0.len()) {
+        if usize::try_from(count).is_ok_and(|count| count >= self.0.len()) {
             for (name, _, kind) in &self.0 {
                 if read.take(&mut reader, name, *kind).is_none() {
                     break;
