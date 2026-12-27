@@ -131,7 +131,7 @@ impl Talk {
             greeting.push(Order::name_event(*number, name));
             greeting.push(Order::hear_event(KEYS, *number, name));
         }
-        if !keys.is_empty() {
+        if keys.is_empty() {
             greeting.push(Order::rank_group(KEYS, HIGHEST));
         }
         greeting.extend([
