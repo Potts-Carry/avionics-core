@@ -24,6 +24,7 @@ mod limits;
 mod look_up;
 mod order;
 mod row;
+mod stands_for;
 mod stored;
 mod turn;
 

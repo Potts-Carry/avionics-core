@@ -83,6 +83,11 @@ pub enum ProcedureAirport {
     /// nobody flies to the airport first and then back to where the arrival begins. That it does
     /// so is assumed.
     ItsOwn,
+    /// The same row, in which an approach stands for the airport the row ends with, whichever
+    /// airport the approach leads to. That one is not flown to meanwhile. It comes back to the end
+    /// of the row when the approach goes. An arrival comes before its airport also where that
+    /// stands between other points. While there is an approach, it comes behind the whole row.
+    ApproachStandsForLast,
 }
 
 /// What becomes of the missed approach that is flown when another approach is loaded.
@@ -142,6 +147,8 @@ pub struct Plan<const LEGS: usize> {
     departure: Option<LoadedProcedure>,
     arrival: Option<LoadedProcedure>,
     approach: Option<LoadedProcedure>,
+    /// The leg to the airport that the approach stands for.
+    stood_for: Option<PlanLeg>,
 }
 
 impl<const LEGS: usize> Plan<LEGS> {
@@ -157,6 +164,7 @@ impl<const LEGS: usize> Plan<LEGS> {
             departure: None,
             arrival: None,
             approach: None,
+            stood_for: None,
         }
     }
 
@@ -174,6 +182,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.departure = other.departure;
         self.arrival = other.arrival;
         self.approach = other.approach;
+        self.stood_for.clone_from(&other.stood_for);
     }
 
     /// Its legs in the order they are flown.
@@ -212,6 +221,14 @@ impl<const LEGS: usize> Plan<LEGS> {
     #[must_use]
     pub fn destination(&self) -> Option<&PlanEnd> {
         self.destination.as_ref().map(|placed| &placed.end)
+    }
+
+    /// The leg to the airport that the approach stands for, by the rule
+    /// [`ProcedureAirport::ApproachStandsForLast`]. It is not in the plan while that is so, and
+    /// comes back with the number it has.
+    #[must_use]
+    pub const fn stood_for(&self) -> Option<&PlanLeg> {
+        self.stood_for.as_ref()
     }
 
     /// The procedure of `kind` in it.

@@ -31,6 +31,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.departure = None;
         self.arrival = None;
         self.approach = None;
+        self.stood_for = None;
     }
 
     /// Lets the plan begin at `end`, or nowhere. The same airport with another runway is the
@@ -52,7 +53,8 @@ impl<const LEGS: usize> Plan<LEGS> {
 
     /// Lets the plan end at `end`, or nowhere. The same airport with another runway is the same
     /// leg.
-    /// It is assumed that an airport to which a procedure leads cannot be exchanged.
+    /// It is assumed that an airport to which a procedure leads cannot be exchanged, and that the
+    /// end takes the place of an airport an approach stands for.
     ///
     /// # Errors
     ///
@@ -109,8 +111,8 @@ impl<const LEGS: usize> Plan<LEGS> {
     /// # Errors
     ///
     /// It belongs to another airport than that end of the plan, unless
-    /// [`ProcedureAirport::ItsOwn`](crate::ProcedureAirport::ItsOwn) is the rule, it has no legs,
-    /// one of them cannot be flown, or there is no room or there are no numbers for all of them.
+    /// the rule is one of the others of [`ProcedureAirport`](crate::ProcedureAirport), it has no
+    /// legs, one of them cannot be flown, or there is no room or there are no numbers for all of them.
     pub fn load(
         &mut self,
         procedure: LoadedProcedure,
@@ -167,21 +169,15 @@ impl<const LEGS: usize> Plan<LEGS> {
         if !is_there && (self.ends_are_bound() || end.is_some()) {
             return Err(PlanRefusal::OtherAirport);
         }
-        if legs.is_empty() {
-            return Err(PlanRefusal::NoLegs);
-        }
-        if !legs.iter().all(|leg| leg.leg.is_sound()) {
-            return Err(PlanRefusal::NotSound);
-        }
+        check_legs(legs)?;
         let arrives = self.arrival.is_some() || kind == ProcedureKind::Arrival;
         let approaches = self.approach.is_some() || kind == ProcedureKind::Approach;
         let has_leg = at_end == Part::Origin || self.leads_to_destination(arrives, approaches);
-        let keeps_airport = at_end == Part::Destination && self.has_airport_behind();
-        let stays = |leg: &&PlanLeg| leg.part() != part && (leg.part() != at_end || keeps_airport);
         let kept = kept.filter(|_| part == Part::Approach).unwrap_or_default();
-        let missed = self.legs.iter().take(kept).filter(|leg| leg.is_missed());
-        let stay = self.legs.iter().filter(stays).count();
-        let stay = stay.saturating_add(missed.count());
+        let mut stay = self.count_that_stay(part, at_end, kept);
+        if kind == ProcedureKind::Approach && end.is_none() {
+            stay = stay.saturating_sub(self.will_stand_for());
+        }
         let come = legs
             .len()
             .saturating_add(usize::from(has_leg && airport.is_some()));
@@ -198,6 +194,9 @@ impl<const LEGS: usize> Plan<LEGS> {
             self.put_airport_back();
         }
         if placed.is_some() {
+            if at_end == Part::Destination {
+                self.stood_for = None;
+            }
             *self.end_mut(at_end) = placed;
         }
         if kind == ProcedureKind::Departure && !self.ends_are_bound() {
@@ -212,11 +211,24 @@ impl<const LEGS: usize> Plan<LEGS> {
             is_kept || leg.part() != part
         });
         self.put_end(at_end)?;
+        if kind == ProcedureKind::Approach {
+            self.stand_for_last();
+        }
         self.put_legs(part, legs, numbers)?;
         if kind == ProcedureKind::Arrival {
             self.put_airport_behind(procedure.airport);
         }
         Ok(())
+    }
+
+    /// How many legs stay when those of `part` and the leg to its end are put anew, with those of a
+    /// missed approach before the place `kept`.
+    fn count_that_stay(&self, part: Part, at_end: Part, kept: usize) -> usize {
+        let keeps_airport = at_end == Part::Destination && self.has_airport_behind();
+        let stays = |leg: &&PlanLeg| leg.part() != part && (leg.part() != at_end || keeps_airport);
+        let missed = self.legs.iter().take(kept).filter(|leg| leg.is_missed());
+        let stay = self.legs.iter().filter(stays).count();
+        stay.saturating_add(missed.count())
     }
 
     /// Puts `legs` behind those that `part` has.
@@ -257,6 +269,9 @@ impl<const LEGS: usize> Plan<LEGS> {
         }
         if let Some(old) = self.end_mut(part).take() {
             self.legs.retain(|leg| leg.id() != old.id);
+        }
+        if part == Part::Destination && placed.is_some() {
+            self.stood_for = None;
         }
         *self.end_mut(part) = placed;
         self.put_end(part)
@@ -314,6 +329,17 @@ impl<const LEGS: usize> Plan<LEGS> {
             ProcedureKind::Approach => &mut self.approach,
         }
     }
+}
+
+/// The legs of a procedure can be flown.
+fn check_legs(legs: &[ProcedureLeg]) -> Result<(), PlanRefusal> {
+    if legs.is_empty() {
+        return Err(PlanRefusal::NoLegs);
+    }
+    if !legs.iter().all(|leg| leg.leg.is_sound()) {
+        return Err(PlanRefusal::NotSound);
+    }
+    Ok(())
 }
 
 /// The number of the leg to `old`, when `end` is the same airport.

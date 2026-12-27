@@ -28,7 +28,9 @@ impl<const LEGS: usize> Plan<LEGS> {
             stored.set_procedure(*procedure);
         }
         let mut airway = None;
-        for leg in self.legs.iter() {
+        // An approach that is loaded again will stand for that airport again.
+        let airport = self.airport_to_come();
+        for leg in self.legs.iter().chain(&airport) {
             let leg = self.stored_leg(leg, &mut airway);
             // It has as many places as the plan.
             let _full = leg.map(|leg| stored.push(leg));

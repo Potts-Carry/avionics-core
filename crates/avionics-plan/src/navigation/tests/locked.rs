@@ -102,3 +102,21 @@ fn another_plan_takes_the_place_of_the_one_that_is_flown() {
     flown.replace(&plan).unwrap();
     assert_eq!(*flown.plan(), plan);
 }
+
+#[test]
+fn a_plan_comes_with_the_airport_its_approach_stands_for() {
+    let rules = PlanRules {
+        procedure_airport: crate::ProcedureAirport::ApproachStandsForLast,
+        ..RULES
+    };
+    let numbers = &mut Numbers::of(UnitNumber::new(1).unwrap());
+    let mut plan = crate::Plan::new(rules);
+    plan.add(fix("A", 1.0), numbers).unwrap();
+    plan.add(airport("BBBB", 4.0).airport, numbers).unwrap();
+    let approach = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    plan.load(approach, &[leg("IAF", 3.5)], numbers).unwrap();
+    assert!(plan.stood_for().is_some());
+    let mut flown = Small::new(rules, UnitNumber::ONLY);
+    flown.replace(&plan).unwrap();
+    assert_eq!(*flown.plan(), plan);
+}

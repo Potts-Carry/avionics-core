@@ -137,3 +137,40 @@ fn no_corner_is_cut_at_the_missed_approach_point() {
     assert_eq!(flight.plan.waits(), Some(Waits::AtMissedPoint));
     assert!(flight.at.lat_deg > 4.01 && flight.at.lon_deg.abs() < 0.001);
 }
+
+/// Such an arrival names its airport, but does not lead there. An approach that stands for the
+/// last airport takes nothing out of it.
+#[test]
+fn an_arrival_that_ends_with_vectors_waits_for_the_crew_and_not_over_the_airport() {
+    let rules = PlanRules {
+        procedure_airport: crate::ProcedureAirport::ApproachStandsForLast,
+        ..RULES
+    };
+    let mut vectors = coded(Code::Vm, "BBBB");
+    vectors.point = Some(airport("BBBB", 0.2).airport);
+    let arrival = procedure(ProcedureKind::Arrival, "BBBB", "IN");
+    let approach = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    for has_airport in [false, true] {
+        let mut plan = Small::new(rules, UnitNumber::ONLY);
+        plan.change(NOWHERE, |plan, numbers| {
+            plan.add(fix("AAAA", -0.2), numbers)?;
+            if has_airport {
+                plan.add(airport("BBBB", 0.2).airport, numbers)?;
+            }
+            let legs = [leg("LAST", 0.0), vectors.clone()];
+            plan.load(arrival, &legs, numbers)?;
+            plan.load(approach, &[leg("IAF", 0.5)], numbers)
+        })
+        .unwrap();
+        assert_eq!(idents(plan.plan()), ["AAAA", "LAST", "BBBB", "IAF"]);
+        activate(&mut plan, 1, NOWHERE);
+        let mut flight = Flight::new(plan, -0.1, 0.0, 0.0);
+        assert_eq!(flight.fly(7.0), names(["BBBB"]));
+        assert_eq!(flight.plan.waits(), Some(Waits::ForCrew));
+        // It keeps the heading, past the airport as well.
+        assert_eq!(flight.fly(40.0), names([]));
+        assert_eq!(flight.plan.waits(), Some(Waits::ForCrew));
+        flight.command(&PlanCommand::GoOn);
+        assert_eq!(flight.goal(), "IAF");
+    }
+}
