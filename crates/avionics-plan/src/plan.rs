@@ -6,6 +6,7 @@ mod airway;
 mod along;
 mod edit;
 mod fill;
+mod keep;
 mod look_up;
 mod row;
 #[cfg(test)]
@@ -64,8 +65,8 @@ pub enum Inverting {
 pub enum TurnedAirway {
     /// Its points stand for themselves.
     BecomesPoints,
-    /// It stays one, and is entered where it was left, which is assumed. Not all of it does where it was entered at
-    /// the origin or in a procedure.
+    /// It stays one, and is entered where it was left, which is assumed. Not all of it does
+    /// where it was entered at the origin or in a procedure.
     StaysTogether,
 }
 
@@ -163,6 +164,16 @@ impl<const LEGS: usize> Plan<LEGS> {
     #[must_use]
     pub const fn rules(&self) -> &PlanRules {
         &self.rules
+    }
+
+    /// Takes over all of `other` but its rules, without a second plan on the stack.
+    pub(crate) fn copy_from(&mut self, other: &Self) {
+        self.legs.clone_from(&other.legs);
+        self.origin.clone_from(&other.origin);
+        self.destination.clone_from(&other.destination);
+        self.departure = other.departure;
+        self.arrival = other.arrival;
+        self.approach = other.approach;
     }
 
     /// Its legs in the order they are flown.

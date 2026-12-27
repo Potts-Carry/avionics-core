@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Fang Luo
-//! A plan with a point that was not found, and commands about airways.
+//! A plan with a point that was not found, commands about airways, and another plan.
 
 use super::*;
 use crate::{Direct, Part};
@@ -57,4 +57,48 @@ fn an_airway_goes_out_by_command_and_the_flight_goes_on() {
     assert_eq!(flown.active_place(), Some(2));
     let remove = PlanCommand::RemoveAirway(one);
     assert_eq!(can(&flown, &remove, &NOWHERE), Err(PlanRefusal::NoAirway));
+}
+
+#[test]
+fn another_plan_takes_the_place_of_the_one_that_is_flown() {
+    let mut flown = small();
+    activate(&mut flown, 1, NOWHERE);
+    let numbers = &mut Numbers::of(UnitNumber::new(1).unwrap());
+    let mut plan = crate::Plan::new(RULES);
+    let refuses = |flown: &mut Small, plan: &crate::Plan<12>, why| {
+        let before = flown.clone();
+        assert_eq!(flown.can_replace(plan), Err(why));
+        assert_eq!(flown.replace(plan), Err(why));
+        assert!(*flown == before);
+    };
+    refuses(&mut flown, &plan, PlanRefusal::NothingThere);
+    for (name, lat_deg) in [("A", 1.0), ("B", 2.0)] {
+        plan.add(fix(name, lat_deg), numbers).unwrap();
+    }
+    let first = plan.legs()[0].id();
+    plan.look_up(first, None).unwrap();
+    refuses(&mut flown, &plan, PlanRefusal::Locked);
+    plan.look_up(first, Some(fix("A", 1.0))).unwrap();
+    let revision = flown.revision();
+    flown.replace(&plan).unwrap();
+    assert_eq!(*flown.plan(), plan);
+    assert!(flown.active().is_none());
+    assert_ne!(flown.revision(), revision);
+    activate(&mut flown, 1, NOWHERE);
+    // One with ends and procedures.
+    plan.set_origin(Some(airport("AAAA", 0.0)), numbers)
+        .unwrap();
+    plan.set_destination(Some(airport("BBBB", 4.0)), numbers)
+        .unwrap();
+    for (kind, at, ident, lat_deg) in [
+        (ProcedureKind::Departure, "AAAA", "OUT", 0.5),
+        (ProcedureKind::Arrival, "BBBB", "IN", 3.0),
+        (ProcedureKind::Approach, "BBBB", "IAF", 3.5),
+    ] {
+        let legs = [leg(ident, lat_deg)];
+        plan.load(procedure(kind, at, ident), &legs, numbers)
+            .unwrap();
+    }
+    flown.replace(&plan).unwrap();
+    assert_eq!(*flown.plan(), plan);
 }

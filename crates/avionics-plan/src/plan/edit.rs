@@ -262,7 +262,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         if is_bound && self.ends_are_bound() {
             return Err(PlanRefusal::HasProcedure);
         }
-        if self.places(part).is_empty() {
+        if self.places(part).is_empty() && !self.has_points_about(part) {
             return Err(PlanRefusal::NothingThere);
         }
         Ok(Removal::Part(part))
@@ -296,6 +296,16 @@ impl<const LEGS: usize> Plan<LEGS> {
         }
         // The leg to the destination may come back. The legs that went have left room for it.
         self.put_end(Part::Destination)
+    }
+
+    /// Points stand about a procedure that is not there: a plan that was kept has them so until
+    /// that is loaded.
+    fn has_points_about(&self, part: Part) -> bool {
+        match part {
+            Part::Departure => !self.places(Part::BeforeDeparture).is_empty(),
+            Part::Arrival => self.has_airport_behind(),
+            _ => false,
+        }
     }
 
     /// The leg at `place` is one from the final fix to the missed approach point.

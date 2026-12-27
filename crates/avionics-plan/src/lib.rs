@@ -12,6 +12,7 @@
 #[cfg(test)]
 extern crate std;
 
+mod catalogue;
 mod ends;
 mod figures;
 mod leg;
@@ -21,7 +22,9 @@ mod plan;
 mod procedure;
 mod refusal;
 mod source;
+mod stored;
 
+pub use catalogue::{Catalogue, CatalogueRefusal, MemoryShelf, NoSuchPlace, Shelf};
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
@@ -37,3 +40,4 @@ pub use plan::{
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;
 pub use source::{AlongWay, LegSource, OnAirway};
+pub use stored::{StoredEnd, StoredLeg, StoredPlace, StoredPlan, StoredPoint, StoredSource};
