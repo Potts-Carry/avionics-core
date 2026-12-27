@@ -8,6 +8,7 @@ mod list;
 mod port;
 mod powerplant;
 mod reading;
+mod simconnect;
 mod simulator;
 mod standstill;
 

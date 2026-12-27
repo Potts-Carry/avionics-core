@@ -15,8 +15,10 @@ use crate::wire::{Inbox, Message, Order};
 #[cfg(test)]
 mod tests;
 
-/// A simulator that does not take an order for so long is gone.
+/// A simulator that does not answer a call for so long, or does not take the greeting, is not there.
 const STUCK: Duration = Duration::from_secs(1);
+/// The shortest wait that the computer knows. None at all is refused as a time.
+const SHORTEST: Duration = Duration::from_millis(1);
 /// As the program ends, the simulator has this long to take the last orders.
 const FAREWELL: Duration = Duration::from_millis(300);
 /// The orders remembered at least, to tell which one the simulator could not follow.
@@ -55,6 +57,8 @@ pub struct Line {
     remembered: usize,
     /// What the simulator has refused, which the log tells once.
     refused: BTreeSet<String>,
+    /// It has ended, so there is nobody to say farewell to.
+    has_ended: bool,
 }
 
 /// Calls the simulator at `address`, and sends the `greeting`: [`Order::open`], and what asks for all
@@ -69,7 +73,6 @@ pub fn call_blocking(address: SocketAddr, greeting: &[Order]) -> Result<Line, Br
     }
     let socket = TcpStream::connect_timeout(&address, STUCK)?;
     socket.set_nodelay(true)?;
-    socket.set_write_timeout(Some(STUCK))?;
     let mut line = Line {
         socket,
         inbox: Inbox::default(),
@@ -78,8 +81,9 @@ pub fn call_blocking(address: SocketAddr, greeting: &[Order]) -> Result<Line, Br
         sent: VecDeque::new(),
         remembered: greeting.len().max(REMEMBERED),
         refused: BTreeSet::new(),
+        has_ended: false,
     };
-    line.send_blocking(greeting)?;
+    line.send_blocking(greeting, STUCK)?;
     Ok(line)
 }
 
@@ -91,6 +95,12 @@ impl Line {
     ///
     /// When the connection has ended. It is not used again then.
     pub fn next_blocking(&mut self, patience: Duration) -> Result<Option<Message>, Broken> {
+        let next = self.hear_blocking(patience);
+        self.has_ended |= next.is_err();
+        next
+    }
+
+    fn hear_blocking(&mut self, patience: Duration) -> Result<Option<Message>, Broken> {
         let began = Instant::now();
         let mut has_looked = false;
         loop {
@@ -148,12 +158,14 @@ impl Line {
         }
     }
 
-    /// Sends the `orders`, the first of them first.
+    /// Sends the `orders`, the first of them first, and waits with `patience` at most for the simulator
+    /// to take them. It mostly takes them at once.
     ///
     /// # Errors
     ///
-    /// When the simulator does not take them. The connection is not used again then.
-    pub fn send_blocking(&mut self, orders: &[Order]) -> Result<(), Broken> {
+    /// When the simulator does not take them. The connection is not used again then, as half an
+    /// order may have gone.
+    pub fn send_blocking(&mut self, orders: &[Order], patience: Duration) -> Result<(), Broken> {
         let mut packets = Vec::new();
         for order in orders {
             debug!(about = order.about(), "sent");
@@ -165,7 +177,26 @@ impl Line {
             self.sent.push_back(order);
             self.sequence = self.sequence.wrapping_add(1);
         }
-        self.socket.write_all(&packets)?;
+        let sent = self.write_blocking(&packets, patience.max(SHORTEST));
+        self.has_ended |= sent.is_err();
+        Ok(sent?)
+    }
+
+    /// Sends all the `bytes`. The time is that of all pieces together.
+    fn write_blocking(&mut self, mut bytes: &[u8], patience: Duration) -> std::io::Result<()> {
+        let began = Instant::now();
+        while !bytes.is_empty() {
+            let left = patience.saturating_sub(began.elapsed()).max(SHORTEST);
+            self.socket.set_write_timeout(Some(left))?;
+            let written = match self.socket.write(bytes) {
+                Err(error) if error.kind() == ErrorKind::Interrupted => continue,
+                written => written?,
+            };
+            bytes = bytes.get(written..).unwrap_or_default();
+            if written == 0 || (began.elapsed() >= patience && !bytes.is_empty()) {
+                return Err(ErrorKind::TimedOut.into());
+            }
+        }
         Ok(())
     }
 }
@@ -175,7 +206,7 @@ impl Line {
 impl Drop for Line {
     fn drop(&mut self) {
         let until = Instant::now() + FAREWELL;
-        if self.socket.shutdown(Shutdown::Write).is_err() {
+        if self.has_ended || self.socket.shutdown(Shutdown::Write).is_err() {
             return;
         }
         // The last wait may have been a longer one.

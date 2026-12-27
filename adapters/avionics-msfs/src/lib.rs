@@ -30,14 +30,33 @@
 //!
 //! # The connection
 //!
-//! The simulator runs on the same computer and on no other. It is spoken to in the bytes of
-//! SimConnect, its own protocol, without its library: an [`Order`] is what goes to it, a [`Message`]
-//! what comes. A [`List`] names the simulation variables that are wanted and finds their [`Values`] in
-//! what comes. A [`Connection`] calls the simulator until it is there, and again when it has gone.
+//! [`SimConnect`] is the [`Simulator`] on the same computer and on no other. That is spoken to in the
+//! bytes of its own protocol, without its library, and nothing of the simulator's is in this crate.
 //! [`Frames`] tell a simulator that only stands still from one that is silent.
 //!
-//! The connection knows nothing of what a variable means, and is no [`Simulator`] yet. Nothing of the
-//! simulator's is in this crate.
+//! With the feature `connection` a program has the connection itself: `Order` is what goes to the
+//! simulator, `Message` what comes. A `List` names the variables that are wanted and finds their
+//! `Values` in what comes. A `Connection` calls the simulator until it is there, and again when it has
+//! gone. It knows nothing of what a variable means.
+//!
+//! **That shows how the aircraft really lies**, and so it is off unless it is asked for. A program
+//! with displays leaves it out. When one program holds two decks and one of them wants it, cargo
+//! switches it on for both. So the checks of each deck have to build that deck without it: only that
+//! shows that its displays do without.
+
+// What must not compile without the feature: every beginning of a way to the raw values.
+#![cfg_attr(
+    not(feature = "connection"),
+    doc = "\n```compile_fail,E0432\nuse avionics_msfs::Connection;\n```"
+)]
+#![cfg_attr(
+    not(feature = "connection"),
+    doc = "\n```compile_fail,E0432\nuse avionics_msfs::call_blocking;\n```"
+)]
+#![cfg_attr(
+    not(feature = "connection"),
+    doc = "\n```compile_fail,E0432\nuse avionics_msfs::Inbox;\n```"
+)]
 
 mod connection;
 mod error;
@@ -47,6 +66,7 @@ mod list;
 mod names;
 mod record;
 mod sensing;
+mod simconnect;
 pub mod simulator;
 #[cfg(any(test, feature = "stand-in"))]
 mod stand_in;
@@ -55,15 +75,21 @@ mod standstill;
 mod tests;
 mod wire;
 
+#[cfg(any(test, feature = "connection"))]
 pub use connection::{Connection, Heard};
 pub use error::WireError;
 pub use installation::{AttitudeUnit, EngineSensors, Installation, Powerplant, Ranges, Resolution};
-pub use line::{Broken, Line, call_blocking};
+pub use line::Broken;
+#[cfg(any(test, feature = "connection"))]
+pub use line::{Line, call_blocking};
+#[cfg(any(test, feature = "connection"))]
 pub use list::{List, Values};
 pub use record::Record;
 pub use sensing::{Sensed, Sensors};
+pub use simconnect::SimConnect;
 pub use simulator::Simulator;
 #[cfg(any(test, feature = "stand-in"))]
 pub use stand_in::{StandIn, Way};
 pub use standstill::{FLIES_ON, Frames, LATE, STANDS_STILL};
+#[cfg(any(test, feature = "connection"))]
 pub use wire::{Data, HIGHEST, Inbox, Kind, Message, Order, Period};

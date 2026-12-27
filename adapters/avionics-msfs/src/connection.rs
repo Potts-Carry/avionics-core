@@ -125,10 +125,12 @@ impl Connection {
         }
     }
 
-    /// Sends the `orders`, if the simulator is there. Tells whether they were sent; nothing is kept for
-    /// later.
-    pub fn send_blocking(&mut self, orders: &[Order]) -> bool {
-        let sent = self.line.as_mut().map(|line| line.send_blocking(orders));
+    /// Sends the `orders`, if the simulator is there, and waits with `patience` at most for it to take
+    /// them. Tells whether they were sent; nothing is kept for later. A simulator that does not
+    /// take them in that time has gone.
+    pub fn send_blocking(&mut self, orders: &[Order], patience: Duration) -> bool {
+        let line = self.line.as_mut();
+        let sent = line.map(|line| line.send_blocking(orders, patience));
         sent.and_then(|sent| self.ended(sent)).is_some()
     }
 }
