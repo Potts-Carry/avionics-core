@@ -1,0 +1,98 @@
+[
+ [
+  "whole too early 0",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 1",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 2",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 3",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 4",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 5",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 6",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 7",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 8",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 9",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 10",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ],
+ [
+  "whole too early 11",
+  "adapters/sim-glass-maps/src/open/engine.rs",
+  "!self.maps.is_fine() ||",
+  "self.maps.shown().any(|map| map.surface().awaits_tiles()) ||",
+  "before_the_engine_has_had_its_time",
+  "sim-glass-maps"
+ ]
+]
