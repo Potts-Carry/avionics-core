@@ -31,7 +31,7 @@ pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
 pub use leg::{Part, PlanLeg};
 pub use navigation::{
-    ActiveLeg, Direct, FlightPhase, Guidance, Here, Navigation, PhaseReach, PlanChange,
+    ActiveLeg, Direct, FlightPhase, Guidance, Here, Navigation, Needle, PhaseReach, PlanChange,
     PlanCommand, PlanOutcome, Progress, Revision, TerminalAirports, TurnAhead, Waits,
 };
 pub use numbers::{LegId, Numbers, UnitNumber};

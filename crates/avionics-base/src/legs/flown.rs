@@ -107,7 +107,7 @@ struct Planned {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Flown {
     row: Row,
-    piece: usize,
+    pub(super) piece: usize,
     /// It begins with what is left of the turn onto the leg.
     turned_onto: bool,
     /// What its turns were planned for. None where the leg behind it has become another one.

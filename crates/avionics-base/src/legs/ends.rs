@@ -132,6 +132,7 @@ impl Row {
             segments: pen.pieces()?,
             open: false,
             missed: false,
+            joining: None,
             round: None,
         })
     }

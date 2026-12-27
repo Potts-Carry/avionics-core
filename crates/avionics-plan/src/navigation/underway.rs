@@ -40,15 +40,31 @@ pub enum Waits {
     ForCrew,
 }
 
-/// How the aircraft lies to the line of the active leg.
+/// What a course needle shows of the active leg.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Needle {
+    /// The true course it points along, degrees: that of the leg, or the one the crew has chosen,
+    /// also while the aircraft is still on its way onto it. In the turn from one leg to the next
+    /// it is that of the leg it leads onto, and on a leg without a line its heading.
+    pub course_deg: f64,
+    /// How far the aircraft is to the right of the line of the leg, nautical miles. In the turn
+    /// from one leg to the next it counts from that turn. None on a leg without a line.
+    pub across_nm: Option<f64>,
+}
+
+/// How the aircraft lies to the active leg. The needle belongs to the line of the leg; all else
+/// tells of the way that is flown, which first leads onto that line where the aircraft is not on
+/// it. Whoever steers follows that way.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Guidance {
-    /// The true course the crew is shown and is to steer, degrees. In the turn from one leg to
+    /// What the course needle shows.
+    pub needle: Needle,
+    /// The true course the crew is to steer, degrees. In the turn from one leg to
     /// the next it is that of the leg it leads onto, and on a leg without a line its heading.
     pub shown_deg: f64,
-    /// The true course of the line where the aircraft is, degrees: on an arc its tangent.
+    /// The true course of the way where the aircraft is, degrees: on an arc its tangent.
     pub course_deg: f64,
-    /// How far it is to the right of the line, nautical miles. None on a leg without a line,
+    /// How far it is to the right of that way, nautical miles. None on a leg without a line,
     /// along which the wind may carry it.
     pub across_nm: Option<f64>,
     /// The side to turn to while the turn onto a heading is flown.
@@ -125,8 +141,22 @@ impl<const LEGS: usize> Navigation<LEGS> {
         let to_go_nm = flown.to_go_nm(here);
         let leads_away = leg.point().is_some() && leg.ends_at().is_none();
         let is_to = to_go_nm > 0.0 && !leads_away;
+        let needle = |course_deg, across_nm| {
+            let line = flown.line_ahead(here);
+            line.map_or(
+                Needle {
+                    course_deg,
+                    across_nm,
+                },
+                |line| Needle {
+                    course_deg: line.course_deg,
+                    across_nm: Some(line.across_nm),
+                },
+            )
+        };
         Some(match flown.steer(leg.leg(), here) {
             Some(Steer::Along(line)) => Guidance {
+                needle: needle(flown.shown_deg(here)?, Some(line.across_nm)),
                 shown_deg: flown.shown_deg(here)?,
                 course_deg: line.course_deg,
                 across_nm: Some(line.across_nm),
@@ -135,6 +165,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
                 is_to,
             },
             Some(Steer::Heading { deg, turn }) => Guidance {
+                needle: needle(deg, None),
                 shown_deg: deg,
                 course_deg: deg,
                 across_nm: None,
@@ -146,10 +177,12 @@ impl<const LEGS: usize> Navigation<LEGS> {
             None => {
                 let course_deg = flown.row().next.course_deg;
                 let end = leg.known_end()?;
+                let across_nm = Some(here.about(end, course_deg).across_nm);
                 Guidance {
+                    needle: needle(course_deg, across_nm),
                     shown_deg: course_deg,
                     course_deg,
-                    across_nm: Some(here.about(end, course_deg).across_nm),
+                    across_nm,
                     turn: None,
                     to_go_nm: here.distance_nm(end),
                     is_to: wrap_180(here.course_deg(end) - course_deg).abs() <= 90.0,

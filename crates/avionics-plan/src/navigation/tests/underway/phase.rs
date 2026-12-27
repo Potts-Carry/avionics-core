@@ -412,6 +412,43 @@ fn a_direct_course_is_not_cancelled_onto_a_missed_approach_behind() {
     assert!(!plan.active().unwrap().leg().is_missed());
 }
 
+/// Direct to ONE on a chosen course the needle belongs to the course through ONE, and not to the way
+/// on which the aircraft joins it. That way is what it steers along.
+#[test]
+fn a_chosen_course_is_what_the_deviation_counts_from() {
+    let mut flight = Flight::new(small(), 0.8, -0.1, 0.0);
+    flight.command(&PlanCommand::DirectTo {
+        leg: id(&flight.plan, 1),
+        direct: Direct {
+            course_deg: Some(45.0),
+            altitude: None,
+        },
+    });
+    flight.look();
+    let guidance = flight.plan.guidance(flight.at).unwrap();
+    let across_nm = flight.at.about(LatLon::new(1.0, 0.0), 45.0).across_nm;
+    // The aircraft is some 4.2 miles to the right of the line that leads north-east through ONE.
+    assert!((across_nm - 4.24).abs() < 0.05, "{across_nm}");
+    let needle = guidance.needle;
+    let told_nm = needle.across_nm.unwrap();
+    assert!((told_nm - across_nm).abs() < 0.01, "{guidance:?}");
+    assert!((needle.course_deg - 45.0).abs() < 0.5, "{guidance:?}");
+    assert!(guidance.across_nm.unwrap().abs() < 0.01, "{guidance:?}");
+    assert!(guidance.course_deg.abs() < 0.5, "{guidance:?}");
+    // On the way both come together, and stay so.
+    let mut last_nm = across_nm;
+    while last_nm > 0.01 {
+        flight.fly(1.0);
+        let guidance = flight.plan.guidance(flight.at).unwrap();
+        let now_nm = guidance.needle.across_nm.unwrap().abs();
+        assert!(now_nm < last_nm, "{guidance:?}");
+        last_nm = now_nm;
+    }
+    let guidance = flight.plan.guidance(flight.at).unwrap();
+    assert_eq!(guidance.needle.across_nm, guidance.across_nm);
+    assert_eq!(guidance.needle.course_deg, guidance.shown_deg);
+}
+
 /// North to OUT, which is not flown over, and then on the heading 090.
 #[test]
 fn the_turn_onto_a_heading_is_ahead_of_a_point_that_is_not_flown_over() {

@@ -10,7 +10,7 @@ use crate::navdata::AltitudeLimit;
 
 use super::corner::{Corner, Shape};
 use super::pen::Pen;
-use super::{By, End, Leg, Pace, Pair, Path, Round, Segment, Side, hold};
+use super::{By, End, Joining, Leg, Pace, Pair, Path, Round, Segment, Side, hold};
 
 /// The most pieces a leg is flown along. The longest is a procedure turn: what is left of the
 /// turn onto it, three pieces to its fix, three onto the way out, four to the end of the turn
@@ -62,6 +62,8 @@ pub struct Row {
     pub open: bool,
     /// It does not meet the line of the next leg, which is flown to from where this one ends.
     pub missed: bool,
+    /// The line of the leg, where it is come to along another way first.
+    pub joining: Option<Joining>,
     /// Of a hold, the part that goes round.
     pub round: Option<Round>,
     /// How the next leg is come to.
@@ -139,6 +141,10 @@ impl Row {
             Err(full) => return Some(Err(full)),
         };
         let straight = row.segments.get(piece)?.length_nm();
+        let row = Self {
+            joining: self.joining,
+            ..row
+        };
         (straight > along_nm).then_some(Ok(row))
     }
 
@@ -176,24 +182,29 @@ impl Way<'_> {
     /// To the place the leg ends at.
     fn to_place(&self, mut pen: Pen, place: LatLon) -> Option<Drawn> {
         if pen.is_at(place) {
-            return Some(self.cut(place, None).row(pen, None));
+            let joining = Shape::alone(self.leg).map(|line| Joining::with(&line, 1));
+            return Some(joined(self.cut(place, None).row(pen, None), joining));
         }
         let line = match self.leg.path() {
             Path::Start | Path::Direct => None,
             _ => self.line(self.begin.fix.unwrap_or(self.begin.at)),
         };
+        let before = pen.segments.len();
         let is_met = line.is_some_and(|line| {
             let left_nm = line.between_nm(pen.at, place);
             let join_deg = self.pace.turning.join_deg;
             pen.join(&line, self.leg.turn, join_deg, left_nm)
         });
+        let mut joining = line.and_then(|line| Joining::onto(&line, before, &pen));
         // What cannot be joined before the place is flown straight to it.
         if !is_met {
             pen.direct(place, self.leg.turn);
             pen.lift();
+            let straight = pen.segments.len().saturating_add(1);
+            joining = line.map(|line| Joining::with(&line, straight));
         }
         let arc = Bend::of(self.leg).filter(|_| is_met);
-        Some(self.cut(place, arc).finish(pen))
+        Some(joined(self.cut(place, arc).finish(pen), joining))
     }
 
     /// Along a line that something other than a place ends.
@@ -203,8 +214,10 @@ impl Way<'_> {
         let corner = begin.turning.and(begin.fix);
         let line = self.line(corner.unwrap_or(begin.at))?;
         let join_deg = self.pace.turning.join_deg;
+        let before = pen.segments.len();
         pen.join(&line, self.leg.turn, join_deg, f64::INFINITY);
-        self.until_ended(pen)
+        let joining = Joining::onto(&line, before, &pen);
+        Some(joined(self.until_ended(pen)?, joining))
     }
 
     /// Where a heading leads in this wind.
@@ -220,6 +233,11 @@ impl Way<'_> {
             ..Cut::at(fix, self.leg, self.next, self.pace, self.begin.altitude_ft)
         }
     }
+}
+
+/// The same way, onto the line of the leg.
+fn joined(row: Drawn, joining: Option<Joining>) -> Drawn {
+    row.map(|row| Row { joining, ..row })
 }
 
 /// The bend of a leg that is an arc.
@@ -373,6 +391,7 @@ impl<'a> Cut<'a> {
             segments: pen.pieces()?,
             open: false,
             missed: false,
+            joining: None,
             round: None,
         })
     }

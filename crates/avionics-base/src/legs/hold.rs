@@ -197,6 +197,7 @@ impl Pattern {
         Ok(Row {
             open: false,
             missed: false,
+            joining: None,
             round: Some(round),
             next: Begin {
                 at: pen.at,

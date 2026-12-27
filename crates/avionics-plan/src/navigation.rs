@@ -26,7 +26,7 @@ use underway::Sequence;
 
 pub use command::{PlanChange, PlanCommand, PlanOutcome};
 pub use phase::{FlightPhase, PhaseReach, TerminalAirports, TurnAhead};
-pub use underway::{Guidance, Waits};
+pub use underway::{Guidance, Needle, Waits};
 
 /// How a point is flown direct to.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
