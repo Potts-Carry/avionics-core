@@ -3,7 +3,7 @@
 //! A plan with a point that was not found, commands about airways, and another plan.
 
 use super::*;
-use crate::{Direct, Part};
+use crate::{Direct, Part, PlanLeg};
 
 #[test]
 fn a_plan_with_a_locked_point_is_not_activated() {
@@ -119,4 +119,40 @@ fn a_plan_comes_with_the_airport_its_approach_stands_for() {
     let mut flown = Small::new(rules, UnitNumber::ONLY);
     flown.replace(&plan).unwrap();
     assert_eq!(*flown.plan(), plan);
+}
+
+#[test]
+fn a_plan_is_not_activated_while_an_approach_stands_for_a_locked_airport() {
+    let rules = PlanRules {
+        procedure_airport: crate::ProcedureAirport::ApproachStandsForLast,
+        ..RULES
+    };
+    let numbers = &mut Numbers::of(UnitNumber::new(1).unwrap());
+    let mut plan = crate::Plan::new(rules);
+    plan.add(fix("A", 1.0), numbers).unwrap();
+    plan.add(airport("BBBB", 4.0).airport, numbers).unwrap();
+    let mut flown = Small::new(rules, UnitNumber::ONLY);
+    flown.replace(&plan).unwrap();
+    let last = id(&flown, 1);
+    let approach = procedure(ProcedureKind::Approach, "BBBB", "KEY");
+    flown
+        .change(NOWHERE, |plan, numbers| {
+            plan.look_up(last, None)?;
+            plan.load(approach, &[leg("IAF", 3.5)], numbers)
+        })
+        .unwrap();
+    assert!(flown.plan().stood_for().is_some_and(PlanLeg::is_locked));
+    assert!(flown.plan().is_locked());
+    let first = PlanCommand::Activate(id(&flown, 0));
+    assert_eq!(can(&flown, &first, &at(0.0)), Err(PlanRefusal::Locked));
+    let other = Small::new(rules, UnitNumber::ONLY);
+    assert_eq!(other.can_replace(flown.plan()), Err(PlanRefusal::Locked));
+    // Entered again as the database has it, that one counts: the other does not come back.
+    flown
+        .change(NOWHERE, |plan, numbers| {
+            plan.add(airport("BBBB", 4.0).airport, numbers)
+        })
+        .unwrap();
+    assert!(!flown.plan().is_locked());
+    assert_eq!(can(&flown, &first, &at(0.0)), Ok(()));
 }
