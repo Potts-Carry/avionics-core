@@ -10,6 +10,7 @@ use avionics_base::navdata::{
 };
 
 use super::numbers::LegId;
+use super::source::{LegSource, OnAirway};
 
 /// The parts of a plan, in the order they are flown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -63,6 +64,8 @@ pub struct PlanLeg {
     leg: Leg,
     /// What is known of the point at its fix. Name and place are those of the fix.
     point: Option<NavPoint>,
+    source: LegSource,
+    is_locked: bool,
 }
 
 impl PlanLeg {
@@ -75,6 +78,8 @@ impl PlanLeg {
             part: Part::Origin,
             leg: Leg::track(Fix { ident, at }),
             point: None,
+            source: LegSource::Own,
+            is_locked: false,
         }
     };
 
@@ -93,7 +98,52 @@ impl PlanLeg {
             part,
             leg,
             point: Some(point),
+            source: LegSource::Own,
+            is_locked: false,
         }
+    }
+
+    /// The same, which comes from `source`.
+    pub(crate) const fn from(mut self, source: LegSource) -> Self {
+        self.source = source;
+        self
+    }
+
+    pub(crate) const fn set_source(&mut self, source: LegSource) {
+        self.source = source;
+    }
+
+    pub(crate) const fn set_locked(&mut self, is_locked: bool) {
+        self.is_locked = is_locked;
+    }
+
+    /// It leads to `point` from now on, which lies at `fix`.
+    pub(crate) fn set_point(&mut self, fix: Fix, point: NavPoint) {
+        self.leg = self.leg.clone().at_fix(fix);
+        self.point = Some(point);
+    }
+
+    /// The plan is turned round. A point along its way comes as far behind the other as it came
+    /// before it.
+    pub(crate) fn turn_source(&mut self, keeps_airways: bool) {
+        match &mut self.source {
+            LegSource::Along(way) => way.nm = -way.nm,
+            LegSource::Airway(_) if !keeps_airways => self.source = LegSource::Own,
+            LegSource::Airway(_) | LegSource::Own => {}
+        }
+    }
+
+    /// The airway it leads along.
+    pub(crate) const fn on_airway(&self) -> Option<OnAirway> {
+        match self.source {
+            LegSource::Airway(on) => Some(on),
+            LegSource::Own | LegSource::Along(_) => None,
+        }
+    }
+
+    /// Its point lies along the way of the plan.
+    pub(crate) const fn is_along(&self) -> bool {
+        matches!(self.source, LegSource::Along(_))
     }
 
     /// The same, flown over before the turn to the next leg.
@@ -178,6 +228,8 @@ impl PlanLeg {
             part,
             leg,
             point,
+            source: LegSource::Own,
+            is_locked: false,
         }
     }
 
@@ -191,6 +243,18 @@ impl PlanLeg {
     #[must_use]
     pub const fn part(&self) -> Part {
         self.part
+    }
+
+    /// Where it comes from.
+    #[must_use]
+    pub const fn source(&self) -> &LegSource {
+        &self.source
+    }
+
+    /// Its point was not found when it was looked up: see [`Plan::look_up`](crate::Plan::look_up).
+    #[must_use]
+    pub const fn is_locked(&self) -> bool {
+        self.is_locked
     }
 
     /// How it is flown, and what ends it.

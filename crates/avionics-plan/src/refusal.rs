@@ -29,10 +29,24 @@ pub enum PlanRefusal {
     /// The plan ends with that leg: nothing comes behind it.
     EndsThere,
     /// The legs of an approach from its final fix to the missed approach point cannot be taken
-    /// out one by one, which is assumed, and nothing can be put between those of an approach.
+    /// out one by one, which is assumed. Nothing can be put between those of an approach but a point
+    /// along the way before its final fix.
     PartOfApproach,
     /// That part of the plan is empty already.
     NothingThere,
+    /// The points of the airway do not begin where the plan enters it, or not end where the plan
+    /// leaves it.
+    AirwayNotJoined,
+    /// The leg lies in no airway.
+    NoAirway,
+    /// At that distance there is no point on a straight leg beside the one it is measured from, or
+    /// the aircraft has passed it.
+    NotOnWay,
+    /// The point is not looked up by itself: it belongs to a procedure or an airway, or lies along
+    /// the way of the plan.
+    NotByItself,
+    /// A point of the plan was not found.
+    Locked,
     /// The leg ends at no point that can be flown to.
     NoPoint,
     /// It is not known where the aircraft is.

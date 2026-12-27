@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! A plan that is flown: which of its legs is the active one, and what is still ahead.
 
+mod along;
 mod command;
 mod follow;
 mod phase;

@@ -8,7 +8,7 @@ use avionics_base::legs::{End, Path, Side};
 use super::leg::PlanLeg;
 
 /// Two places closer to each other than this are one, nautical miles: a metre.
-const SAME_NM: f64 = 1.0 / METRES_PER_NM;
+pub(crate) const SAME_NM: f64 = 1.0 / METRES_PER_NM;
 
 /// Course and distance of a leg as it lies in a plan.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

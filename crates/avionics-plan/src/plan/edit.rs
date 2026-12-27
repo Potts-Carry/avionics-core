@@ -11,22 +11,32 @@ use super::Plan;
 use crate::leg::{Part, PlanLeg};
 use crate::numbers::{LegId, Numbers};
 use crate::refusal::PlanRefusal;
+use crate::source::LegSource;
 
 /// Where a new leg goes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Slot {
-    place: usize,
-    part: Part,
+    pub(super) place: usize,
+    pub(super) part: Part,
+}
+
+impl Slot {
+    /// The place of the new leg.
+    pub(crate) const fn place(self) -> usize {
+        self.place
+    }
 }
 
 /// What goes out.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Removal {
-    /// One leg.
-    Leg {
-        /// Its place.
-        place: usize,
-        /// Its part.
+    /// Some legs of a part.
+    Legs {
+        /// The place of the first.
+        first: usize,
+        /// The place behind the last.
+        end: usize,
+        /// Their part.
         part: Part,
     },
     /// A part with all that belongs to it.
@@ -121,6 +131,13 @@ impl<const LEGS: usize> Plan<LEGS> {
         after: LegId,
         numbers: &Numbers,
     ) -> Result<Slot, PlanRefusal> {
+        let slot = self.place_after(after)?;
+        self.check_slot(slot, point, numbers)?;
+        Ok(slot)
+    }
+
+    /// Where any leg would go behind the leg `after`.
+    pub(super) fn place_after(&self, after: LegId) -> Result<Slot, PlanRefusal> {
         let place = self.place_of(after).ok_or(PlanRefusal::NoSuchLeg)?;
         let leg = self.legs.get(place).ok_or(PlanRefusal::NoSuchLeg)?;
         let place = place.saturating_add(1);
@@ -133,9 +150,7 @@ impl<const LEGS: usize> Plan<LEGS> {
             Part::Approach => return Err(PlanRefusal::PartOfApproach),
             part => part,
         };
-        let slot = Slot { place, part };
-        self.check_slot(slot, point, numbers)?;
-        Ok(slot)
+        Ok(Slot { place, part })
     }
 
     /// At the end of `part`.
@@ -172,7 +187,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         Ok(())
     }
 
-    fn slot_before(&self, id: LegId) -> Result<Slot, PlanRefusal> {
+    pub(super) fn slot_before(&self, id: LegId) -> Result<Slot, PlanRefusal> {
         let place = self.place_of(id).ok_or(PlanRefusal::NoSuchLeg)?;
         let leg = self.legs.get(place).ok_or(PlanRefusal::NoSuchLeg)?;
         let is_first = self.places(leg.part()).start == place;
@@ -201,8 +216,18 @@ impl<const LEGS: usize> Plan<LEGS> {
         point: NavPoint,
         numbers: &mut Numbers,
     ) -> Result<(), PlanRefusal> {
+        self.fill_from(slot, point, LegSource::Own, numbers)
+    }
+
+    pub(super) fn fill_from(
+        &mut self,
+        slot: Slot,
+        point: NavPoint,
+        source: LegSource,
+        numbers: &mut Numbers,
+    ) -> Result<(), PlanRefusal> {
         let id = numbers.next().ok_or(PlanRefusal::NoNumber)?;
-        let leg = PlanLeg::to(id, slot.part, point);
+        let leg = PlanLeg::to(id, slot.part, point).from(source);
         let done = self.legs.insert(slot.place, leg);
         self.mark_changed(slot.part);
         done.map_err(|_| PlanRefusal::Full)
@@ -217,7 +242,11 @@ impl<const LEGS: usize> Plan<LEGS> {
             return Err(PlanRefusal::PartOfApproach);
         }
         if self.places(part).len() > 1 {
-            Ok(Removal::Leg { place, part })
+            Ok(Removal::Legs {
+                first: place,
+                end: place.saturating_add(1),
+                part,
+            })
         } else {
             self.removal_of(part)
         }
@@ -241,10 +270,10 @@ impl<const LEGS: usize> Plan<LEGS> {
 
     pub(crate) fn take_out(&mut self, removal: Removal) -> Result<(), PlanRefusal> {
         let part = match removal {
-            Removal::Leg { place, part } => {
-                let gone = self.legs.remove(place);
+            Removal::Legs { first, end, part } => {
+                let gone = self.legs.splice(first..end, &[]);
                 self.mark_changed(part);
-                return gone.map(drop).ok_or(PlanRefusal::NoSuchLeg);
+                return gone.map_err(|_| PlanRefusal::NoSuchLeg);
             }
             Removal::Part(part) => part,
         };
@@ -279,7 +308,7 @@ impl<const LEGS: usize> Plan<LEGS> {
         }
     }
 
-    const fn mark_changed(&mut self, part: Part) {
+    pub(super) const fn mark_changed(&mut self, part: Part) {
         let procedure = match part {
             Part::Departure => self.loaded(ProcedureKind::Departure),
             Part::Arrival => self.loaded(ProcedureKind::Arrival),
@@ -293,7 +322,7 @@ impl<const LEGS: usize> Plan<LEGS> {
 }
 
 /// Legs of `part` stand alone, and none of a procedure.
-const fn is_loose(part: Part) -> bool {
+pub(super) const fn is_loose(part: Part) -> bool {
     matches!(
         part,
         Part::Origin | Part::BeforeDeparture | Part::Enroute | Part::Destination

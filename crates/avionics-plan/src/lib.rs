@@ -20,6 +20,7 @@ mod numbers;
 mod plan;
 mod procedure;
 mod refusal;
+mod source;
 
 pub use ends::{EndRunway, PlanEnd};
 pub use figures::{Distance, LegFigures};
@@ -30,7 +31,9 @@ pub use navigation::{
 };
 pub use numbers::{LegId, Numbers, UnitNumber};
 pub use plan::{
-    ActiveRemoved, DestinationLeg, Inverting, MissedApproach, Plan, PlanRules, ProcedureAirport,
+    ActiveRemoved, DestinationLeg, Inverting, MissedApproach, Plan, PlanAirway, PlanRules,
+    ProcedureAirport, TurnedAirway,
 };
 pub use procedure::{LoadedProcedure, ProcedureName};
 pub use refusal::PlanRefusal;
+pub use source::{AlongWay, LegSource, OnAirway};

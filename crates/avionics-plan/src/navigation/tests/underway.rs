@@ -11,6 +11,7 @@ use super::*;
 use crate::plan::tests::{idents, point};
 use crate::{ActiveRemoved, Direct, Part, PlanOutcome, Waits};
 
+mod along;
 mod missed;
 mod phase;
 mod reach;
