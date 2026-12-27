@@ -15,14 +15,19 @@ impl<const LEGS: usize> Plan<LEGS> {
     /// Tells how the point of the leg `id` was found: as the database has it now, or not at all.
     /// One that is not found stays where it was and is locked: until it is found, exchanged or
     /// taken out, no leg of the plan can be activated. For an end of the plan it is the airport,
-    /// which keeps its runway.
+    /// which keeps its runway. The airport that an approach [stands for](Self::stood_for) is looked
+    /// up by its number too.
     ///
     /// # Errors
     ///
     /// The plan has no such leg, its point is not looked up by itself, or it is not on the Earth.
     pub fn look_up(&mut self, id: LegId, found: Option<NavPoint>) -> Result<(), PlanRefusal> {
-        let place = self.place_of(id).ok_or(PlanRefusal::NoSuchLeg)?;
-        let leg = self.legs.get_mut(place).ok_or(PlanRefusal::NoSuchLeg)?;
+        let place = self.place_of(id);
+        let leg = match place.and_then(|place| self.legs.get_mut(place)) {
+            Some(leg) => Some(leg),
+            None => self.stood_for.as_mut().filter(|leg| leg.id() == id),
+        };
+        let leg = leg.ok_or(PlanRefusal::NoSuchLeg)?;
         let is_loose = super::edit::is_loose(leg.part());
         if !is_loose || *leg.source() != LegSource::Own {
             return Err(PlanRefusal::NotByItself);
@@ -46,11 +51,15 @@ impl<const LEGS: usize> Plan<LEGS> {
         self.put_end(part)
     }
 
-    /// Whether a point in it was not found, so that no leg of it can be activated.
+    /// Whether a point in it was not found, so that no leg of it can be activated. An approach that
+    /// stands for an airport does not hide that this was not found: it comes back with the end of
+    /// the approach.
     #[must_use]
     pub fn is_locked(&self) -> bool {
         let mut ends = self.origin.iter().chain(&self.destination);
-        ends.any(|end| end.is_locked) || self.legs.iter().any(PlanLeg::is_locked)
+        ends.any(|end| end.is_locked)
+            || self.legs.iter().any(PlanLeg::is_locked)
+            || self.comes_back_locked()
     }
 }
 

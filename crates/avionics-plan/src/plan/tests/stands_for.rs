@@ -448,3 +448,44 @@ fn a_full_row_with_an_approach_still_gives_the_airport_back() {
     assert_eq!(refused, Err(PlanRefusal::Full));
     assert_eq!(plan, before);
 }
+
+#[test]
+fn an_approach_does_not_hide_that_its_airport_was_not_found() {
+    let numbers = &mut numbers();
+    let mut plan = row(ROW, numbers);
+    let last = plan.legs()[3].id();
+    plan.look_up(last, None).unwrap();
+    load(&mut plan, APPROACH, "BBBB", numbers);
+    assert!(plan.is_locked() && plan.stood_for().unwrap().is_locked());
+    // It is kept so.
+    let mut stored = StoredPlan::new();
+    plan.store(&mut stored);
+    let mut again = Small::new(ROW);
+    again.restore(&stored, numbers).unwrap();
+    load(&mut again, APPROACH, "BBBB", numbers);
+    assert!(again.is_locked());
+    let gone = numbers.next().unwrap();
+    assert_eq!(plan.look_up(gone, None), Err(PlanRefusal::NoSuchLeg));
+    // Found while the approach stands for it, it comes back where it is now.
+    let moved = airport("BBBB", 4.1).airport;
+    plan.look_up(last, Some(moved)).unwrap();
+    assert!(!plan.is_locked());
+    plan.remove_part(Part::Approach).unwrap();
+    let leg = &plan.legs()[3];
+    assert_eq!(leg.known_end(), Some(LatLon::new(4.1, 0.0)));
+    assert_eq!((leg.id(), plan.is_locked()), (last, false));
+}
+
+#[test]
+fn an_airport_that_does_not_come_back_locks_nothing() {
+    let numbers = &mut numbers();
+    let mut plan = row(ROW, numbers);
+    plan.look_up(plan.legs()[3].id(), None).unwrap();
+    load(&mut plan, APPROACH, "BBBB", numbers);
+    // The row ends with the same airport again, which was found.
+    plan.add(airport("BBBB", 4.0).airport, numbers).unwrap();
+    assert!(!plan.is_locked());
+    plan.remove_part(Part::Approach).unwrap();
+    assert_eq!(idents(&plan), ["AAAA", "ONE", "TWO", "BBBB"]);
+    assert!(!plan.is_locked());
+}

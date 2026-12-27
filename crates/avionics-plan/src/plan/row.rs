@@ -63,16 +63,25 @@ impl<const LEGS: usize> Plan<LEGS> {
 
     /// That airport as it comes back. None: there is none, or the row ends with it anyway.
     pub(super) fn airport_to_come(&self) -> Option<PlanLeg> {
-        let mut leg = self.stood_for.clone()?;
-        let last = self.last_of_row();
-        if last.is_some_and(|last| is_same_point(last, &leg)) {
-            return None;
-        }
-        match last.map(PlanLeg::part) {
+        let mut leg = self.to_come()?.clone();
+        match self.last_of_row().map(PlanLeg::part) {
             Some(Part::Arrival | Part::Destination) => leg.join_destination(),
             _ => leg.join_enroute(),
         }
         Some(leg)
+    }
+
+    /// The same as it is kept.
+    fn to_come(&self) -> Option<&PlanLeg> {
+        let leg = self.stood_for.as_ref()?;
+        let last = self.last_of_row();
+        let is_there = last.is_some_and(|last| is_same_point(last, leg));
+        (!is_there).then_some(leg)
+    }
+
+    /// Whether that airport was not found.
+    pub(super) fn comes_back_locked(&self) -> bool {
+        self.to_come().is_some_and(PlanLeg::is_locked)
     }
 
     /// The last leg before the approach.
