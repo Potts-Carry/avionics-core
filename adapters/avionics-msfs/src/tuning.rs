@@ -56,7 +56,7 @@ pub(crate) fn events(tune: &Tune, fitted: &Installation) -> Result<Vec<Event>, T
 /// A frequency as the simulator takes it. None when the radio does not have it.
 fn hertz(khz: Kilohertz, range: Range<Kilohertz>) -> Option<u32> {
     let khz = Reading::measured(khz.0, range).valid()?.0;
-    let hertz = khz * 1_000.0;
+    let hertz = khz * 100.0;
     let is_whole = khz.fract() == 0.0 && (0.0..=f64::from(u32::MAX)).contains(&hertz);
     is_whole.then_some(hertz as u32)
 }
