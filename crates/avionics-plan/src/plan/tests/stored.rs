@@ -157,6 +157,7 @@ fn what_cannot_be_made_again_changes_nothing() {
         point: StoredPoint::of(&fix("ANY", lat_deg)),
         place: StoredPlace::Enroute,
         source: StoredSource::Own,
+        altitude: crate::StoredAltitude::NONE,
     };
     for at in 0..12_u8 {
         stored.push(point(f64::from(at))).unwrap();
@@ -171,6 +172,7 @@ fn what_cannot_be_made_again_changes_nothing() {
     let end = |lat_deg| StoredEnd {
         airport: StoredPoint::of(&airport("AAAA", lat_deg).airport),
         runway: None,
+        altitude: crate::StoredAltitude::NONE,
     };
     stored.origin = Some(end(0.0));
     refuses(&stored, numbers, PlanRefusal::Full);
@@ -202,6 +204,7 @@ fn points_of_two_airways_are_never_one() {
             point: StoredPoint::of(&fix(ident, at)),
             place: StoredPlace::Enroute,
             source,
+            altitude: crate::StoredAltitude::NONE,
         };
         stored.push(leg).unwrap();
     }

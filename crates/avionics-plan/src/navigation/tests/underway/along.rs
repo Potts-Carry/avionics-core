@@ -83,9 +83,9 @@ fn on_a_direct_course_it_lies_on_the_line_that_is_flown() {
         let back_deg = course_deg.map_or_else(|| one.course_deg(here), |deg| deg - 180.0);
         close(one.course_deg(at), back_deg);
         assert_eq!(active.direct().unwrap().course_deg, course_deg);
-        assert_eq!(active.leg().leg().altitude, None);
+        assert_eq!(active.leg().altitude(), None);
         let behind = &flight.plan.plan().legs()[2];
-        assert_eq!(behind.leg().altitude, Some(limit));
+        assert_eq!(behind.altitude(), Some(limit));
     }
 }
 
@@ -107,4 +107,21 @@ fn a_hold_that_is_flown_has_no_way_to_put_it_on() {
     activate(&mut plan, 7, NOWHERE);
     let mut flight = Flight::new(plan, 4.2, 0.0, 0.0);
     flight.refused(&along(&flight, 7, -1.0), PlanRefusal::NotOnWay);
+}
+
+#[test]
+fn an_altitude_leaves_the_line_that_is_flown_as_it_is() {
+    let mut plan = corner();
+    activate(&mut plan, 1, NOWHERE);
+    let mut flight = Flight::new(plan, 0.0, 0.05, 0.0);
+    flight.fly(3.0);
+    let row = flight.plan.flown().unwrap().row().clone();
+    let command = PlanCommand::SetAltitude {
+        leg: id(&flight.plan, 1),
+        altitude: crate::CrewAltitude::Own(AltitudeLimit::At(3_000.0)),
+    };
+    flight.command(&command);
+    assert_eq!(*flight.plan.flown().unwrap().row(), row);
+    flight.look();
+    assert_eq!(*flight.plan.flown().unwrap().row(), row);
 }
