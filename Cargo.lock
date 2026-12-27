@@ -158,6 +158,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "avionics-navpacks"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "flightbag-airports",
+ "flightbag-core",
+]
+
+[[package]]
 name = "avionics-plan"
 version = "0.1.0"
 dependencies = [
