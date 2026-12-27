@@ -11,6 +11,7 @@
 //! | rate of turn | the same unit, by the simulator's turn indicator | yes |
 //! | side force, load factor | its accelerometers | no |
 //! | airspeed, pressure altitude, vertical speed | air data unit 1 | yes |
+//! | Mach number, temperature outside | the same unit, which is the module `air` | no |
 //! | track, speed over the ground | satellite receiver 1 | yes |
 //! | place and height | satellite receiver 1 | yes |
 //! | vertical speed over the sea | satellite receiver 1 | no |
@@ -39,6 +40,7 @@
 //! **The batteries** tell nothing while they are charged. That a current above zero is one that a
 //! battery gives is assumed.
 
+mod air;
 mod attitude;
 mod powerplant;
 
@@ -188,7 +190,8 @@ impl Sensors {
                 record.value(names::VERTICAL_SPEED),
                 ranges.vertical_speed,
             ),
-            ..AirData::default()
+            mach: air::mach(record, ranges.mach),
+            outside_temperature: air::outside_temperature(record, ranges.outside_temperature),
         }
     }
 

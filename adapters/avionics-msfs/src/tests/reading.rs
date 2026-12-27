@@ -20,7 +20,6 @@ fn a_flight_is_read() {
     // Three degrees up along 105 knots.
     close(air.pressure_altitude, 3_556.499);
     close(air.vertical_speed, 556.499);
-    assert_eq!(air.mach.state(), State::NoData);
     let position = readings.position[0].read_at(AT);
     close(position.latitude, 39.150_624);
     close(position.longitude, -75.443_405);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Fang Luo
 //! A simulator that is a stand-in, with units of no aircraft there is.
 
+mod air;
 mod attitude;
 mod connection;
 mod flying;
@@ -42,6 +43,8 @@ fn installation() -> Installation {
             turn: to(100.0),
             bearing: Range::new(0.0, 360.0).unwrap(),
             airspeed: Range::new(0.0, 400.0).unwrap(),
+            mach: Range::new(0.0, 1.0).unwrap(),
+            outside_temperature: Range::new(-90.0, 70.0),
             pressure_altitude: Range::new(-1_500.0, 50_000.0).unwrap(),
             vertical_speed: to(10_000.0),
             ground_speed: Range::new(0.0, 1_000.0).unwrap(),

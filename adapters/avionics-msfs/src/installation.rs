@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use avionics_base::readings::{
     Amperes, Bearing, Celsius, Degrees, DegreesPerSecond, Feet, FeetPerMinute, Gravities,
-    InchesOfMercury, Kilohertz, Knots, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch, Range,
-    RevolutionsPerMinute, Volts,
+    InchesOfMercury, Kilohertz, Knots, Mach, Percent, Pounds, PoundsPerHour, PoundsPerSquareInch,
+    Range, RevolutionsPerMinute, Volts,
 };
 
 use crate::names;
@@ -32,6 +32,10 @@ pub struct Ranges {
     pub bearing: Range<Bearing>,
     /// Airspeed.
     pub airspeed: Range<Knots>,
+    /// Mach number, which is reckoned out of the airspeed and the pressure altitude.
+    pub mach: Range<Mach>,
+    /// Temperature of the still air outside, where a thermometer is fitted.
+    pub outside_temperature: Option<Range<Celsius>>,
     /// Pressure altitude.
     pub pressure_altitude: Range<Feet>,
     /// Vertical speed, of the air data unit and of the satellite receiver.

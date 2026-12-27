@@ -43,6 +43,9 @@ pub(crate) const TO_THE_ROOF: Name = ("ACCELERATION BODY Y", "feet per second sq
 pub(crate) const AIRSPEED: Name = ("AIRSPEED INDICATED", "knots");
 pub(crate) const PRESSURE_ALTITUDE: Name = ("PRESSURE ALTITUDE", "feet");
 pub(crate) const VERTICAL_SPEED: Name = ("VERTICAL SPEED", "feet per minute");
+/// That of the air around the aircraft. The one at its front, which the flight warms, is another
+/// variable, `TOTAL AIR TEMPERATURE`, and is not read.
+pub(crate) const OUTSIDE_TEMPERATURE: Name = ("AMBIENT TEMPERATURE", "celsius");
 
 pub(crate) const LATITUDE: Name = ("GPS POSITION LAT", "degrees");
 pub(crate) const LONGITUDE: Name = ("GPS POSITION LON", "degrees");
@@ -162,6 +165,9 @@ pub(crate) fn all(fitted: &Installation) -> Vec<Variable> {
     };
     for (name, unit) in ALWAYS {
         ask(name.to_owned(), unit);
+    }
+    if fitted.ranges.outside_temperature.is_some() {
+        ask(OUTSIDE_TEMPERATURE.0.to_owned(), OUTSIDE_TEMPERATURE.1);
     }
     if fitted.pitch_trim {
         for (name, unit) in [TRIM, TRIM_UP, TRIM_DOWN] {
