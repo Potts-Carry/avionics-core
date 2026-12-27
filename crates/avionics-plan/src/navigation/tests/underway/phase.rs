@@ -411,3 +411,64 @@ fn a_direct_course_is_not_cancelled_onto_a_missed_approach_behind() {
     assert!(carry_out(&mut plan, &PlanCommand::CancelDirect, &here).is_ok());
     assert!(!plan.active().unwrap().leg().is_missed());
 }
+
+/// Direct to ONE on a chosen course, the deviation is that from the course through ONE, and not that from
+/// the way on which the aircraft joins it.
+#[test]
+fn a_chosen_course_is_what_the_deviation_counts_from() {
+    let mut flight = Flight::new(small(), 0.8, -0.1, 0.0);
+    flight.command(&PlanCommand::DirectTo {
+        leg: id(&flight.plan, 1),
+        direct: Direct {
+            course_deg: Some(45.0),
+            altitude: None,
+        },
+    });
+    flight.look();
+    let guidance = flight.plan.guidance(flight.at).unwrap();
+    let across_nm = flight.at.about(LatLon::new(1.0, 0.0), 45.0).across_nm;
+    // The aircraft is some 4.2 miles to the right of the line that leads north-east through ONE.
+    assert!((across_nm - 4.24).abs() < 0.05, "{across_nm}");
+    let told_nm = guidance.across_nm.unwrap();
+    assert!((told_nm - across_nm).abs() < 0.01, "{guidance:?}");
+    assert!((guidance.course_deg - 45.0).abs() < 0.5, "{guidance:?}");
+}
+
+/// North to OUT, which is not flown over, and then on the heading 090.
+#[test]
+fn the_turn_onto_a_heading_is_ahead_of_a_point_that_is_not_flown_over() {
+    let given = Given {
+        course_deg: Some(90.0),
+        ..Given::default()
+    };
+    let heading = ProcedureLeg {
+        leg: Leg::coded(Code::Vm, &given).unwrap(),
+        point: None,
+    };
+    let mut plan = Small::new(RULES, UnitNumber::ONLY);
+    let filled = plan.change(NOWHERE, |plan, numbers| {
+        plan.set_origin(Some(airport("AAAA", 0.0)), numbers)?;
+        let departure = procedure(ProcedureKind::Departure, "AAAA", "OUT");
+        plan.load(departure, &[leg("OUT", 0.5), heading], numbers)
+    });
+    filled.unwrap();
+    activate(&mut plan, 1, NOWHERE);
+    let mut flight = Flight::new(plan, 0.2, 0.0, 0.0);
+    flight.look();
+    // The aircraft does turn to 090 there.
+    let mut behind = flight.clone();
+    for _ in 0..1_250 {
+        behind.step();
+        if let Some(guidance) = behind.plan.guidance(behind.at) {
+            behind.track_deg = guidance.course_deg;
+        }
+        behind.at = behind.at.moved(behind.track_deg, STEP_NM);
+    }
+    assert!((behind.track_deg - 90.0).abs() < 1.0, "{}", behind.track_deg);
+    let turn = flight.plan.turn_ahead(&flight.moving());
+    let turn = turn.unwrap();
+    assert_eq!(turn.side, Side::Right);
+    close(turn.change_deg / 90.0, 1.0);
+    let to_fix = flight.at.distance_nm(LatLon::new(0.5, 0.0));
+    assert!((turn.to_go_nm - to_fix).abs() < 1.0, "{turn:?}");
+}
