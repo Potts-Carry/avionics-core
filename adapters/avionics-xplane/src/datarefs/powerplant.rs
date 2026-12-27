@@ -2,13 +2,12 @@
 // Copyright (C) 2026 Fang Luo
 //! The datarefs of the engines, the tanks and the batteries, by what is fitted of them.
 //!
-//! The names are those of X-Plane's `DataRefs.txt`. What the failures do to the values has not
-//! been measured yet.
-//!
-//! One failure is not read, that of the unit that hears all of them: its name in X-Plane holds
-//! a word that this repository does not take. Their values then go on as X-Plane gives them.
+//! The names are those of X-Plane's `DataRefs.txt`. The values of indicators that have failed go
+//! on, but that of the engine speed, which is zero then: so the failures are read by themselves.
+//! What the failure of the unit that hears all of them does to the values has not been measured.
 
 use crate::installation::{EngineSensors, Powerplant};
+use crate::names::ENGINE_INTERFACE_FAILS;
 
 /// Engines, their cylinders, tanks and batteries that X-Plane has in every aircraft.
 pub(crate) const ENGINES: usize = 16;
@@ -164,6 +163,9 @@ fn only_fitted<T>((what, is_fitted): (T, bool)) -> Option<T> {
 pub(crate) fn all(fitted: &Powerplant) -> Vec<String> {
     let Powerplant { each, .. } = fitted;
     let mut paths = Vec::new();
+    if fitted.engines.max(fitted.tanks).max(fitted.batteries) > 0 {
+        paths.push(ENGINE_INTERFACE_FAILS.to_owned());
+    }
     for engine in 0..fitted.engines.min(ENGINES) {
         paths.extend(Gauge::fitted(each).map(|gauge| gauge.of(engine)));
         for cylinder in 0..each.cylinders.min(CYLINDERS) {

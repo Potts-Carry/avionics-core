@@ -136,10 +136,13 @@ source_rules() {
     local plugin=adapters/cockpit-xplane-plugin
     printf '// %s\n#![allow(unsafe_code)]\n' "$spdx" > "$tree/$plugin/src/new.rs"
     refused "$plugin/src/new.rs:2: unsafe code stands only in the files that are named for it"
-    # The names that X-Plane demands stand in one file.
+    # The names that X-Plane demands stand in one file of each adapter.
     local names=adapters/cockpit-xplane/src/names.rs
     cp "$tree/$names" "$tree/adapters/cockpit-xplane/src/new.rs"
     refused "adapters/cockpit-xplane/src/new.rs:" "is another maker's name"
+    names=adapters/avionics-xplane/src/names.rs
+    cp "$tree/$names" "$tree/adapters/avionics-xplane/src/new.rs"
+    refused "adapters/avionics-xplane/src/new.rs:" "is another maker's name"
 
     # Licence, names and sizes.
     touch "$base/src/new.rs"

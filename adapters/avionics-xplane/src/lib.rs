@@ -49,6 +49,7 @@ mod error;
 mod installation;
 mod link;
 mod moments;
+mod names;
 mod record;
 mod sensing;
 mod squawk;
