@@ -231,7 +231,7 @@ impl<S: Simulator> Msfs<S> {
         if let (Simulation::Flies, Went::On(passed)) = (simulation, went) {
             self.flown.fly(passed);
             if self.is_set {
-                turn.passed = turn.passed.saturating_add(passed);
+                turn.passed = turn.passed.saturating_add(passed.min(LATE));
             }
         }
         if !self.is_set || self.begins {
