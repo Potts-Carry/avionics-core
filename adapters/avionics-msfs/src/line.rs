@@ -179,7 +179,7 @@ impl Drop for Line {
             return;
         }
         // The last wait may have been a longer one.
-        if self.socket.set_read_timeout(Some(FAREWELL)).is_err() {
+        if self.socket.set_nodelay(true).is_err() {
             return;
         }
         while Instant::now() < until {
