@@ -61,6 +61,10 @@ needs `unsafe` belongs in an adapter outside this repository. It cannot see sent
 `cargo run --locked -p frame-picture -- --size 1920x1200 --out page.png page.frame`, where the frame is
 `postcard::to_stdvec(&UnitFrame)` of the same revision.
 
+To show that a change draws nothing else, compare the frame files and not the pictures. Without a graphics card
+Mesa draws on the processor, and processors of different makes give pictures of the same frame that differ here
+and there by one step of 255. Two runs on GitHub can meet either make.
+
 The simulator and its siblings are pinned in `Cargo.toml` at the revisions the simulator itself pins, so a
 deck uses those too. The map engine comes from `sim_maplibre::maplibre`: nobody here or in a deck names a
 revision of it.
