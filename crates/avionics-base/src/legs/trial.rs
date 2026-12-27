@@ -221,7 +221,12 @@ impl Tour {
                 return;
             };
             match Self::take_up(legs, self.leg.wrapping_add(1), &begin, &moving.pace) {
-                Some(next) => *self = next,
+                Some(mut next) => {
+                    if let Some(leg) = legs.get(next.leg) {
+                        next.flown.follow(&self.flown, leg, moving);
+                    }
+                    *self = next;
+                }
                 None => return,
             }
         }

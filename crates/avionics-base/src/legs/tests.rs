@@ -13,6 +13,7 @@ mod intercepts;
 mod joining;
 mod limits;
 mod missed;
+mod placed;
 mod reversals;
 mod rows;
 mod second_opinion;

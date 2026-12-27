@@ -18,6 +18,7 @@ mod hold;
 mod joining;
 mod pace;
 mod pen;
+mod placed;
 mod plane;
 mod reversal;
 mod row;

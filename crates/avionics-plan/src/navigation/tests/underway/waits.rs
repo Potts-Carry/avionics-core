@@ -39,6 +39,37 @@ fn coded(code: Code, ident: &str) -> ProcedureLeg {
 }
 
 #[test]
+fn an_aircraft_that_is_put_out_of_its_hold_goes_back_to_it() {
+    for leaves in [false, true] {
+        let hold = coded(Code::Hm, "HOLDS");
+        let mut flight = departure(&[leg("HOLDS", 0.2), hold, leg("BEHIND", 0.5)]);
+        flight.fly(13.0);
+        assert_eq!(flight.plan.waits(), Some(Waits::Holding));
+        if leaves {
+            flight.command(&PlanCommand::GoOn);
+            flight.look();
+        }
+        // Twelve miles south of the fix, and to the west.
+        (flight.at, flight.track_deg) = (LatLon::new(0.0, -0.05), 0.0);
+        flight.look();
+        let guidance = flight.plan.guidance(flight.at).unwrap();
+        assert!(guidance.across_nm.unwrap().abs() < 0.01, "{guidance:?}");
+        let fix = LatLon::new(0.2, 0.0);
+        while flight.at.distance_nm(fix) > 0.1 {
+            assert!(flight.fly(STEP_NM).is_empty());
+            assert!(flight.at.lat_deg < 0.21, "past the fix");
+        }
+        let (goal, waits) = if leaves {
+            (names(["BEHIND"]), None)
+        } else {
+            (names([]), Some(Waits::Holding))
+        };
+        assert_eq!(flight.fly(2.0), goal);
+        assert_eq!(flight.plan.waits(), waits);
+    }
+}
+
+#[test]
 fn a_hold_is_flown_until_the_crew_leaves_it() {
     let hold = coded(Code::Hm, "HOLDS");
     let mut flight = departure(&[leg("HOLDS", 0.2), hold, leg("BEHIND", 0.5)]);
@@ -173,4 +204,19 @@ fn an_arrival_that_ends_with_vectors_waits_for_the_crew_and_not_over_the_airport
         flight.command(&PlanCommand::GoOn);
         assert_eq!(flight.goal(), "IAF");
     }
+}
+
+#[test]
+fn no_turn_is_told_of_behind_an_end_that_is_no_place_yet() {
+    let mut east = coded(Code::Vm, "");
+    let given = Given {
+        course_deg: Some(90.0),
+        ..Given::default()
+    };
+    east.leg = Leg::coded(Code::Vm, &given).unwrap();
+    // Up to an altitude, and then onto a heading: where that will be nobody knows.
+    let mut flight = departure(&[coded(Code::Ca, ""), east]);
+    flight.look();
+    assert_eq!(flight.plan.waits(), Some(Waits::ForAltitude));
+    assert_eq!(flight.plan.turn_ahead(&flight.moving()), None);
 }

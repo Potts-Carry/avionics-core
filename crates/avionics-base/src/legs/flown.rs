@@ -115,6 +115,8 @@ pub struct Flown {
     /// Whether a hold has begun: its fix has been crossed.
     holding: bool,
     wish: Wish,
+    /// Where the aircraft was at the last step.
+    pub(super) seen: Option<LatLon>,
 }
 
 impl Flown {
@@ -129,6 +131,7 @@ impl Flown {
             planned: Some(Planned::for_pace(pace)),
             holding: false,
             wish: Wish::Published,
+            seen: None,
         }))
     }
 
@@ -226,6 +229,7 @@ impl Flown {
         if self.row.round.is_none() && is_past {
             self.replan(pair, moving)?;
         }
+        self.seen = Some(moving.at);
         Ok(None)
     }
 
@@ -317,6 +321,11 @@ impl Flown {
         // An end that is no place can come anywhere on the leg.
         if is_ended(leg, moving) || self.has_crossed(pair, moving.at) {
             return Ok(Some(moving.here()));
+        }
+        match self.come_to(pair, moving) {
+            Some(piece) if piece < self.row.segments.len() => self.piece = piece,
+            Some(_) => return Ok(Some(self.row.next)),
+            None => {}
         }
         // Each time round goes on to the next piece, and behind the last one it is over.
         for _ in 0..=self.row.segments.len() {

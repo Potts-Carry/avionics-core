@@ -40,7 +40,8 @@ pub enum Waits {
     ForCrew,
 }
 
-/// What a course needle shows of the active leg.
+/// What a deviation bar and its course pointer show of the active leg. An autopilot does not
+/// follow it: see [`Guidance`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Needle {
     /// The true course it points along, degrees: that of the leg, or the one the crew has chosen,
@@ -52,9 +53,12 @@ pub struct Needle {
     pub across_nm: Option<f64>,
 }
 
-/// How the aircraft lies to the active leg. The needle belongs to the line of the leg; all else
-/// tells of the way that is flown, which first leads onto that line where the aircraft is not on
-/// it. Whoever steers follows that way.
+/// How the aircraft lies to the active leg.
+///
+/// A deviation bar shows the [`needle`](Self::needle), which belongs to the line of the leg. An
+/// autopilot or a flight director follows [`course_deg`](Self::course_deg) and
+/// [`across_nm`](Self::across_nm), which belong to the way that is flown: that first leads onto
+/// the line where the aircraft is not on it, and round the corner at its end.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Guidance {
     /// What the course needle shows.
@@ -110,11 +114,16 @@ impl<const LEGS: usize> Navigation<LEGS> {
             };
             let (goes_missed, joined_inside) = (self.goes_missed, self.joined_inside);
             let joined_direct = self.joined_direct;
+            let before = self.flown.clone();
             self.fly(next, Some(moving.at));
             self.goes_missed = goes_missed && self.has_missed_ahead();
             self.joined_inside = joined_inside && self.is_on_approach();
             self.joined_direct = joined_direct;
             self.take_up(&begin, moving);
+            let flown = self.active.as_ref().zip(self.flown.as_mut()).zip(before);
+            if let Some(((active, flown), before)) = flown {
+                flown.follow(&before, active.leg.leg(), moving);
+            }
         }
         let active_changed = was.0 != self.active_place();
         if active_changed || (was.1, was.2) != (self.sequence, self.waits()) {
@@ -239,6 +248,7 @@ impl<const LEGS: usize> Navigation<LEGS> {
 
     /// Goes on along the active leg. How the next one is come to, once this one is over.
     fn over(&mut self, moving: &Moving) -> Option<Begin> {
+        self.look_for(moving);
         if self.flown.is_none() {
             let begin = self.active.as_ref()?.beginning();
             self.take_up(&begin.unwrap_or_else(|| moving.here()), moving);
@@ -263,6 +273,29 @@ impl<const LEGS: usize> Navigation<LEGS> {
         }
         flown.keep_holding(self.sequence == Sequence::Stopped);
         flown.step(pair, moving).ok()?
+    }
+
+    /// Takes up the active leg anew where the aircraft is no longer on the way along it: a
+    /// simulator can put it anywhere, and tells nobody.
+    fn look_for(&mut self, moving: &Moving) {
+        let next = self.goes_on_to();
+        let Some((active, flown)) = self.active.as_ref().zip(self.flown.as_ref()) else {
+            return;
+        };
+        let pair = Pair {
+            leg: active.leg.leg(),
+            next: next.as_ref().map(PlanLeg::leg),
+        };
+        if !flown.is_elsewhere(pair, moving) {
+            return;
+        }
+        self.leaves_hold |= flown.is_leaving();
+        // A hold is entered again from where the aircraft is.
+        let begin = active.beginning().filter(|_| !active.leg.is_hold());
+        self.take_up(&begin.unwrap_or_else(|| moving.here()), moving);
+        if let Some((active, flown)) = self.active.as_ref().zip(self.flown.as_mut()) {
+            flown.find(active.leg.leg(), moving);
+        }
     }
 
     /// Takes up the active leg by `begin`. A leg along which there is no way is not flown.
