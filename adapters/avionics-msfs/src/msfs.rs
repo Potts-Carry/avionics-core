@@ -268,7 +268,7 @@ impl<S: Simulator> Msfs<S> {
     /// for standing still is not counted.
     fn silent_for(&self, now: Instant) -> Duration {
         let silent = self.frames.still_until(self.flies_on());
-        let from = self.turned.max(silent).unwrap_or(now);
+        let from = self.turned.or(silent).unwrap_or(now);
         now.saturating_duration_since(from)
     }
 }
