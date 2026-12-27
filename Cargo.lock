@@ -484,6 +484,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cockpit-page"
+version = "0.1.0"
+dependencies = [
+ "avionics-base",
+ "base64 0.22.1",
+ "cockpit-link",
+ "cockpit-screen",
+ "glass-pairing",
+ "png",
+ "sha1",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cockpit-screen"
 version = "0.1.0"
 dependencies = [
