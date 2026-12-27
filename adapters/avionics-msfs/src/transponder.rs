@@ -43,7 +43,7 @@ pub(crate) fn events(squawk: &Squawk, fitted: &Installation) -> Result<Vec<Event
     if !fitted.transponder || squawk.transponder != names::TRANSPONDER {
         return Err(SquawkError::NoTransponder);
     }
-    if squawk.mode.is_some() {
+    if squawk.mode.is_some() && squawk.code.is_none() {
         return Err(SquawkError::NoMode);
     }
     let code = squawk.code.map(|code| Event {
