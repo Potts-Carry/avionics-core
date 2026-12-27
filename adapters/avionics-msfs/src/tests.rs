@@ -6,6 +6,7 @@ mod attitude;
 mod connection;
 mod flying;
 mod holder;
+mod keys;
 mod list;
 mod port;
 mod powerplant;
@@ -64,6 +65,7 @@ fn installation() -> Installation {
         transponder: true,
         buses: &[1],
         displays: 2,
+        keys: &["HEADING_BUG_SET", "AP_ALT_VAR_SET_ENGLISH"],
         powerplant: Powerplant::NONE,
         pitch_trim: true,
         least_speed_for_track: Knots(5.0),

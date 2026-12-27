@@ -433,6 +433,23 @@ impl Simulator for Script {
 }
 
 #[test]
+fn what_came_before_the_end_is_no_key_of_the_next_flight() {
+    let (mut stand_in, mut way) = started(&installation());
+    let told = Heard::Frame(frame(&mut stand_in, &mut way));
+    let key = Heard::Key(Event {
+        name: "HEADING_BUG_SET",
+        value: 90,
+    });
+    let script = Script([Heard::Met, key, Heard::Gone, Heard::Met, told].into());
+    let mut msfs = Msfs::open(script, installation());
+    let turn = msfs.turn_blocking(Instant::now()).unwrap();
+    assert_eq!(
+        (turn.simulation, turn.keys),
+        (Simulation::Flies, Vec::new())
+    );
+}
+
+#[test]
 fn a_frame_that_the_end_follows_at_once_is_not_read() {
     let (mut stand_in, mut way) = started(&installation());
     let told = Heard::Frame(frame(&mut stand_in, &mut way));

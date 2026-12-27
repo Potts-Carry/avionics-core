@@ -59,6 +59,14 @@
 //! 4. Besides the events, and what asks for the variables, nothing is sent and nothing is changed: no
 //!    file, no setting, no position of the aircraft.
 //!
+//! # The keys
+//!
+//! 1. The simulator tells of every key event whose name is in [`Wanted::keys`], from whatever it comes: a
+//!    knob in its cockpit, a keyboard, another program. [`Heard::Key`] hands it on with the value
+//!    that came, in its place among the frames.
+//! 2. It is taken from nobody: the simulator does with it what it always does.
+//! 3. An event that the way itself has sent is told like any other, if it is listened to.
+//!
 //! # What nobody sees
 //!
 //! Among the values is how the aircraft really lies and moves. Only this crate reads them, and
@@ -85,6 +93,8 @@ pub struct Wanted {
     pub variables: Vec<Variable>,
     /// The names of the events that may be sent.
     pub events: Vec<&'static str>,
+    /// The names of the events that are listened to.
+    pub keys: Vec<&'static str>,
 }
 
 /// An event with its value.
@@ -92,7 +102,7 @@ pub struct Wanted {
 pub struct Event {
     /// Its name.
     pub name: &'static str,
-    /// The number that goes with it.
+    /// The number that goes with it. One below zero is there in the two's complement.
     pub value: u32,
 }
 
@@ -150,6 +160,8 @@ pub enum Heard {
     Frame(Frame),
     /// How long it has run as its clock says, seconds, beside the frames.
     Clock(f64),
+    /// One of the events that are listened to has come to the simulator.
+    Key(Event),
     /// The simulator has ended, or the connection has.
     Gone,
 }

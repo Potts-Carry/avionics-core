@@ -13,7 +13,7 @@ use crate::installation::Installation;
 use crate::moments::{Flown, Went};
 use crate::names;
 use crate::record::Record;
-use crate::simulator::{Frame, Heard, Simulator};
+use crate::simulator::{self, Frame, Heard, Simulator};
 use crate::standstill::{Frames, LATE};
 use crate::{transponder, tuning};
 
@@ -55,6 +55,9 @@ pub struct Turn {
     /// What was told of a new moment, for [`Sensors`](crate::Sensors). In a pause they go on
     /// reading the same moment.
     pub record: Option<Record>,
+    /// The key events that came and that the installation listens to, the first one first. In the menus and
+    /// while the simulator is silent there are none: nobody has a hand on this cockpit then.
+    pub keys: Vec<simulator::Event>,
     /// Another flight begins with this record: the clock went back, or it is another aircraft. What
     /// the deck remembers of the one before is worth nothing.
     pub is_new_flight: bool,
@@ -161,6 +164,7 @@ impl<S: Simulator> Msfs<S> {
         let mut turn = Turn {
             simulation: Simulation::Silent,
             record: None,
+            keys: Vec::new(),
             is_new_flight: false,
             passed: Duration::ZERO,
             clock: None,
@@ -173,17 +177,22 @@ impl<S: Simulator> Msfs<S> {
                 Heard::Met => {}
                 Heard::Frame(frame) => self.take(&frame, now, &mut turn),
                 Heard::Clock(clock_s) => self.seen_s = Some(clock_s),
+                Heard::Key(event) => turn.keys.push(event),
                 Heard::Gone => {
                     self.told = None;
                     self.frames = Frames::default();
                     self.framed_s = None;
                     self.seen_s = None;
                     turn.record = None;
+                    turn.keys.clear();
                 }
             }
             patience = Duration::ZERO;
         }
         turn.simulation = self.simulation(now);
+        if matches!(turn.simulation, Simulation::NoFlight | Simulation::Silent) {
+            turn.keys.clear();
+        }
         if turn.simulation == Simulation::Silent {
             turn.passed = turn.passed.saturating_add(self.silent_for(now));
             self.is_set = false;
