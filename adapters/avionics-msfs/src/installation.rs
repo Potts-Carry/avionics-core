@@ -12,6 +12,7 @@ use avionics_base::readings::{
 
 use crate::names;
 use crate::simulator::Wanted;
+use crate::tuning;
 
 /// What each unit can measure. These are figures of the units that the deck has, not of the
 /// simulator.
@@ -207,7 +208,7 @@ impl Installation {
     pub fn wanted(&self) -> Wanted {
         Wanted {
             variables: names::all(self),
-            events: Vec::new(),
+            events: tuning::names(self),
         }
     }
 }
