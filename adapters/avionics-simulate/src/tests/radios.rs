@@ -26,6 +26,7 @@ const SLOPE: f64 = 2.75;
 const MARKER: ([f64; 2], f64) = ([39.581_21, -75.613_89], 5.07);
 
 const BOTH: Receivers = Receivers {
+    coms: 0,
     navs: 2,
     dmes: 1,
     markers: Some(MarkerSensitivity::Low),
@@ -185,6 +186,87 @@ fn each_receiver_keeps_its_own_frequency() {
     assert_ne!(signal.letters.known().as_deref(), Some("ENO"));
     let holds = dme.letters.known();
     assert_eq!(holds.as_deref(), Some("ENO"));
+}
+
+const TALKS: Receivers = Receivers { coms: 2, ..BOTH };
+
+/// The frequencies that the radio says it has.
+fn frequencies(radios: &[Message<Radio>], of: Unit) -> [Option<f64>; 2] {
+    let mut its = radios.iter().filter(|radio| radio.from().unit() == of);
+    let radio = body(its.next().expect("it is fitted"));
+    assert!(its.next().is_none(), "one message of each");
+    [radio.active, radio.standby].map(|khz| khz.valid().map(|khz| khz.0))
+}
+
+#[test]
+fn a_radio_to_talk_with_keeps_what_it_is_tuned_to() {
+    let world = World::new();
+    let mut sensors = world.sensors().with_receivers(TALKS);
+    let (first, second) = (unit(UnitKind::Com, 1), unit(UnitKind::Com, 2));
+    let radios = |sensors: &mut Sensors| world.step(sensors).readings().radios.to_vec();
+    assert_eq!(frequencies(&radios(&mut sensors), first), [None; 2]);
+    for (radio, active, standby) in [
+        (first, Some(118_000.0), Some(136_990.0)),
+        (second, None, Some(118_005.0)),
+        (second, Some(136_975.0), None),
+    ] {
+        let tune = tune(radio, active, standby);
+        sensors.tune(&tune).expect("channels to talk on");
+    }
+    let said = radios(&mut sensors);
+    let expected = [Some(118_000.0), Some(136_990.0)];
+    assert_eq!(frequencies(&said, first), expected);
+    let expected = [Some(136_975.0), Some(118_005.0)];
+    assert_eq!(frequencies(&said, second), expected);
+    // Those to navigate by are others.
+    let nav = unit(UnitKind::Nav, 1);
+    assert_eq!(frequencies(&said, nav), [None; 2]);
+    assert_eq!(said.len(), 4);
+}
+
+/// The receivers to navigate by say the same with and without radios to talk with.
+#[test]
+fn radios_to_talk_with_change_nothing_else() {
+    let world = world(off(RANGE.0, &[(20_000.0, 90.0)], 1_000.0));
+    let mut without = tuned(&world, RANGE_KHZ);
+    let mut with = world.sensors().with_receivers(TALKS);
+    for kind in [UnitKind::Nav, UnitKind::Dme] {
+        let tune = tune(unit(kind, 1), Some(RANGE_KHZ), None);
+        with.tune(&tune).expect("it is fitted");
+    }
+    let (without, with) = (world.step(&mut without), world.step(&mut with));
+    let (without, with) = (without.readings(), with.readings());
+    let is_nav = |radio: &&Message<Radio>| radio.from().unit().kind == UnitKind::Nav;
+    let navs: Vec<_> = with.radios.iter().filter(is_nav).copied().collect();
+    assert_eq!(without.radios, navs);
+    assert_eq!(without.signals, with.signals);
+    let same = avionics_base::readings::Readings {
+        radios: without.radios,
+        ..with
+    };
+    assert_eq!(same, without);
+}
+
+#[test]
+fn a_radio_to_talk_with_takes_no_other_frequency() {
+    let world = World::new();
+    let mut sensors = world.sensors().with_receivers(TALKS);
+    let before = sensors.clone();
+    let com = unit(UnitKind::Com, 1);
+    let good = Some(121_500.0);
+    for (radio, active, standby, why) in [
+        (unit(UnitKind::Com, 3), good, None, NotSet::NoReceiver),
+        (com, good, Some(117_975.0), NotSet::NoChannel),
+        (com, good, Some(137_000.0), NotSet::NoChannel),
+        (com, good, Some(118_020.0), NotSet::NoChannel),
+        (com, Some(121_500.5), good, NotSet::NoChannel),
+        (com, Some(f64::NAN), good, NotSet::NoChannel),
+        (com, Some(-121_500.0), good, NotSet::NoChannel),
+    ] {
+        let asked = tune(radio, active, standby);
+        assert_eq!(sensors.tune(&asked), Err(why), "{asked:?}");
+        assert_eq!(sensors, before, "{asked:?}");
+    }
 }
 
 /// Twenty kilometres true east of the range, whose north lies nine degrees to the west.

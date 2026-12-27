@@ -109,3 +109,23 @@ fn a_frequency_of_no_radio_comes_to_a_channel() {
         }
     }
 }
+
+/// By the names of all channels, written out anew.
+#[test]
+fn it_knows_its_channels_by_their_names() {
+    for (channels, whole, ends) in [
+        (COM, 118_000..137_000, &[0, 25][..]),
+        (
+            NARROW,
+            118_000..137_000,
+            &[0, 5, 10, 15, 25, 30, 35, 40][..],
+        ),
+        (NAV, 108_000..118_000, &[0][..]),
+    ] {
+        for khz in 0..200_000 {
+            let expected = whole.contains(&khz) && ends.contains(&(khz % 50));
+            assert_eq!(channels.has(khz), expected, "{khz}");
+        }
+        assert!(!channels.has(u32::MAX));
+    }
+}
